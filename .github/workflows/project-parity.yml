@@ -91,7 +91,12 @@ jobs:
           bash scripts/ci/install_postgres16.sh
           node scripts/db/local_pg16.mjs start
           echo "QD_LOCAL_DB_URL=$(node scripts/db/local_pg16.mjs url)" >> "$GITHUB_ENV"
+      - name: Copy the routing and policy tables from production into it (read-only on production)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/db/local_seed_routing_from_production.mjs
       - name: A forwarded receipt is booked or owned by finance, never waiting on the founder
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node --test scripts/checks/receipts_never_wait_on_the_founder.test.mjs
@@ -99,16 +104,19 @@ jobs:
       # remembered: it reads the live deployment list, so it needs this job's token. Measured that day:
       # 2 deployed functions with no owner and 11 owner rows for functions that are not deployed.
       - name: Every deployed function has exactly one owner, and every owner row has a function
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/every_deployed_function_has_an_owner.mjs
       - name: Complaints, short quotes, reveals and support replies each run on a clock (rolled-back rehearsal)
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node --test scripts/checks/every_duty_has_an_owner_and_a_clock.test.mjs
       # 29 SEP 2026 (marketing) — #1114 added three model classes on the old routes after the matrix merged, and the
       # matrix probe only ran by hand. Every active model class must have a seat and its route in the probe.
       - name: Every model class has a seat and a route in the founder's model matrix
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           MATRIX_REQUIRE_LIVE: '1'
@@ -117,6 +125,7 @@ jobs:
       # sync is FRESH (succeeded < 36 h ago, nothing held open) and replays its rule on synthetic rows; it no longer
       # fails on a provider price move the sync is allowed to apply by itself.
       - name: The model catalogue sync is fresh and its rule holds
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REGISTRY_SYNC_REQUIRE_LIVE: '1'
@@ -129,13 +138,14 @@ jobs:
       # sets a finding aside only when its file is one of them and the read-back IS the canonical body
       # (scripts/lib/applies_at_merge.mjs). A PR with no new MANIFEST line sends nothing. Push and dispatch: no step.
       - name: This pull request's new MANIFEST lines, rehearsed as the merge will apply them (rolled back)
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request') }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           QD_REPLAY_ON_PRODUCTION: '1'   # explicit: every replay is cut at 5 s (scripts/lib/replay_guard.mjs)
         run: node scripts/ci/rehearse_this_prs_manifest_lines.mjs "$BASE_SHA" "$RUNNER_TEMP/applies_at_merge.json"
       - name: One canonical file per routine, and it is what is deployed
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           QD_REQUIRE_GIT_HISTORY: '1'   # this job checks out full history, so an undatable pending note is a finding
@@ -147,7 +157,7 @@ jobs:
       # function lacks what main's source carries (a deploy from a branch, or main never deployed).
       # Daily and on demand only: a drift already on production must not red every unrelated PR.
       - name: Every deployed edge function runs what main says
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/verify_deploy_parity.mjs --all
@@ -159,6 +169,7 @@ jobs:
       # not carry the kernel_adapter_failure objects at all. A parity check that cannot block a
       # merge is a report, not a gate.
       - name: The schema export matches the committed schema
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/export_from_either_source_is_identical.mjs
@@ -170,6 +181,7 @@ jobs:
       # not in the checks job for the reason stated above: the advisors are readable only with the
       # management token, and a check that cannot reach its subject reports a green over nothing.
       - name: No NEW Supabase security advisor finding since the baseline
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/security_advisors_match_the_baseline.mjs --refresh
@@ -180,6 +192,7 @@ jobs:
       # and must go red, because a detector reporting "no attack" against a log it never reached is
       # indistinguishable from one that is switched off. The findings are recorded either way.
       - name: The edge logs show no attack pattern (and the log is actually readable)
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
