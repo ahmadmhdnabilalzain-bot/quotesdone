@@ -14,7 +14,7 @@ export async function llm(messages: any[], subject: { email?: string; customer_i
   // The hold and the credential are two independent reads, asked together (turn_clock.ts).
   const [held, key] = await Promise.all([modelHeld(admin), sec('cred_fn_ai')]);
   // Both early exits say why, so the caller can tell "OpenRouter down" (a code-written reply is allowed) from a model
-  // that answered (founder_instruction 1339, _shared/openrouter_down.ts).
+  // that answered (founder_instruction 1339, _shared/provider_down.ts).
   if (held) { fail.v = { http: 503, error: 'circuit_open: founder_hold', detail: '' }; return null; }
   if (!key) { fail.v = { http: 0, error: 'no_credential', detail: '' }; return null; }
   // Prompt caching is now applied by ai_gateway on the system prompt it receives.

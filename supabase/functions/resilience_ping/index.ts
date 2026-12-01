@@ -15,7 +15,7 @@ import { requireInternal } from '../_shared/internal_auth.ts';
 import { carriedFailures, detachedItems, type Failure, failureOf, runSteps, type Step, type StepClock, stepClock, type StepState, stepRows } from './steps.ts';
 import { PAUSED, pausedDuties } from '../_shared/duty_pause.ts';
 import { timedFetch } from '../_shared/timed_fetch.ts';
-import { accountantDutiesTick, accountantRefundTick, accountantWeeklyTick, openrouterMeterTick, refundLadderTick, vatThresholdTick } from './ticks/accountant.ts';
+import { accountantDutiesTick, accountantRefundTick, accountantWeeklyTick, refundLadderTick, vatThresholdTick } from './ticks/accountant.ts';
 import { ceoDecisionsTick, ceoPlanTick, ceoWeeklyReviewTick, ceoWeeklyTick, digestTick } from './ticks/ceo.ts';
 import { caseCatchupTick, ratingTick, seatClocksTick, supportCampaignListTick, supportVoiceTick } from './ticks/customer_support.ts';
 import { backupPruneTick, backupTick, dropboxHealthTick, dropboxVerifyTick, itDetectTick, itDutiesTick, itEngineerAlertTick, itIntegrationsTick, itLaterDutiesTick, itScheduledTick, launchPathTick, orphanTick, tableExportTick, vercelSnapshotTick, waSenderQualityTick, warmPortal, whatsappTick } from './ticks/it_engineer.ts';
@@ -51,7 +51,6 @@ const STEP_RUN: Record<string, Omit<Step, 'name'>> = {
   ceoDecisions: { run: ceoDecisionsTick },
   ceoPlan: { run: ceoPlanTick },
   waSenderQuality: { run: waSenderQualityTick },
-  openrouter: { run: openrouterMeterTick },
   ladder: { run: refundLadderTick },
   caseMemory: { run: caseMemoryEmbedTick },
   mlEmbed: { run: mlEmbedTick },

@@ -52,7 +52,7 @@ async function view(repo: ReviewRepo, deps: ReviewDeps, inq: SafeInquiry, r: Rev
 // prevented by: supplier_api/quote_review.test.ts (the 1195-1197 test)
 const NOTIFICATION_KINDS: MsgKind[] = ['submitted'];
 /** NOBODY IS LEFT SILENT (review of #1335): no model answer → the turn is queued for the model and escalated to the
- *  seat after 15 minutes. The fixed HELD NOTICE is added ONLY when OpenRouter was down for the call (voice().outage;
+ *  seat after 15 minutes. The fixed HELD NOTICE is added ONLY when the model provider was down for the call (voice().outage;
  *  founder_instruction 1339, 27 Oct 2026: "the engineer and customer support never replies without llm unless the server
  *  of open router is down"). A model that answered and was refused leaves no code-written message: the replay answers. */
 export const QR_HELD_NOTICE = 'Thank you, we have received your message. The sales engineer will reply here shortly.';
@@ -62,7 +62,7 @@ async function held(repo: ReviewRepo, deps: ReviewDeps, reviewId: string, situat
   const r = outage ? await repo.addMessage({ review_id: reviewId, role: SEAT, kind: 'notice', body: QR_HELD_NOTICE, body_ar: null, attachments: [], issues: issues ?? null }) : NOTHING_ADDED;
   await deps.hold({ reviewId, situation, supplierMessage, why: outage ? 'no_model_answer' : 'model_up_no_safe_reply', outage, problems }).catch(() => {});
   await repo.log({ signal: outage ? 'quote_review_held_notice' : 'quote_review_queued_for_model' }, outage
-    ? 'OpenRouter was down: the held notice was added and the turn queued for the model (1339).'
+    ? 'The model provider was down: the held notice was added and the turn queued for the model (1339).'
     : 'The model answered but nothing it wrote could be sent: no code-written message was added; the turn is queued for the model (1339).');
   return r;
 }
@@ -94,7 +94,7 @@ async function load(repo: ReviewRepo, deps: ReviewDeps, ctx: Ctx, inquiryId: str
   // queued for the sales_engineer seat with the held notice, exactly as a failed one is. The claim makes it happen once.
   if (r && r.status === 'reviewing' && effectiveState(r, deps.now()) !== 'reviewing' && await repo.claim(r.id, ['reviewing'], effectiveState(r, deps.now()))) {
     await repo.updateReview(r.id, { reviewing_since: null });
-    // the model writes it (1339); the fixed notice only if OpenRouter is down (say → held)
+    // the model writes it (1339); the fixed notice only if the model provider is down (say → held)
     await say(repo, deps, r.id, 'notice', { en: 'The review of their last message or file stopped before it finished (it ran longer than ' + Math.round(STALE_MS / 60000) + ' minutes). Tell them it is being looked at and what happens next.', ar: '' }).catch(() => {});
     await repo.log({ signal: 'quote_review_stale_resolved' }, 'A review left in reviewing past STALE_MS was resolved and queued for sales_engineer.').catch(() => {});
     r = await repo.review(inquiryId, ctx.supplierId);

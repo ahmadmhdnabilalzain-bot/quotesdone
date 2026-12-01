@@ -3,7 +3,7 @@
 // model is given, the sign-up button, and the cap.
 import { assert, assertEquals, assertMatch } from 'jsr:@std/assert';
 import { capReply, capReplyByModel, capRules, pastVisitorCap, signupAction, VISITOR_CAP, visitorRules } from './visitor_scope.ts';
-import { modelOrOutage } from '../_shared/openrouter_down.ts';
+import { modelOrOutage } from '../_shared/provider_down.ts';
 import type { LlmReply, ThinkDeps } from '../_shared/think.ts';
 
 const index = Deno.readTextFileSync(new URL('./index.ts', import.meta.url));

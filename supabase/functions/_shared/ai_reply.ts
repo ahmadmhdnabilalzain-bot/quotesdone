@@ -14,7 +14,7 @@
 //     At most MAX_CALLS model calls per reply, answers and rewrites together.
 //   - Code writes no reply text. If no draft passes whole, the passing sentences of the last draft are kept (salvage);
 //     if none pass, the reply is ''. `outage` says whether that '' is because no call reached a model at all
-//     (openrouter_down.ts) — the only case a caller may send a code-written fallback (founder_instruction 1339).
+//     (provider_down.ts) — the only case a caller may send a code-written fallback (founder_instruction 1339).
 // Suppliers are always answered in English; everyone else in their language.
 //
 // PROSE IS TAKEN ON THE FIRST DRAFT WHEN THE CALLER ALREADY KNOWS WHETHER A PERSON IS NEEDED (it_engineer, 10 Nov 2026,
@@ -35,7 +35,7 @@ import { allowedNumbers, briefNumbers, companyBrief, conversationTrade, splitBri
 import { replyViolations } from './support_reply_guard.ts';
 import { fitHistory } from './chat_history.ts';
 import { replyLanguageProblems } from './chat_answers.ts';
-import { isOpenRouterDown } from './openrouter_down.ts';
+import { isProviderDown } from './provider_down.ts';
 import { arabicRegister, type Dialect } from './inquiry_state.ts';
 import { EVASION, substanceWords, type LlmReply, type Seat, type ThinkDeps, type Turn } from './think.ts';
 import { conversationEffort } from './effort_policy.ts';
@@ -127,7 +127,7 @@ export function replyTrade(r: Pick<AiReplyRequest, 'trade' | 'message' | 'conver
   return conversationTrade(r.message, (r.conversation ?? []).filter((t) => t.role !== 'seat').map((t) => t.text), r.facts);
 }
 /** outage: no call reached a model — every one failed with a network error, 5xx, timeout/deadline or an open circuit
- *  (openrouter_down.ts). Only then may a caller send its code-written fallback (founder_instruction 1339). */
+ *  (provider_down.ts). Only then may a caller send its code-written fallback (founder_instruction 1339). */
 /** HOW MUCH OF A TURN'S FACTS THE MODEL READS (customer_support, 16 Nov 2026, ledger 1711). It was 6,000 characters. Measured on
  *  the WhatsApp turn of a customer with five requests (scripts/eval/customer_follow_up_bank.mjs): the composed facts were 19,572
  *  characters and the fact pack began at 2,583, so the model read the first request and nothing of the others, while the figure
@@ -373,7 +373,7 @@ export async function aiReply(deps: ThinkDeps, r: AiReplyRequest): Promise<AiRep
   };
   // WAS THE MODEL UP? (founder_instruction 1339, 27 Oct 2026: "never replies without llm unless the server of open router
   // is down"). A caller may send its code-written fallback ONLY when no call reached a model: every failure was an outage
-  // (openrouter_down.ts). Any answer at all — refused, unparseable, cut off — means the model is up.
+  // (provider_down.ts). Any answer at all — refused, unparseable, cut off — means the model is up.
   let answered = false; const failures: string[] = [];
   let lastDraft = ''; let lastModel: string | null = null; let lastContent: string | null | undefined = null;
   const seen = (res: LlmReply | null, text: string) => {
@@ -427,7 +427,7 @@ export async function aiReply(deps: ThinkDeps, r: AiReplyRequest): Promise<AiRep
     const kept = salvage(lastDraft, sentenceCheck, check);
     if (kept) { attempts.push('salvaged: the passing sentences of the last draft'); return { ...done(kept, lastContent, lastModel), outage: false }; }
   }
-  const outage = !answered && failures.length > 0 && failures.every((e) => isOpenRouterDown(e));
+  const outage = !answered && failures.length > 0 && failures.every((e) => isProviderDown(e));
   return { reply: '', model: null, attempts, problems: lastProblems, ...(rateLimited ? { rateLimited: true, outage: false } : { outage }) };
 }
 

@@ -1,12 +1,12 @@
-// DRILLS D1, D2, D12 AND THE EMPTY-ANSWER FAULTS AT THE CLIENT: _shared/llm.ts, aiReply and openrouter_down
+// DRILLS D1, D2, D12 AND THE EMPTY-ANSWER FAULTS AT THE CLIENT: _shared/llm.ts, aiReply and provider_down
 // (it_engineer, 3 Nov 2026). docs/release/qualification_matrix.md §5.1 listed D1 (OpenRouter down), D2 (model slow)
 // and D12 (secret rotation mid-traffic) as GAP. Here ai_gateway is a stub that answers with the envelopes the real
 // gateway writes (ai_gateway/index.ts: 502 all_models_failed / gateway_deadline / empty_completion, 503 circuit_open,
 // 400 review_needs_counterpart, 200 rate_limited) and the ones the platform writes in front of it (a 503 or 502 with no
 // worker behind it, a 429, a refused connection). The real llm.ts, the real aiReply through think.ts defaultDeps and
-// the real isOpenRouterDown read them. ai_gateway/drill_provider_faults.test.ts drills the gateway itself.
+// the real isProviderDown read them. ai_gateway/drill_provider_faults.test.ts drills the gateway itself.
 //
-// Asserted for every fault: llm.ts never throws and NAMES the failure; isOpenRouterDown says outage only when no model
+// Asserted for every fault: llm.ts never throws and NAMES the failure; isProviderDown says outage only when no model
 // answered (founder_instruction 1339), so a code-written reply is licensed only then; the agent_runs row the it_engineer
 // watch reads is written where llm.ts is the one that knows; and the next call, fault gone, is answered (no latch).
 //
@@ -17,7 +17,7 @@
 //     --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,RESEND_INBOUND_NO_SERVE --allow-net=127.0.0.1 \
 //     --allow-read=/home/user/quotesdone supabase/functions/_shared/drill_model_faults.test.ts
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
-import { isOpenRouterDown, modelOrOutage } from './openrouter_down.ts';
+import { isProviderDown, modelOrOutage } from './provider_down.ts';
 import { aiReply, MIN_CALL_MS, PER_CALL_MS } from './ai_reply.ts';
 import { defaultDeps } from './think.ts';
 
@@ -84,7 +84,7 @@ for (const [name, gw, calls, error] of DOWN) {
     assertEquals(r.content, null);
     assertStringIncludes(String(r.error), error);
     assertEquals(state.bodies.length, calls, 'one retry only for a call no worker served, never for an envelope the gateway wrote');
-    assert(isOpenRouterDown(r.error, r.http_status), String(r.error));
+    assert(isProviderDown(r.error, r.http_status), String(r.error));
     assertEquals(await withGateway(gw, () => makeLlm([], { fn: 'support_reply' })('s', 'i')), null, 'the string contract: null, never a throw');
     const said = await withGateway(gw, () => reply());
     assertEquals([said.reply, said.outage], ['', true]);
@@ -115,7 +115,7 @@ Deno.test('D2 a gateway that never answers: the client aborts at timeoutMs + 500
   assertEquals(r.error, 'client_timeout_5001ms');
   assert(ms >= 5000 && ms < 7000, 'no hang: ' + ms + ' ms');
   assertEquals(state.bodies[0].client_timeout_ms, 5001, 'the gateway is told the real patience, so its wall lands inside it');
-  assert(isOpenRouterDown(r.error, r.http_status));
+  assert(isProviderDown(r.error, r.http_status));
 });
 
 Deno.test('D2 the turn clock: no call starts with under MIN_CALL_MS left, and none is given more than PER_CALL_MS', async () => {
@@ -132,7 +132,7 @@ Deno.test('format: the gateway\'s empty_completion (the provider answered nothin
   const r = await withGateway(gw, () => rich());
   assertEquals(r.content, null);
   assertStringIncludes(String(r.error), 'empty_completion');
-  assert(!isOpenRouterDown(r.error, r.http_status), String(r.error));
+  assert(!isProviderDown(r.error, r.http_status), String(r.error));
   const said = await withGateway(gw, () => reply());
   assertEquals([said.reply, said.outage], ['', false]);
   assertEquals(modelOrOutage(said, 'CODE-WRITTEN NOTICE'), '');
@@ -141,7 +141,7 @@ Deno.test('format: the gateway\'s empty_completion (the provider answered nothin
 Deno.test('format: an HTML page with 200 in front of the gateway is no_body, not an outage', async () => {
   const r = await withGateway(() => new Response('<html>ok</html>', { status: 200, headers: { 'content-type': 'text/html' } }), () => rich());
   assertEquals([r.content, r.error], [null, 'no_body']);
-  assert(!isOpenRouterDown(r.error, r.http_status));
+  assert(!isProviderDown(r.error, r.http_status));
 });
 
 Deno.test('format: a truncated answer gets exactly one controlled repair, then fails closed with null', async () => {
@@ -166,7 +166,7 @@ Deno.test('4xx: a policy refusal, a platform 429 and a 400 whose text says "time
   for (const [gw, status] of cases) {
     const r = await withGateway(gw, () => rich());
     assertEquals([r.content, r.http_status], [null, status]);
-    assert(!isOpenRouterDown(r.error, r.http_status), String(r.error));
+    assert(!isProviderDown(r.error, r.http_status), String(r.error));
     const said = await withGateway(gw, () => reply());
     assertEquals(said.outage, false, String(r.error));
   }
@@ -196,7 +196,7 @@ Deno.test('D12 a 401/403 is named gateway_forbidden, leaves its row, is not an o
     const r = await withGateway((_b, _s, n) => n === 1 ? J({ ok: false, error: 'forbidden' }, status, SERVED) : generated('ok'), async () => [await rich(), await rich()]);
     assertEquals([r[0].error, r[0].http_status], ['gateway_forbidden', status]);
     assertEquals(state.bodies.length, 2, 'a refused credential is not retried blind; the next call is answered');
-    assert(!isOpenRouterDown(r[0].error, r[0].http_status));
+    assert(!isProviderDown(r[0].error, r[0].http_status));
     assertEquals(signals(), ['gateway_forbidden']);
     assertEquals(r[1].content, 'ok');
   }

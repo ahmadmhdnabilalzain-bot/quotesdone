@@ -292,6 +292,7 @@ export interface DirectIn {
 export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
   const wall = i.wall ?? i.signal;
   const now = i.now ?? Date.now;
+  const t0 = now();
   if (now() < pausedUntil) return { ok: false, why: 'paused after a recent refusal, not tried', status: null };
   // fn_classify_llm_failure knows OpenRouter's wording ("insufficient_credit", "can only afford"), not Anthropic's "credit balance is too low"; without the
   // prefix a credit-out filed as a generic provider error. The prefix makes the existing classifier read it as billing, with no database change.
@@ -310,7 +311,8 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
       headers: { 'x-api-key': i.key, 'anthropic-version': ANTHROPIC_VERSION, 'content-type': 'application/json' },
     });
   } catch (e) {
-    if (wall.aborted) throw e;   // the attempt's own wall: no second call may start
+    // OUR OWN WALL IS NOT A NETWORK FAULT (it_engineer, 10 Nov 2026): said as what it is, so the ledger never reads it as the model's failure
+    if (wall.aborted) throw new Error('gateway_wall: aborted after ' + (now() - t0) + ' ms at the budget the caller declared; no response headers had come');
     return fail('network: ' + String((e as Error)?.message || e).slice(0, 150), null);
   }
   if (!r.ok) {
@@ -327,7 +329,11 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
   let j: Json;
   try { j = await r.json(); }
   catch (e) {
-    if (wall.aborted) throw e;   // a body cut by the attempt's own wall surfaces as the gateway's wall error, as for OpenRouter
+    // headers came and the body did not: the attempt's own wall cut a model still writing (it_engineer, 10 Nov 2026), said as such
+    if (wall.aborted) throw new Error('gateway_wall: aborted after ' + (now() - t0) + ' ms at the budget the caller declared; HTTP ' + r.status + ' headers had come, the body had not');
+    // A 200 whose body is not JSON (an HTML page from a proxy) is the provider ANSWERING WITH NOTHING: an empty completion, the model is up,
+    // never an outage and never a licence for a code-written reply (ledger 1339; drill "format"). Only a failed READ is a failure.
+    if (e instanceof SyntaxError) return { ok: true, res: new Response(JSON.stringify({ id: null, choices: [{ index: 0, message: { role: 'assistant', content: '' }, finish_reason: 'stop' }], usage: {} }), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) };
     return fail('body unreadable: ' + String((e as Error)?.message || e).slice(0, 120), null);
   }
   return { ok: true, res: new Response(JSON.stringify(fromAnthropicResponse(j)), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) };
@@ -341,11 +347,10 @@ export function directOk(model: string, caps: string[], plugins: unknown): boole
   return anthropicModelId(model) != null && !caps.includes('audio') && onlyFileParser;
 }
 
-/** With no OpenRouter key, an attempt Anthropic did not answer (or could not be asked: another vendor's model, audio, a plugin) is a FAILED
- *  attempt with its reason, shaped like a provider's own error so the ladder, the breaker and the ledger read it as they always do. It is
- *  never a call to OpenRouter with an empty bearer. */
+/** An attempt Anthropic did not answer, or could not be asked (another vendor's model, audio, a web-search plugin), is a FAILED attempt with its
+ *  reason, shaped like a provider's own error so the ladder, the breaker and the ledger read it as they always do. There is no second provider. */
 export function noProviderResponse(model: string, direct: DirectOut | null): Response {
   const status = direct && !direct.ok && direct.status ? direct.status : 502;
-  const why = direct && !direct.ok ? direct.why : 'no provider for ' + model + ': it is not an Anthropic model, or Anthropic direct is off, and there is no OpenRouter key';
+  const why = direct && !direct.ok ? direct.why : 'no provider for ' + model + ': it is not an Anthropic model, or the request cannot be expressed to Anthropic (audio, a web-search plugin)';
   return new Response(JSON.stringify({ error: { message: why.slice(0, 200), code: status } }), { status, headers: { 'content-type': 'application/json', 'x-qd-provider': 'none' } });
 }

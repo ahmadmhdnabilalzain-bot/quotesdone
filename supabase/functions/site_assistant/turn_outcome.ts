@@ -18,7 +18,7 @@
 // index.ts writes agent_runs status 'error' for it, the row fn_it_detect counts as a failure.
 // prevented by: site_assistant/turn_outcome.test.ts
 import { MIN_CALL_MS, PER_CALL_MS, RESERVE_MS } from '../_shared/brief_answer.ts';
-import { modelOrOutage } from '../_shared/openrouter_down.ts';
+import { modelOrOutage } from '../_shared/provider_down.ts';
 
 /** The whole widget turn, from the request to the last model call's end. The streamed first call gets up to
  *  SITE_TURN_MS - RESERVE_MS (a Sonnet visitor answer of <= 700 tokens is written in 10-25 s), and one more rung still has

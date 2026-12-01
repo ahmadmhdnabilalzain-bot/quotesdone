@@ -282,7 +282,7 @@ Apply the steps in order. Each customer-facing step goes in only after its eval 
 - **Tests:**
   - `_shared/ai_reply.test.ts` (REPLY_MODEL)
   - `scripts/checks/no_review_class_can_route_to_its_authors_family.test.mjs` (must stay green with Qwen as reviewer)
-  - `scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs`
+  - `scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs`
   - `scripts/checks/the_intake_reply_is_the_models_unless_openrouter_is_down.test.mjs` (the status lane must pass both)
   - a new `_shared/ai_reply_task_class.test.ts`
   - Then `npm run gate`, `graphify update .`, and the release runbook (no CI, ledger 1564).

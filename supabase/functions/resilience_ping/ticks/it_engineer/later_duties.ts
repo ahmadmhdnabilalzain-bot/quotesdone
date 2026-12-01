@@ -86,22 +86,6 @@ export async function itLaterDutiesTick(clock: StepClock = stepClock()): Promise
   // blocklist reading, on this heartbeat, never pg_cron. This function deploys on merge while its SQL may still be
   // pending, so runPostmasterStep records a missing routine or table as "skipped: schema not applied".
   await step('postmaster', () => runPostmasterStep((fn, args) => admin.rpc(fn, args), () => takePostmasterReading(fetch, sec)));
-  // The model registry against the public OpenRouter catalogue, once a day (it_engineer, follow-up 28). Reading the
-  // catalogue is a public GET with no key, not inference. Postgres records (fn_model_catalogue_sync): every disagreement
-  // becomes a ledger row and a finding; no price is ever changed here (rulings 1217/1218). Only the fields the
-  // rule reads are sent, so the payload is a fraction of the catalogue.
-  await step('model_catalogue', async () => {
-    if (!(((await rpc('fn_it_scheduled_due')) ?? []) as string[]).includes('model_catalogue')) return { due: false };
-    const res = await timedFetch('https://openrouter.ai/api/v1/models', {}, 20_000);
-    if (!res.ok) throw new Error('catalogue answered HTTP ' + res.status);
-    // deno-lint-ignore no-explicit-any
-    const data = ((await res.json())?.data ?? []) as any[];
-    const cat = data.map((m) => ({ id: m?.id, context_length: m?.context_length ?? null,
-      pricing: { prompt: m?.pricing?.prompt ?? null, completion: m?.pricing?.completion ?? null } }));
-    const r = (await rpc('fn_model_catalogue_sync', { p_catalogue: cat })) as Record<string, unknown>;
-    return { due: true, compared: r?.compared, open: r?.open, new: r?.new,
-             resolved: r?.resolved };
-  });
   // The compliance sources, once a day (OPS_LOOPS, 16 Nov 2026, hole H6): every active source not checked in 30 days is
   // fetched from its own allowlisted host and recorded; a changed page goes to the CEO seat's model, which routes it to
   // the seat it affects (_shared/compliance_watch.ts, scripts/sql/every_compliance_source_is_fetched_monthly_and_a_change_reaches_the_seat_it_affects.sql).

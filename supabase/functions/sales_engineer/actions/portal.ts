@@ -324,7 +324,7 @@ export async function portalActions(c: ActionCtx): Promise<Response | undefined>
         return J({ ok: true, seat: 'sales_engineer', answered: true, reply, basis: 'composed by the model from the brief, the retrieved records and their own quotes', model: a.model });
       }
       // NO REPLY INSIDE THE TURN (rulings 1195/1196: code writes no reply text). The question is logged with the gap
-      // fn_sales_assist filed and the conversation stays open. `outage` (founder_instruction 1339, openrouter_down.ts): true
+      // fn_sales_assist filed and the conversation stays open. `outage` (founder_instruction 1339, provider_down.ts): true
       // only when OpenRouter was down (no call reached a model); only then does the portal show its own "saved" line. With the
       // model up and every draft refused (answerFromBrief already kept its passing sentences and asked it once more), the
       // portal shows no code-written text.

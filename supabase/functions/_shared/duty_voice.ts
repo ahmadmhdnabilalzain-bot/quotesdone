@@ -15,7 +15,7 @@
 // Run by resilience_ping's detached step supportVoice, every 15 minutes, with its own 120 s.
 // prevented by: _shared/duty_voice.test.ts
 import { aiReply, type AiReply } from './ai_reply.ts';
-import { modelOrOutage } from './openrouter_down.ts';
+import { modelOrOutage } from './provider_down.ts';
 import type { ThinkDeps } from './think.ts';
 
 export interface OwedRow {

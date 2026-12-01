@@ -53,7 +53,7 @@ import { SITE_TURN_MS, unansweredTurn } from './turn_outcome.ts';
 import { hitFrom, prefetchLimits, refusedBucket, widgetChain } from './limit_chain.ts';
 import { mayBeUserSession } from './caller_token.ts';
 import { WORKER_TURNS_DEFAULT, busyBody, workerGate } from './worker_admission.ts';
-import { modelOrOutage } from '../_shared/openrouter_down.ts';
+import { modelOrOutage } from '../_shared/provider_down.ts';
 import { arabicRegister, dialectOf, mergeState, registerPatch } from '../_shared/inquiry_state.ts';
 import { conversationEffort } from '../_shared/effort_policy.ts';
 import { loadCaseContext, recordCaseExchange } from '../_shared/case_context.ts';
@@ -67,7 +67,7 @@ const GATEWAY = Deno.env.get('SUPABASE_URL')! + '/functions/v1/ai_gateway';
 // ABUSE CONTROL 27 Jul 2026 --------------------------------------------------------------------
 // site_assistant is a published URL with Access-Control-Allow-Origin '*', no JWT check, no shared
 // secret and - until now - no rate limit of any kind, while every accepted message spends real
-// OpenRouter credit. Anyone who opened the network tab could loop the endpoint and bill us until
+// model credit. Anyone who opened the network tab could loop the endpoint and bill us until
 // the key ran dry. Two ceilings, both checked BEFORE the FAQ query and the model call so a
 // blocked request costs neither a query nor a credit:
 //   - per caller IP (default 10 messages/hour) - stops the lazy version of the attack;
@@ -358,8 +358,8 @@ async function handle(req: Request, T: Timer): Promise<Response> {
       // the bucket that refused is named (limit_chain.ts refusedBucket); before 11 Nov 2026 the row said only 'ip' or 'global_day'
       await logRun('error', { rate_limited: 1, scope: !ipOk ? 'ip' : 'global_day', bucket, first_turn: firstTurn, load_run: !!loadTag, chained: T.limits_chained ?? null },
         !ipOk
-          ? ('site_assistant refused a caller that asked for more than ' + ipLimit + ' messages in an hour from one address. No OpenRouter call was made and no credit was spent. A real visitor never reaches this; sustained hits mean someone is scripting the public endpoint. Tune app_secrets.site_assistant_ip_hour if genuine visitors are being turned away.')
-          : ('site_assistant hit the GLOBAL daily ceiling of ' + dayLimit + ' visitor messages. Further messages are refused today to cap OpenRouter spend. This ceiling exists because the per-IP cap trusts a forgeable X-Forwarded-For header - if real traffic has genuinely grown, raise app_secrets.site_assistant_global_day, do not remove the ceiling.'));
+          ? ('site_assistant refused a caller that asked for more than ' + ipLimit + ' messages in an hour from one address. No model call was made and no credit was spent. A real visitor never reaches this; sustained hits mean someone is scripting the public endpoint. Tune app_secrets.site_assistant_ip_hour if genuine visitors are being turned away.')
+          : ('site_assistant hit the GLOBAL daily ceiling of ' + dayLimit + ' visitor messages. Further messages are refused today to cap model spend. This ceiling exists because the per-IP cap trusts a forgeable X-Forwarded-For header - if real traffic has genuinely grown, raise app_secrets.site_assistant_global_day, do not remove the ceiling.'));
       return J({ reply: RL_REPLY, rate_limited: true, bucket });
     }
     // THE VISITOR CAP (founder ruling, 18 Oct 2026): a visitor who is not signed up gets a limited number of messages,

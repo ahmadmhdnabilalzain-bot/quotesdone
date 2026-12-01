@@ -14,10 +14,10 @@
 //   R2  index.ts voices every code draft through intakeVoice (slots.ts) on clock.replyDeadline(), after the last code
 //       draft and before the reply is saved, and sends the draft itself only `if (llmDown)`; a guard refusal goes back
 //       to the model (voice(replyFromState(…))); the held-for-trade return is voiced too; llmDown is the OpenRouter-down
-//       test (_shared/openrouter_down.ts);
+//       test (_shared/provider_down.ts);
 //   R3  slots.ts sends its code text (the held list, the intake draft) only when replyDown() says OpenRouter was down.
 // Each rule has a KNOWN-BAD CONTROL: the line the code carried before this fix must fail it.
-// prevented by: this file, inquiry_intake/slots.test.ts (the 1339 tests), _shared/openrouter_down.test.ts.
+// prevented by: this file, inquiry_intake/slots.test.ts (the 1339 tests), _shared/provider_down.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,7 +54,7 @@ export function indexFindings(src) {
   if (!/if \(draftMsg && draftMsg !== String\(modelWrote \?\? ''\)\.trim\(\)\) out\.assistant_message = await voice\(draftMsg\);/.test(code)) out.push('R2 a code-composed reply is not voiced');
   if (!/out\.assistant_message = await voice\(replyFromState\(/.test(code)) out.push('R2 a guard refusal is not sent back to the model');
   if (!/const hv = llmDown \?[^;]*: await intakeVoice\(/s.test(code)) out.push('R2 the held-for-trade reply is not voiced by the model');
-  if (!/let llmDown = !llmCallOk && isOpenRouterDown\(/.test(code)) out.push('R2 llmDown is not the OpenRouter-down test');
+  if (!/let llmDown = !llmCallOk && isProviderDown\(/.test(code)) out.push('R2 llmDown is not the provider-down test');
   if (voiceDef >= 0) {
     // every code draft is assigned before the voice step runs; after it only the model's words (voice, the guard's edit)
     const runAt = code.indexOf("if (draftMsg && draftMsg !== String(modelWrote ?? '').trim()) out.assistant_message = await voice(draftMsg);");

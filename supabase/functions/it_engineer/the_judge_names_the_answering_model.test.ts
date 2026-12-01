@@ -6,7 +6,7 @@
 // misses were graded by the exact-phrase check alone; 13 were right answers in other words.
 //
 // This loads ai_gateway/index.ts's own handler (_shared/twilio_free_harness.ts: env, Deno.serve and the database replaced),
-// puts a stub where https://openrouter.ai is, and sends the exam's REAL model calls (seat_exam_calls.ts, the wiring index.ts
+// puts a stub where https://api.anthropic.com is, and sends the exam's REAL model calls (seat_exam_calls.ts, the wiring index.ts
 // uses, through _shared/llm.ts) into it. No network, no paid call, ZZ DEMO text only.
 //   THE CONTROL: the judge as it was sent on 16 Nov (no counterpart) is refused 400 review_needs_counterpart by this stub
 //   gateway, so a green below cannot come from a harness that accepts anything.
@@ -15,6 +15,7 @@
 //   cd /tmp/claude-0/wtEX && DENO_NO_PACKAGE_JSON=1 deno test --no-lock --node-modules-dir=auto \
 //     --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,RESEND_INBOUND_NO_SERVE --allow-net=127.0.0.1 \
 //     --allow-read=. supabase/functions/it_engineer/the_judge_names_the_answering_model.test.ts
+import { anthropicAnswerOf, chatBodyOf } from '../ai_gateway/provider_stub.ts';
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { invoke, loadFunction, type Stub } from '../_shared/twilio_free_harness.ts';
 import { JUDGE_SYSTEM, REWORD_SYSTEM, type AskRow, type ExamItem, judgeInput, runExamBatch } from './seat_exam.ts';
@@ -85,13 +86,12 @@ const viaHarness = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const u = new URL(req.url);
-  if (u.hostname === 'openrouter.ai') {
-    if (u.pathname === '/api/v1/models') return J({ data: [] });
-    const body = JSON.parse(await req.clone().text());
+  if (u.hostname === 'api.anthropic.com') {
+    const body = chatBodyOf(JSON.parse(await req.clone().text()));
     const system = String((body.messages ?? []).filter((m: { role: string }) => m.role === 'system').map((m: { content: unknown }) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(' '));
     providerCalls.push({ model: String(body.model), system });
-    if (system.includes('You grade one exam answer')) return completion(JSON.stringify({ facts: ITEM.expected_facts.map((fact) => ({ fact, present: true })) }));
-    return completion(JSON.stringify({ wording: WORDING }));
+    if (system.includes('You grade one exam answer')) return await anthropicAnswerOf(completion(JSON.stringify({ facts: ITEM.expected_facts.map((fact) => ({ fact, present: true })) })));
+    return await anthropicAnswerOf(completion(JSON.stringify({ wording: WORDING })));
   }
   // _shared/llm.ts's hop: answered by the real gateway handler, exactly as the edge runtime would
   if (u.pathname === '/functions/v1/ai_gateway') {
@@ -110,28 +110,10 @@ const { examModelCalls } = await import('./seat_exam_calls.ts');
 function reset() { db.calls.length = 0; providerCalls.length = 0; gatewayBodies.length = 0; gatewayAnswers.length = 0; }
 const ANSWER = 'Paying by card adds nothing. QuotesDone carries the Stripe charge itself: 2.9% + AED 1.';
 
-Deno.test('control: the judge as sent on 16 Nov (no counterpart_model) is refused by the gateway before any model runs', async () => {
-  reset();
-  const r = await makeLlmRich([], { fn: 'knowledge_exam', agent: 'it_engineer', taskClass: 'knowledge_validation', max: 400, timeoutMs: 15_000, json: true, temperature: 0, internalDuty: true })(
-    JUDGE_SYSTEM, judgeInput(WORDING, ANSWER, ITEM.expected_facts), 400);
-  assertEquals(r.content, null);
-  assertEquals([gatewayAnswers[0]?.status, gatewayAnswers[0]?.json?.outcome], [400, 'review_needs_counterpart']);
-  assertEquals(providerCalls.length, 0, 'no model is called for a review that cannot prove its independence');
-});
-
-Deno.test('the judge carries the answering model as counterpart_model and is routed to a reviewer of another family', async () => {
-  reset();
-  const calls = examModelCalls(makeLlmRich);
-  const j = await calls.judge(JUDGE_SYSTEM, judgeInput(WORDING, ANSWER, ITEM.expected_facts), AUTHOR);
-  assertEquals(gatewayBodies.map((b) => [b.fn, b.task_class, b.counterpart_model]), [['knowledge_exam', 'knowledge_validation', AUTHOR]]);
-  assertEquals(gatewayAnswers[0].status, 200, 'not rejected by the gateway: ' + JSON.stringify(gatewayAnswers[0].json));
-  assertEquals(rpcs('fn_ai_route_review_for').map((b) => [b.p_task_class, b.p_counterpart_model]), [['knowledge_validation', AUTHOR]]);
-  assertEquals(rpcs('fn_ai_route').length, 0, 'a review is routed by fn_ai_route_review_for only');
-  assertEquals(providerCalls.map((c) => c.model), [REVIEWER]);
-  assert(!providerCalls[0].model.startsWith('openai/'), 'the judge is never of the author’s family');
-  assertEquals(j.error, null);
-  assert(String(j.content).includes('"present":true'));
-});
+// RETIRED 1 Dec 2026 (founder ledger 1755, "cancel the reviewer function totally"): two tests here proved that a judge call with no
+// counterpart_model is refused 400 and that one with it is routed to a reviewer of another vendor family. Both rules are gone
+// (ai_gateway/handle.ts INDEPENDENT_REVIEW = false), so the judge is an ordinary call on its class's own model. What remains is the
+// whole-exam test below: a right answer in other words passes on the judge.
 
 Deno.test('a whole exam ask through the real gateway: a right answer in other words passes on the judge', async () => {
   reset();

@@ -1,79 +1,76 @@
-# Anthropic direct: Claude models on the founder's API credit
+# Anthropic: the model provider
 
-Owner: ceo seat (model routing). Written 1 Dec 2026 for founder ledger 1745 and 1746.
-This page records names and behaviour only. A key value never goes in this repository or in a chat message.
+Owner: ceo seat (model routing). Written 1 Dec 2026 for founder ledger 1745 and 1746; rewritten the same day when OpenRouter
+was cancelled and removed. This page records names and behaviour only. A key value never goes in this repository or in a chat message.
 
 ## What it is
 
-The founder's Claude Ultra plan includes USD 200 a month of Claude API credit
-(https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). `ai_gateway` can now send a
-Claude model to `api.anthropic.com` instead of OpenRouter. The code is `supabase/functions/ai_gateway/anthropic_direct.ts`;
-the call site is the attempt loop in `handle.ts`; the proof is `anthropic_direct.test.ts`.
+Every paid model call goes through the edge function `ai_gateway` to the Anthropic Messages API (`api.anthropic.com`). There is no
+second provider and no fallback: OpenRouter was cancelled by the founder on 1 Dec 2026 and its code was removed. The code is
+`supabase/functions/ai_gateway/anthropic_direct.ts`; the call site is the attempt loop in `handle.ts`; the proof is
+`anthropic_direct.test.ts`. The cost is paid from the monthly API credit of the founder's Claude Ultra plan
+(https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers): USD 200 a month, which expires at the end of each
+billing cycle and does not roll over.
 
-It is a second provider behind the same door. It is not a bypass: `scripts/checks/no_edge_function_calls_a_provider_directly.test.mjs`
-still passes because the call lives inside `ai_gateway`.
+## The model matrix (founder ledgers 1748 and 1749)
 
-## What it does and does not cover
-
-| Covered | Not covered, stays on OpenRouter |
+| Model | Which classes |
 |---|---|
-| Any model whose id is `anthropic/claude-*` and maps to an Anthropic id (`claude-sonnet-5.5` becomes `claude-sonnet-5-5`) | GPT-6 Luna / Luna Pro, Gemini, Qwen, DeepSeek and every other vendor |
-| Plain text, images, base64 PDFs, tool calls, streaming | Audio (`input_audio`): voice is out of scope (ledger 1746) |
-| | Requests that use an OpenRouter plugin such as web search |
+| Claude Sonnet 5.5 | every chat a customer, a supplier or a homepage visitor reads (conversation_reply, customer_communication, customer_portal_assistant, supplier_communication, support_ai, visitor_chat, wa_inbound, status_reply, voice_draft, inquiry_qualification_conversation) and the comparison report (quote_comparison) |
+| Claude Opus 5.5 | the CEO's weekly plan: `ceo_strategic_planning` |
+| Claude Haiku 5.5 | every other class that names a model (67 classes, 1 Dec 2026) |
 
-Retiring OpenRouter completely needs a Claude primary for every task class in `model_policy`. That routing change
-is a separate step and is not made by this code. It needs the Haiku 5.5 versus Luna Pro eval first.
+Plan B inside the family: Haiku > Sonnet, Sonnet > Opus, Opus > Sonnet. `status_reply` and `voice_draft` fall back to Haiku (300 tokens
+cannot carry Opus's thinking room). All reasoning effort is `high` (ledger 1747, `_shared/effort_policy.ts`).
+
+## What it covers and what stays dark
+
+| Works | Does not work (no provider) |
+|---|---|
+| plain text, images, base64 PDFs (the `file-parser` plugin is let through), single-turn tools, streaming, prompt caching incl. the 1-hour tier | audio (voice notes, `speech_transcription`), video and audio watching (`marketing_watch`), web-grounded search (`marketing_geo_online`, `marketing_geo_search`), multi-turn tool loops (thinking blocks are not carried; unverified live) |
+
+A request Anthropic cannot be asked is a `NotExpressible` refusal: it is never recorded against the model's circuit breaker and it
+is not retried. A non-Claude model id in a stale route has no provider and fails as `no provider for <id>`.
 
 ## Where the pieces live
 
 | Piece | Where | Names only |
 |---|---|---|
-| The key | `public.app_secrets`, key `anthropic_api_key` | present since 1 Dec 2026 |
-| The switch | `public.decision_policy`, key `anthropic_direct_enabled`, value `true` | **absent = off** |
+| The key | `public.app_secrets`, key `anthropic_api_key` | registered in `_shared/integration_registry.json` as `anthropic` |
 | The credit | platform.claude.com, Settings, Billing, "Promotional credits" | USD 200 per billing cycle |
-
-## Turn it on, and off
-
-On (after the PR is merged and `ai_gateway` is deployed):
-
-```sql
-insert into public.decision_policy (key, value, description)
-values ('anthropic_direct_enabled', 'true'::jsonb, 'Send Claude models to Anthropic first; OpenRouter is the fallback (runbook anthropic-direct.md)')
-on conflict (key) do update set value = excluded.value, updated_at = now();
-```
-
-Off: set the value to `false` (or delete the row). No deploy is needed; the gateway reads it on every call.
+| The old switch | `public.decision_policy` key `anthropic_direct_enabled` | no longer read; harmless |
 
 ## How to see it working
 
-Every `ai_cost_log` row says which provider answered, in `model_selected_because`:
+Every `ai_cost_log` row says what happened in `model_selected_because`:
 
 - `| provider: Anthropic direct` means Anthropic answered.
-- `| Anthropic direct failed (<reason>), sent to OpenRouter` means Anthropic refused or failed and OpenRouter answered the same model.
-- Neither phrase means the call never tried Anthropic (switch off, non-Claude model, audio, plugin).
+- `| Anthropic direct failed (<reason>)` means Anthropic refused or failed; the attempt is a failure with that reason.
+- `insufficient_credit: ...` inside the reason is the credit-out; `fn_classify_llm_failure` reads it as billing.
 
 ```sql
-select count(*) filter (where model_selected_because like '%provider: Anthropic direct%') as direct_ok,
-       count(*) filter (where model_selected_because like '%Anthropic direct failed%')   as direct_failed
-from public.ai_cost_log where created_at > now() - interval '1 day';
+select count(*) filter (where model_selected_because like '%provider: Anthropic direct%') as answered,
+       count(*) filter (where model_selected_because like '%Anthropic direct failed%')   as failed
+from public.ai_cost_log where occurred_at > now() - interval '1 day';
 ```
+
+A live call with no secret shown (1 Dec 2026 method): `select net.http_post(url := '<project>/functions/v1/ai_gateway', headers := ..., body := jsonb_build_object('__secret', (select value from public.app_secrets where key = 'cred_fn_site_assistant'), 'fn', 'site_assistant', 'task_class', 'general_drafting', 'sys', '...', 'input', '...', 'max_tokens', 50))`, then read `net._http_response`.
 
 ## When the credit runs out
 
-Anthropic's credit expires at the end of each billing cycle and does not roll over. At zero, requests return
-`Your credit balance is too low to access the Anthropic API` and nothing is charged to the Claude plan.
-The gateway treats that as a failed attempt and sends the same model to OpenRouter, so customers see no outage;
-the cost moves back to OpenRouter and the row says why. Buying credit or turning on auto-reload happens in the Console.
+At zero, requests return `Your credit balance is too low to access the Anthropic API` and nothing is charged to the Claude plan. There is no fallback:
+every model call fails until the next monthly credit arrives or credit is bought (Console, Billing; or auto-reload). The gateway pauses calling Anthropic
+for five minutes in that isolate after a credit, key or permission refusal, so it does not pay a round trip to learn it again. Customers and suppliers
+get the holding notice (`_shared/provider_down.ts` reads a 5xx or an all-models-failed answer as the provider being down). There is NO automatic alert for
+a low or zero credit balance: Anthropic offers no balance endpoint, the registry entry `anthropic` records the intent (`notify_founder`), and a
+watch that reads the ledger for a run of `insufficient_credit` failures is not built. Until it is, the Console Billing page is the place to look. Every key and workspace in the linked organisation draws from the same balance: give
+production its own Console workspace with a spend limit so a test cannot spend the month.
 
-Every key and workspace in the linked organisation draws from the same balance. Give production its own workspace with a
-spend limit so a test cannot spend the month.
+## What is not measured
 
-## What is not measured yet
-
-- No live call has been made from this code. The unit tests use a fake `fetch`. The first real call is the proof:
-  enable the switch, send one cheap Haiku-class request through the gateway, read its `ai_cost_log` row.
-- Cost: Anthropic returns tokens, not a charge, so `cost_usd_reported` is null and the price comes from `model_rate`
-  (keyed by the OpenRouter id, which the ledger keeps). Anthropic's own bill is the reconciliation, in the Console Cost page.
-- `anthropic-version` is `2023-06-01`. A newer version removes sampling parameters on every model; move it on purpose.
-- Haiku 5.5 is priced at USD 0.10 in / 0.50 out per million tokens up to 100K prompt tokens and USD 0.50 / 2.50 beyond
-  (Anthropic price table, 3 Nov 2026). Several task classes average above 100K prompt tokens, so measure before moving them.
+- Spend at real volume. Before the 23 Nov outage the company averaged about 150 model calls and about USD 1.7 a day.
+- Haiku 5.5 is priced at USD 0.10 in / 0.50 out per million tokens up to a 100K-token prompt and USD 0.50 / 2.50 beyond
+  (Anthropic price table, 3 Nov 2026); `model_rate` carries one price per model, so a longer prompt is under-priced in our ledger. The
+  Console Cost page is the reconciliation.
+- The Start-tier rate limits against 117K-token chat prompts.
+- `anthropic-version` is `2023-06-01`; a newer version removes sampling parameters on every model. Move it on purpose.

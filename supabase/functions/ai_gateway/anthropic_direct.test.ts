@@ -208,11 +208,16 @@ Deno.test('call: every failure is {ok:false} so the gateway can send the same mo
   assert(!audio.ok && audio.why.startsWith('not expressible') && audio.refusal === true, 'a refusal says so');
 });
 
-Deno.test('call: a 200 whose body is cut falls back instead of throwing (review finding: it used to bill twice)', async () => {
+Deno.test('call: a 200 whose body is not JSON is an EMPTY ANSWER (the model is up, never an outage); a body cut by a failed read is a failure', async () => {
   resetDirectPause();
-  const f = (() => Promise.resolve(new Response('{"id":"m","content":[{"type":"te', { status: 200 }))) as typeof fetch;
-  const o = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: new AbortController().signal, f });
-  assert(!o.ok && o.why.startsWith('body unreadable'), JSON.stringify(o));
+  const html = (() => Promise.resolve(new Response('<html>bad gateway page</html>', { status: 200 }))) as typeof fetch;
+  const o = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: new AbortController().signal, f: html });
+  assert(o.ok, 'an unreadable 200 body is read as an empty completion');
+  if (o.ok) assertEquals((await o.res.json()).choices[0].message.content, '');
+  resetDirectPause();
+  const cut = (() => Promise.resolve({ ok: true, status: 200, body: null, json: () => Promise.reject(new TypeError('connection reset')), text: () => Promise.resolve('') } as unknown as Response)) as typeof fetch;
+  const c = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: new AbortController().signal, f: cut });
+  assert(!c.ok && c.why.startsWith('body unreadable'), JSON.stringify(c));
 });
 
 Deno.test('call: a stream that opens with an error event falls back (review finding), and a good stream is replayed whole', async () => {

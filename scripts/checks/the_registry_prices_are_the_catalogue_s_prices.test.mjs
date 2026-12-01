@@ -230,13 +230,12 @@ const SYNC_SQL = 'scripts/sql/the_it_engineer_syncs_the_model_registry_from_the_
 const SYNC_PROBE = 'scripts/sql/the_it_engineer_syncs_the_model_registry_from_the_catalogue_every_day_probe.sql';
 const PENDING_NOTE = 'scripts/sql/pending/the_it_engineer_syncs_the_model_registry_from_the_catalogue_every_day.txt';
 const MATRIX_PROBE = 'scripts/sql/every_seat_runs_the_founders_model_matrix_probe.sql';
-const FRESH_HOURS = 36;
 const { existsSync } = await import('node:fs');
 const { homedir } = await import('node:os');
 const hasToken = () => Boolean(process.env.SUPABASE_ACCESS_TOKEN || existsSync(join(homedir(), '.supabase', 'access-token')));
 const pending = () => existsSync(join(REPO, PENDING_NOTE));
 
-// 19 Oct 2026: model_catalogue never ran on production. In itLaterDutiesTick it sat behind the model-calling steps,
+// 19 Oct 2026: model_catalogue never ran on production (the duty was removed on 1 Dec 2026 with the OpenRouter account; the ordering rule stays for the readings that remain). In itLaterDutiesTick it sat behind the model-calling steps,
 // and once those steps had real model work, the detached run ended before reaching it. The cheap, scheduled readings
 // must come before the first step that can call a model.
 test('the scheduled readings run before any model-calling step in the itlater chain', () => {
@@ -244,7 +243,7 @@ test('the scheduled readings run before any model-calling step in the itlater ch
   const body = src.slice(src.indexOf('async function itLaterDutiesTick('), src.indexOf('async function launchPathTick('));
   const at = (name) => { const i = body.indexOf(`await step('${name}'`); assert.ok(i > 0, `step ${name} is not in itLaterDutiesTick`); return i; };
   const firstModel = Math.min(...['deliberations', 'reasoning_held', 'routine_judgements'].map(at));
-  for (const s of ['provider_status', 'postmaster', 'model_catalogue', 'supplier_docs']) {
+  for (const s of ['provider_status', 'postmaster', 'supplier_docs']) {
     assert.ok(at(s) < firstModel, `${s} runs after a model-calling step, so a slow model step can starve it`);
   }
 });
@@ -254,23 +253,8 @@ test('a management token is present where the sync must be verified',
   assert.ok(hasToken(), 'SUPABASE_ACCESS_TOKEN is missing: the model catalogue sync was NOT verified');
 });
 
-test('the model catalogue sync succeeded in the last 36 hours', { skip: !hasToken() && 'no management token' }, async () => {
-  const { sql } = await import('../lib/db.mjs');
-  const [r] = await sql(`select to_regclass('public.model_catalogue_change') is not null as built,
-      (select max(started_at) from public.agent_runs where agent = 'it_engineer' and status = 'ok'
-          and counts->>'job' = 'duty:model_catalogue') as last_ok,
-      (select extract(epoch from now() - max(started_at)) / 3600 from public.agent_runs where agent = 'it_engineer'
-          and status = 'ok' and counts->>'job' = 'duty:model_catalogue') as hours`, { readOnly: true });
-  if (!r.built) {
-    assert.ok(pending(), `public.model_catalogue_change does not exist and ${PENDING_NOTE} is gone: the sync file was never applied`);
-    console.log(`NOT YET APPLIED (pending until merge): ${SYNC_SQL}. Freshness is asserted from the first run after it.`);
-    return;
-  }
-  assert.ok(r.last_ok && Number(r.hours) < FRESH_HOURS,
-    `the model catalogue sync last succeeded ${r.last_ok ? `${Number(r.hours).toFixed(1)} h ago (${r.last_ok})` : 'never'}; `
-    + `it must run at least every ${FRESH_HOURS} h (it_duty_schedule 'model_catalogue', resilience_ping itlater step `
-    + `model_catalogue). Look at the step's result in the last ticks, and at duty_pause for 'resilience_ping.model_catalogue'.`);
-});
+// The freshness test that stood here asserted the daily model_catalogue duty ran in the last 36 hours. That duty fetched
+// openrouter.ai and was removed on 1 Dec 2026 (OpenRouter cancelled, ledger 1745), so nothing runs it and nothing may assert that it did.
 
 test('the sync records every move and changes no price (probe replayed, rolled back)', { skip: !hasToken() && 'no management token' }, async () => {
   const { sql } = await import('../lib/db.mjs');

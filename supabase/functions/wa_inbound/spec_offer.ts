@@ -33,7 +33,7 @@ export async function specOfferReply(t: WaTurn): Promise<Response | undefined> {
       if (so.customer_id) lang = await registeredLocale(admin, { role: 'customer', customerId: String(so.customer_id) });
       let text = '';
       const sayC = (situation: string, must?: string[]) => sayFor('customer')(situation, lang, must);
-      // notice: the templated confirmation went out because OpenRouter was down (founder_instruction 1339). The accepted
+      // notice: the templated confirmation went out because the model provider was down (founder_instruction 1339). The accepted
       // offer's confirmation is a reply to their message, so the model writes it from the template; never otherwise.
       let notice = false;
       if (so.ok === true) {
@@ -59,7 +59,7 @@ export async function specOfferReply(t: WaTurn): Promise<Response | undefined> {
           } else if (so.state === 'accepted') {
             text = await sayC('They chose an alternative and it is recorded. Our written confirmation, to convey accurately in your own words (keep the job number, the item and the accepted value exactly):\n' + msg.body,
               inq?.rfq_no ? [String(inq.rfq_no)] : undefined);
-            if (!text && t.sayOutage) { text = msg.body; notice = true; }   // OpenRouter down: the template is the outage fallback
+            if (!text && t.sayOutage) { text = msg.body; notice = true; }   // model provider down: the template is the outage fallback
           }
           else text = await sayC('They declined the alternatives offered for job ' + String(inq?.rfq_no ?? '') + '. What we tell them about it (convey it accurately):\n' + msg.body);
         }

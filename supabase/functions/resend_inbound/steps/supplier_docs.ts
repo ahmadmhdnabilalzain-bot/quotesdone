@@ -145,7 +145,7 @@ export async function supplierDocs(ctx: ReceiptsOut) {
         // question the gateway asks, and a gate it cannot read is CLOSED.
         let paidAllowed = false;
         { const g = await paidProviderGate(admin, MODEL); paidAllowed = g.allowed; }
-        if (['1', 'true', 'yes', 'on'].includes(String(Deno.env.get('NO_PAID_AI') ?? Deno.env.get('OPENROUTER_DISABLED') ?? '').toLowerCase())) paidAllowed = false;
+        if (['1', 'true', 'yes', 'on'].includes(String(Deno.env.get('NO_PAID_AI') ?? '').toLowerCase())) paidAllowed = false;
         if (!paidAllowed) {
           // Not a failure: the document is stored and the lead is recorded either way. The
           // classification is simply absent, and says so, rather than being guessed for free.

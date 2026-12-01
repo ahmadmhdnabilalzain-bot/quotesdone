@@ -19,4 +19,4 @@ Deno.test('its one embed() asks embed_ml for the same gte-small space', () => {
 });
 
 // 'a FAQ match that lost its vector says so (review of #1797)' was removed with the FAQ branch it guarded (16 Nov 2026):
-// the gateway answers nothing from the FAQ (scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs).
+// the gateway answers nothing from the FAQ (scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs).

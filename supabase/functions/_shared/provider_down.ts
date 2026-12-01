@@ -1,9 +1,10 @@
-// openrouter_down — the ONE test of "the OpenRouter call failed", the only door a code-written reply may pass through.
-// Seats: sales_engineer and customer_support. Founder ruling, 27 Oct 2026 ~14:15Z (founder_instruction 1339), verbatim:
+// provider_down — the ONE test of "the model provider call failed", the only door a code-written reply may pass through.
+// Seats: sales_engineer and customer_support. Founder ruling, 27 Oct 2026 ~14:15Z (founder_instruction 1339), verbatim
+// (written when the provider was OpenRouter; the company has since moved to the Anthropic API and the rule is unchanged):
 //   "the engineer and customer support never replies without llm unless the server of open router is down"
 //
 // Meaning: every message these two seats send to a customer or supplier is written by the model (via ai_gateway →
-// OpenRouter). Code still decides WHAT to say (the question, the slot, the options, a routine's result) and checks the
+// the model provider). Code still decides WHAT to say (the question, the slot, the options, a routine's result) and checks the
 // words (figures, the reply guard, dropping an unsafe sentence). A code-written or templated reply is allowed ONLY when
 // the model call itself FAILED: a network error, a 5xx, a timeout or our turn's deadline, the provider circuit open (the
 // founder's hold included), or no credential to reach the gateway at all.
@@ -17,7 +18,7 @@
 // reply paths fired on "the reply is ''", which aiReply returns both when no model answered AND when every draft was
 // refused by the guards — so wa_inbound's held notice, the supplier quote-review held notice, the intake's
 // HELD_FOR_SPECS and replyFromState, and the deterministic interview all sent code text while a model was answering.
-// prevented by: _shared/openrouter_down.test.ts, scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs
+// prevented by: _shared/provider_down.test.ts, scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs
 
 /** Error text that means the call never got a model answer because the provider path failed. Matched against the
  *  error strings this estate already produces: llm.ts (client_timeout_*, client_error, gateway_http_5xx,
@@ -36,7 +37,7 @@ export const OUTAGE_ERROR = new RegExp([
 
 /** True when this error (and, if given, this HTTP status) says the model call FAILED rather than answered.
  *  An empty error with no 5xx/0 status is not an outage: something answered. */
-export function isOpenRouterDown(error: unknown, http?: number | null): boolean {
+export function isProviderDown(error: unknown, http?: number | null): boolean {
   // An empty completion is an ANSWER, whatever status carries it (it_engineer, 3 Nov 2026, drill "format"): ai_gateway
   // fails a request whose provider answered HTTP 2xx with nothing in it as 502 'empty_completion', and llm.ts reads that
   // as 'gateway_http_502:empty_completion'. The model is up, so it never licenses a code-written reply.
@@ -54,7 +55,7 @@ export function isOpenRouterDown(error: unknown, http?: number | null): boolean 
 
 /** The reply to send: the model's words; or, ONLY when the model call failed (outage), the code-written fallback;
  *  otherwise '' (the model is up but nothing it wrote may be sent — the caller sends nothing and queues the turn).
- *  This is the sanctioned door: scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs
+ *  This is the sanctioned door: scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs
  *  fails when a reply path returns a code-written sentence any other way. */
 export function modelOrOutage(r: { reply?: string | null; outage?: boolean }, codeText: string): string {
   const said = String(r.reply ?? '').trim();

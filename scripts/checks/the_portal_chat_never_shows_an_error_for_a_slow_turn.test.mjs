@@ -114,7 +114,7 @@ test('1339: the saved line only when the answer never arrived or OpenRouter was 
   const se = functionSource('sales_engineer');
   assert.match(se, /error: 'no_answer', outage, attempts: a\.attempts/, 'the assist 503 must carry outage');
   assert.match(se, /const outage = a\.outage === true;/);
-  assert.match(se, /error: 'no_model_credential', outage: true \}/, 'no credential is an outage (openrouter_down.ts)');
+  assert.match(se, /error: 'no_model_credential', outage: true \}/, 'no credential is an outage (provider_down.ts)');
 });
 
 test('the panel never prints an error line for a turn; it streams, looks for the stored answer, then says it is saved', () => {

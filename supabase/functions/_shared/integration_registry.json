@@ -95,17 +95,6 @@
       "self_fix": "retried once after 3 s",
       "action": "Open Verify services in the Twilio console and check the service exists", "link": "https://console.twilio.com/us1/develop/verify/services"
     },
-    "openrouter": {
-      "what": "the paid model gateway (on hold by the founder's ruling)",
-      "hosts": ["openrouter.ai"],
-      "secrets": ["openrouter_api_key", "openrouter_min_usd"],
-      "env": ["OPENROUTER_DISABLED", "NO_PAID_AI"],
-      "owner_seat": "accountant", "blast": "agent_facing",
-      "notify_founder": false, "notify_why": "OpenRouter is on hold and the founder ruled it is never raised with him again; the finding stays with the seats",
-      "probe": { "kind": "http", "method": "GET", "url": "https://openrouter.ai/api/v1/key", "auth": "bearer:openrouter_api_key", "ok": [200], "every_minutes": 60 },
-      "self_fix": "retried once after 3 s",
-      "action": "Issue a new OpenRouter key and store it as app_secrets.openrouter_api_key", "link": "https://openrouter.ai/settings/keys"
-    },
     "hf_inference": {
       "what": "speech to text for WhatsApp voice notes and the portal recorder (Whisper on Hugging Face Inference, _shared/speech_to_text.ts); called only when app_secrets.voice_transcription_provider = 'hf'",
       "hosts": ["router.huggingface.co"],
@@ -116,6 +105,20 @@
       "probe": { "kind": "covered", "by": "wa_inbound/hear.ts records every attempt on its voice_claim row (heard, why, ms); nothing is called while the provider is off" },
       "self_fix": "none: a failed hearing falls back to the please-type reply, never retried",
       "action": "Create a fine-grained token on the Quotesdone Hugging Face account with 'Make calls to Inference Providers', store it as app_secrets.hf_inference_token and set voice_transcription_provider = hf", "link": "https://huggingface.co/settings/tokens"
+    },
+    "anthropic": {
+      "what": "every paid model call: Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 through ai_gateway (ai_gateway/anthropic_direct.ts). The only model provider since 1 Dec 2026, when OpenRouter was cancelled (founder ledger 1745). Paid from the monthly API credit of the founder's Claude plan, which expires each billing cycle and, at zero, stops every request until the next cycle",
+      "hosts": ["api.anthropic.com"],
+      "secrets": ["anthropic_api_key"],
+      "env": [],
+      "owner_seat": "it_engineer",
+      "blast": "customer_facing",
+      "notify_founder": true,
+      "notify_why": "credit is money and only the founder can buy it: when the balance reaches zero every customer, supplier and visitor chat is answered with the holding notice until the next cycle or a purchase",
+      "probe": { "kind": "covered", "by": "ai_gateway records every attempt on llm_attempt and ai_cost_log ('provider: Anthropic direct' or 'Anthropic direct failed (...)' on the row), llm_route_health opens a breaker with the class insufficient_credit, rate_limited or provider_error, and agent_runs carries every all_models_failed answer; nothing is called just to check" },
+      "self_fix": "none: a credit-out lasts until the next monthly credit or a purchase; a rate limit or overload clears by itself and the next attempt is made as normal",
+      "action": "Open the Claude Console billing page, buy credit or turn on auto-reload, and read the Promotional credits balance",
+      "link": "https://platform.claude.com/settings/billing"
     },
     "dropbox": {
       "what": "the daily backups and the compliance archive",
@@ -153,7 +156,8 @@
     "supabase": {
       "what": "the database, auth, storage and every edge function",
       "hosts": ["htdblwldjkcgjvmqkbeh.supabase.co"], "secrets": ["anon_key", "publishable_key", "project_ref"],
-      "env": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "SB_REGION", "QD_OTP_RACE_PG", "QD_RANK_RACE_SQL"],
+      "env": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "SB_REGION", "QD_OTP_RACE_PG", "QD_RANK_RACE_SQL",
+      "NO_PAID_AI"],
       "owner_seat": "it_engineer", "blast": "customer_facing",
       "probe": { "kind": "http", "method": "GET", "url": "{env:SUPABASE_URL}/auth/v1/health", "auth": "apikey:SUPABASE_ANON_KEY", "ok": [200] },
       "self_fix": "retried once after 3 s",
