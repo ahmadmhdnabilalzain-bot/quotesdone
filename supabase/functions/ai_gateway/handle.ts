@@ -18,7 +18,7 @@ import { CACHE_MIN_CHARS, J, admin, embed, rpcSafe, sec, sha256, type Msg } from
 import { selfReportedConfidence } from './confidence.ts';
 import type { Body } from './body.ts';
 import { inferCaps, loadSupportedParams, supportedParams } from './payload.ts';
-import { callAnthropic, directOk } from './anthropic_direct.ts';
+import { callAnthropic, directOk, noProviderResponse } from './anthropic_direct.ts';
 
 export async function handle(req: Request): Promise<Response> {
   const t0 = Date.now();
@@ -391,8 +391,7 @@ export async function handle(req: Request): Promise<Response> {
     const ownWorkCall = !!e2eRunTag() || body.internal_duty === true;
 
     // ---- 7. THE CALL --------------------------------------------------------------------
-    const key = await sec('openrouter_api_key');
-    if (!key) return J({ ok: false, error: 'openrouter_api_key missing' }, 500);
+    const key = await sec('openrouter_api_key');   // optional since 1 Dec 2026: the founder is cancelling OpenRouter (ledger 1745)
 
     // ANTHROPIC DIRECT (1 Dec 2026, ceo seat; anthropic_direct.ts). The founder's Claude Ultra plan carries USD 200 a month of
     // Claude API credit and he asked for paid inference to use it. OFF unless app_secrets holds anthropic_api_key AND
@@ -407,6 +406,8 @@ export async function handle(req: Request): Promise<Response> {
         directOn = dp?.value === true || dp?.value === 'true';
       } catch (_e) { /* a missing policy row means off, never a failed call */ }
     }
+    // NO PROVIDER AT ALL is the one configuration that cannot answer anything, and it is said once, plainly, before any work.
+    if (!key && !anthropicKey) return J({ ok: false, error: 'no provider key: app_secrets holds neither openrouter_api_key nor anthropic_api_key' }, 500);
 
     // One row, so switching prompt caching off is a policy change and not a deploy. It exists
     // because the decision is arithmetic over a hit rate that can move: below a 22% same-prefix
@@ -745,7 +746,7 @@ export async function handle(req: Request): Promise<Response> {
             ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
           providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
             : ' | Anthropic direct failed (' + direct.why + '), sent to OpenRouter';
-          const r = direct?.ok ? direct.res : await sendWithTtlFallback((msgs) => {
+          const r = direct?.ok ? direct.res : !key ? noProviderResponse(m, direct) : await sendWithTtlFallback((msgs) => {
             payload.messages = msgs;
             return fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',

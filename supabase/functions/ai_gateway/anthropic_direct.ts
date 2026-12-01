@@ -326,3 +326,12 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
 export function directOk(model: string, caps: string[], plugins: unknown): boolean {
   return anthropicModelId(model) != null && !caps.includes('audio') && !(Array.isArray(plugins) && plugins.length > 0);
 }
+
+/** With no OpenRouter key, an attempt Anthropic did not answer (or could not be asked: another vendor's model, audio, a plugin) is a FAILED
+ *  attempt with its reason, shaped like a provider's own error so the ladder, the breaker and the ledger read it as they always do. It is
+ *  never a call to OpenRouter with an empty bearer. */
+export function noProviderResponse(model: string, direct: DirectOut | null): Response {
+  const status = direct && !direct.ok && direct.status ? direct.status : 502;
+  const why = direct && !direct.ok ? direct.why : 'no provider for ' + model + ': it is not an Anthropic model, or Anthropic direct is off, and there is no OpenRouter key';
+  return new Response(JSON.stringify({ error: { message: why.slice(0, 200), code: status } }), { status, headers: { 'content-type': 'application/json', 'x-qd-provider': 'none' } });
+}

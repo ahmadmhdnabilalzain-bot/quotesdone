@@ -2,7 +2,7 @@
 //   deno test -A supabase/functions/ai_gateway/anthropic_direct.test.ts
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
-  anthropicModelId, anthropicStreamToOpenAI, callAnthropic, directOk, fromAnthropicResponse,
+  anthropicModelId, anthropicStreamToOpenAI, callAnthropic, directOk, fromAnthropicResponse, noProviderResponse,
   newStreamState, resetDirectPause, toAnthropicRequest, translateEvent, usageOf,
 } from './anthropic_direct.ts';
 
@@ -286,4 +286,13 @@ Deno.test('directOk: Claude only, never audio, never an OpenRouter plugin', () =
   assert(!directOk('anthropic/claude-sonnet-5.5', [], [{ id: 'web' }]));
   assert(!directOk('openai/gpt-6-luna-pro', [], undefined));
   assert(!directOk('google/gemini-3.8-flash', ['audio'], undefined));
+});
+
+Deno.test('no OpenRouter key: an unanswered attempt is a failed attempt with its reason, never an empty-bearer call (founder cancelling OpenRouter)', async () => {
+  const credit = noProviderResponse('anthropic/claude-haiku-5.5', { ok: false, why: 'HTTP 400: credit balance is too low', status: 400 });
+  assertEquals(credit.status, 400);
+  assert((await credit.json()).error.message.includes('credit balance'));
+  const other = noProviderResponse('openai/gpt-6-luna-pro', null);
+  assertEquals(other.status, 502);
+  assert((await other.json()).error.message.includes('no provider for openai/gpt-6-luna-pro'));
 });
