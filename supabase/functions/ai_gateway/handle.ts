@@ -18,7 +18,7 @@ import { CACHE_MIN_CHARS, J, admin, embed, rpcSafe, sec, sha256, type Msg } from
 import { selfReportedConfidence } from './confidence.ts';
 import type { Body } from './body.ts';
 import { inferCaps, loadSupportedParams, supportedParams } from './payload.ts';
-import { callAnthropic, directOk, noProviderResponse } from './anthropic_direct.ts';
+import { NotExpressible, callAnthropic, directOk, noProviderResponse } from './anthropic_direct.ts';
 
 export async function handle(req: Request): Promise<Response> {
   const t0 = Date.now();
@@ -752,6 +752,9 @@ export async function handle(req: Request): Promise<Response> {
             ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
           providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
             : ' | Anthropic direct failed (' + direct.why + '), sent to OpenRouter';
+          // A REQUEST ANTHROPIC CANNOT BE ASKED (audio, a multi-turn tool loop ...) with nowhere else to send it is not a failure of THIS MODEL: it
+          // is thrown past recordAttempt so it can never count towards the model's breaker (advisor, 1 Dec 2026), and it is not retried.
+          if (!key && direct && !direct.ok && direct.refusal) { failStatus = 400; throw new NotExpressible(direct.why); }
           const r = direct?.ok ? direct.res : !key ? noProviderResponse(m, direct) : await sendWithTtlFallback((msgs) => {
             payload.messages = msgs;
             return fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -855,8 +858,10 @@ export async function handle(req: Request): Promise<Response> {
         } catch (e) {
           lastErr = String((e as Error)?.message || e).slice(0, 200);
           const ms = Date.now() - attemptStartedAt;
-          await recordAttempt(m, false, ms, lastErr);
-          if (ms >= ABORT_BILLED_AFTER_MS) await logFailedAttempt(m, null, null, lastErr, ms);
+          if (!(e instanceof NotExpressible)) {   // a refusal is no verdict on the model: nothing is recorded, nothing is billed
+            await recordAttempt(m, false, ms, lastErr);
+            if (ms >= ABORT_BILLED_AFTER_MS) await logFailedAttempt(m, null, null, lastErr, ms);
+          }
         } finally { clearTimeout(to); }
       }
       pi = nextAttempt(plan, pi, emptyPaid ? 'next' : failureKind(failStatus));

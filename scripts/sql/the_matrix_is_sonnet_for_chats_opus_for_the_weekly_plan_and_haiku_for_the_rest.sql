@@ -27,7 +27,7 @@
 -- model_rate has one price per model, so the row carries the up-to-100K price; a call with a longer prompt is under-priced in our ledger
 -- and the Anthropic Console Cost page is the reconciliation. Several classes average more than 100K prompt tokens (10 Nov report).
 --
--- Pending: apply after the PR merges, with node scripts/apply_sql.mjs <this file> --apply --ddl (it refuses text that is not on main).
+-- Applied with: node scripts/apply_sql.mjs <this file> --apply --ddl, after the PR merges (apply_sql refuses text that is not on main).
 -- prevented by: ai_gateway/anthropic_direct.test.ts (the provider), scripts/checks/every_model_class_is_on_the_founders_matrix.test.mjs (the groups)
 
 -- 1. Haiku 5.5 becomes a live, approved model (it was registered 11 Nov 2026 as a candidate, not approved, not active)

@@ -72,10 +72,9 @@ Deno.test('request: a multi-turn tool loop stays on OpenRouter (review finding: 
   }
 });
 
-Deno.test('request: a constrained reply (response_format) is never sent unconstrained (review finding)', () => {
-  let threw = false;
-  try { toAnthropicRequest({ model: 'anthropic/claude-haiku-5.5', max_tokens: 10, response_format: { type: 'json_schema', json_schema: {} }, messages: [{ role: 'user', content: 'x' }] }); } catch (_e) { threw = true; }
-  assert(threw);
+Deno.test('request: response_format is dropped, never refused and never forwarded (no OpenRouter is left to constrain it)', () => {
+  const r = toAnthropicRequest({ model: 'anthropic/claude-haiku-5.5', max_tokens: 10, response_format: { type: 'json_schema', json_schema: {} }, messages: [{ role: 'user', content: 'x' }] });
+  assert(!('response_format' in r) && !('output_config' in r));
 });
 
 Deno.test('request: audio, an unknown part and a non-Claude model are refused, never half-sent', () => {
@@ -195,6 +194,7 @@ Deno.test('call: every failure is {ok:false} so the gateway can send the same mo
   const credit = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig,
     f: fakeFetch(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }) });
   assert(!credit.ok && credit.status === 400 && credit.why.includes('credit balance is too low'));
+  assert(!credit.ok && credit.why.startsWith('insufficient_credit:'), 'the classifier reads billing by that word');
   for (const st of [401, 402, 403, 429, 500, 529]) {
     resetDirectPause();
     const o = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f: fakeFetch(st, 'x') });
@@ -205,7 +205,7 @@ Deno.test('call: every failure is {ok:false} so the gateway can send the same mo
   assert(!net.ok && net.status === null && net.why.startsWith('network:'));
   resetDirectPause();
   const audio = await callAnthropic({ payload: { ...PAYLOAD, messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: {} }] }] }, key: 'k', signal: sig, f: fakeFetch(200, {}) });
-  assert(!audio.ok && audio.why.startsWith('not expressible'));
+  assert(!audio.ok && audio.why.startsWith('not expressible') && audio.refusal === true, 'a refusal says so');
 });
 
 Deno.test('call: a 200 whose body is cut falls back instead of throwing (review finding: it used to bill twice)', async () => {
@@ -280,7 +280,8 @@ Deno.test('call: the wall\'s own abort is re-thrown, so a call out of time never
   await assertRejects(() => callAnthropic({ payload: PAYLOAD, key: 'k', signal: ac.signal, f: (() => Promise.reject(new DOMException('aborted', 'AbortError'))) as typeof fetch }));
 });
 
-Deno.test('directOk: Claude only, never audio, never an OpenRouter plugin', () => {
+Deno.test('directOk: Claude only, never audio, never a web-search plugin; the file-parser plugin is let through', () => {
+  assert(directOk('anthropic/claude-sonnet-5.5', [], [{ id: 'file-parser' }]));
   assert(directOk('anthropic/claude-sonnet-5.5', ['tools'], undefined));
   assert(!directOk('anthropic/claude-sonnet-5.5', ['audio'], undefined));
   assert(!directOk('anthropic/claude-sonnet-5.5', [], [{ id: 'web' }]));

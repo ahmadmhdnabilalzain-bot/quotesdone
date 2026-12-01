@@ -83,8 +83,9 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export function toAnthropicRequest(payload: Json): Json {
   const model = anthropicModelId(String(payload.model));
   if (!model) throw new Unsupported('not an Anthropic model id: ' + String(payload.model));
-  // A caller that asked for a constrained JSON reply must not get an unconstrained one: OpenRouter honours it, so it goes there.
-  if (payload.response_format != null) throw new Unsupported('response_format is not forwarded');
+  // response_format (json_object / json_schema) is DROPPED, not refused (advisor, 1 Dec 2026): there is no OpenRouter left to constrain it, ten callers
+  // send it, and each keeps the fence-stripping parser it already had for a model that lacks it (request_shape.ts does the same). The reply is
+  // unconstrained; the provider note on the ledger row says so.
   const system: Json[] = [];
   const messages: Json[] = [];
 
@@ -262,7 +263,11 @@ export async function peekFirstEvent(body: ReadableStream<Uint8Array>, wall: Abo
 
 // ---- the call ------------------------------------------------------------------------------------------------------
 
-export type DirectOut = { ok: true; res: Response } | { ok: false; why: string; status: number | null };
+/** `refusal`: the request cannot be expressed to Anthropic at all. That says nothing about the MODEL, so the gateway must never count it against one. */
+export type DirectOut = { ok: true; res: Response } | { ok: false; why: string; status: number | null; refusal?: boolean };
+
+/** Thrown by the gateway for a refusal when there is no OpenRouter to send the request to: it is not a failed attempt of any model. */
+export class NotExpressible extends Error {}
 
 // A REFUSAL IS REMEMBERED, SO THE NEXT CALLS DO NOT PAY A ROUND TRIP TO LEARN IT AGAIN (independent review, 1 Dec 2026). Credit out is the
 // expected failure and lasts until the next monthly credit; a deterministic 400 would otherwise repeat on every request. Per isolate, in
@@ -288,10 +293,16 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
   const wall = i.wall ?? i.signal;
   const now = i.now ?? Date.now;
   if (now() < pausedUntil) return { ok: false, why: 'paused after a recent refusal, not tried', status: null };
-  const fail = (why: string, status: number | null): DirectOut => { const p = pauseFor(status, why); if (p) pausedUntil = now() + p; return { ok: false, why, status }; };
+  // fn_classify_llm_failure knows OpenRouter's wording ("insufficient_credit", "can only afford"), not Anthropic's "credit balance is too low"; without the
+  // prefix a credit-out filed as a generic provider error. The prefix makes the existing classifier read it as billing, with no database change.
+  const fail = (why: string, status: number | null, refusal = false): DirectOut => {
+    if (/credit balance/i.test(why)) why = 'insufficient_credit: ' + why;
+    const p = pauseFor(status, why); if (p) pausedUntil = now() + p;
+    return { ok: false, why, status, refusal };
+  };
   let body: Json;
   try { body = toAnthropicRequest(i.payload); }
-  catch (e) { if (e instanceof Unsupported) return { ok: false, why: 'not expressible: ' + e.message, status: null }; throw e; }
+  catch (e) { if (e instanceof Unsupported) return { ok: false, why: 'not expressible: ' + e.message, status: null, refusal: true }; throw e; }
   let r: Response;
   try {
     r = await (i.f ?? fetch)(ANTHROPIC_URL, {
@@ -322,9 +333,12 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
   return { ok: true, res: new Response(JSON.stringify(fromAnthropicResponse(j)), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) };
 }
 
-/** Which attempts may try Anthropic first. Claude only, no audio, no OpenRouter plugin (web search is OpenRouter's). */
+/** Which attempts may try Anthropic. Claude only, no audio, no web-search plugin. */
 export function directOk(model: string, caps: string[], plugins: unknown): boolean {
-  return anthropicModelId(model) != null && !caps.includes('audio') && !(Array.isArray(plugins) && plugins.length > 0);
+  // OpenRouter's `file-parser` plugin only turns a PDF into pages for a model that cannot read one; Claude takes the base64 PDF itself
+  // (blocksOf), so that one plugin is let through. A web-search plugin is not: nothing here can search the web.
+  const onlyFileParser = !Array.isArray(plugins) || plugins.every((p) => String((p as { id?: unknown })?.id ?? '') === 'file-parser');
+  return anthropicModelId(model) != null && !caps.includes('audio') && onlyFileParser;
 }
 
 /** With no OpenRouter key, an attempt Anthropic did not answer (or could not be asked: another vendor's model, audio, a plugin) is a FAILED
