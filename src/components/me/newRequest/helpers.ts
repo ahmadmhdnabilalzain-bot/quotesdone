@@ -1,12 +1,12 @@
 // @ts-nocheck
 'use client';
-import { STILL_WORKING_MS } from '@/lib/stillWorking';
+import { STILL_WORKING_MS } from '../../../lib/stillWorking.ts';
 
 const DICT_NAME = { en: { en: 'English', ar: 'Arabic' }, ar: { en: 'الإنجليزية', ar: 'العربية' } };
 
 // One converter for both portals (me/fileImages.ts, 16 Nov 2026): photos (incl. HEIC and multi-page TIFF) become JPEG
 // pages, and HEIC_UNSUPPORTED, where the browser cannot decode HEIC, is what onFile tells the customer.
-export { fileToB64 as fileB64, fileToImages } from '../fileImages';
+export { fileToB64 as fileB64, fileToImages } from '../fileImages.ts';
 // ATTACH A BOQ (founder, 14 Sep 2026). A spreadsheet goes to analyze_boq (cells read with no model);
 // a PDF BOQ is read like a drawing, from its text layer. BOQ_ERR maps the server's refusal to words.
 // 14 Sep 2026 ("the sales agent need to be extremely capable of reading all types of document"): every

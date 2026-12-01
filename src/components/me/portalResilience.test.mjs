@@ -62,10 +62,19 @@ test('CP-05: the card follows the server after the poll confirms the reveal', ()
   assert.match(body, /if \(r && r\.supplier\) setContact\([\s\S]{0,200}?else setState\('settling'\);/);
 });
 
-test('CP-12: both upload paths go through the same 20 MB guard', () => {
+test('CP-12: every upload path goes through the same 20 MB guard', () => {
   const nr = readSource('src/components/me/NewRequest.tsx');
   assert.match(nr, /const tooBig = \(file\) =>/);
-  assert.equal((nr.match(/tooBig\(file\)/g) || []).length, 2, 'both entry points call the one guard');
+  // Three entry points, one guard: the drawing/BOQ picker (onFile), the spreadsheet/document BOQ (onBoq) and, since the
+  // intake reads a site photo (ruling 1200, 19 Nov 2026), the photo (onSitePhoto). Each is named, so a fourth that skips the
+  // guard is a missing line here and not a count that happens to still add up.
+  assert.equal((nr.match(/tooBig\(file\)/g) || []).length, 3, 'every entry point calls the one guard');
+  for (const entry of ['onSitePhoto', 'onFile', 'onBoq']) {
+    const from = nr.indexOf(`const ${entry} = async`);
+    assert.ok(from > 0, `${entry} exists`);
+    const next = nr.indexOf('\n  const ', from + 20);
+    assert.match(nr.slice(from, next > 0 ? next : undefined), /tooBig\(file\)/, `${entry} calls the guard`);
+  }
   assert.match(nr, /MAX_UPLOAD_BYTES = 20 \* 1024 \* 1024/);
 });
 

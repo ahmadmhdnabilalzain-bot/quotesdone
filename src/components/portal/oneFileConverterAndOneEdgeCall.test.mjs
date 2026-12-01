@@ -22,7 +22,7 @@ test('one fileToImages: both portals take it from me/fileImages.ts, and neither 
   assert.doesNotMatch(supplier, /function fileToImages\b/, 'the supplier upload defines its own fileToImages again');
   assert.doesNotMatch(customer, /function fileToImages\b/, 'the customer helpers define their own fileToImages again');
   assert.match(supplier, /from '@\/components\/me\/fileImages'/);
-  assert.match(customer, /from '\.\.\/fileImages'/);
+  assert.match(customer, /from '\.\.\/fileImages(?:\.ts)?'/);
   assert.match(code('../me/fileImages.ts'), /export async function fileToImages\(/);
 });
 

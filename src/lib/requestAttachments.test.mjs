@@ -52,9 +52,18 @@ test('a held drawing shares nothing of itself and takes nothing away', () => {
 test('NewRequest keeps every attachment and never marks itself ready without the intake', () => {
   const src = readSource('src/components/me/NewRequest.tsx');
   assert.match(src, /mergeAttachment\(/, 'adopt() must merge, not replace');
-  // Ready is the intake's word (status 'ready'), set in exactly one place: runIntake.
-  const readies = src.match(/setReady\(true\)/g) || [];
-  assert.equal(readies.length, 1, `setReady(true) appears ${readies.length} times; only runIntake may set it`);
-  const at = src.indexOf('setReady(true)');
-  assert.ok(src.lastIndexOf("r.status === 'ready'", at) > src.lastIndexOf('const runIntake', at), 'setReady(true) is outside runIntake');
+  // Ready is the intake's word (status 'ready'), set in exactly two places and nowhere else: runIntake (the answer to a turn)
+  // and the resume read (inquiry_intake { resume: true }, which gives a customer back his unfinished request as the intake
+  // last left it). Both are guarded by the status the intake returned; no click, upload or timer may set it.
+  const readies = [...src.matchAll(/setReady\(true\)/g)].map((m) => m.index);
+  assert.equal(readies.length, 2, `setReady(true) appears ${readies.length} times; only runIntake and the resume read may set it`);
+  const runStart = src.indexOf('const runIntake');
+  const runEnd = src.indexOf('const setPhotos', runStart);
+  const resumeStart = src.indexOf("call('inquiry_intake', { resume: true");
+  const resumeEnd = src.indexOf('const startFresh', resumeStart);
+  assert.ok(runStart > 0 && runEnd > runStart && resumeStart > 0 && resumeEnd > resumeStart, 'runIntake and the resume read are found');
+  const [inRun, inResume] = [readies.filter((at) => at > runStart && at < runEnd), readies.filter((at) => at > resumeStart && at < resumeEnd)];
+  assert.equal(inRun.length, 1, 'one setReady(true) in runIntake');
+  assert.equal(inResume.length, 1, 'one setReady(true) in the resume read');
+  for (const at of readies) assert.match(src.slice(at - 80, at), /r\.status === 'ready'\)? \{[^}]*$/, 'setReady(true) follows the intake status');
 });
