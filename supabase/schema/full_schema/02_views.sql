@@ -759,6 +759,35 @@ CREATE OR REPLACE VIEW public.inquiries_supplier_safe AS  SELECT i.id,
           ORDER BY b2.version DESC
          LIMIT 1) b ON (true));
 
+CREATE OR REPLACE VIEW public.it_incident_register AS  SELECT id,
+    handoff_id,
+    issue_key,
+    title,
+    what,
+    impact,
+    started_at,
+    ended_at,
+    cause,
+    fix,
+    regression_check,
+    playbook_class,
+    not_automatable_reason,
+    recorded_by,
+    pdf_path,
+    created_at,
+    updated_at,
+    customer_impact,
+    customer_note_en,
+    customer_note_ar,
+    cause_key,
+    same_cause_as,
+    occurrences,
+    last_seen_at,
+    impact_judged_at,
+    impact_judgement
+   FROM it_incident i
+  WHERE (same_cause_as IS NULL);
+
 CREATE OR REPLACE VIEW public.knowledge_kpis AS  WITH cats AS (
          SELECT category_agents.slug,
             category_agents.requires_regulation
@@ -1274,6 +1303,35 @@ UNION ALL
     f.pdf_path,
     f.pdf_generated_at
    FROM finance_reports f;
+
+CREATE OR REPLACE VIEW public.seat_kpi AS  SELECT ((('month_target:'::text || t.seat) || ':'::text) || t.metric) AS kpi,
+    t.seat AS owner_seat,
+    t.measured,
+    t.target,
+    (t.status = 'behind'::text) AS behind,
+    COALESCE(t.checked_at, ((t.month)::timestamp without time zone AT TIME ZONE 'Asia/Dubai'::text)) AS as_of,
+    'ceo_seat_month_target'::text AS source,
+    format('%s target for %s: %s'::text, t.metric, to_char((t.month)::timestamp with time zone, 'FMMonth YYYY'::text), t.basis) AS basis,
+    t.month,
+    t.metric
+   FROM ceo_seat_month_target t
+UNION ALL
+ SELECT ('supplier_goal:'::text || g.goal) AS kpi,
+    'marketing'::text AS owner_seat,
+    r.n AS measured,
+    p.path AS target,
+    (r.n < p.path) AS behind,
+    now() AS as_of,
+    'ceo_supplier_goal'::text AS source,
+    format('%s-%s by %s on a straight path from %s (%s); counts %s, fixtures excluded'::text, g.target_low, g.target_high, g.due_on, ((g.set_at AT TIME ZONE 'Asia/Dubai'::text))::date, g.ruling, g.counts_as) AS basis,
+    (date_trunc('month'::text, (now() AT TIME ZONE 'Asia/Dubai'::text)))::date AS month,
+    'registrations_submitted'::text AS metric
+   FROM ((ceo_supplier_goal g
+     CROSS JOIN LATERAL ( SELECT (count(*))::numeric AS n
+           FROM leads l
+          WHERE ((l.registration_submitted_at IS NOT NULL) AND (NOT fn_seat_clock_lead_is_fixture(l.*)))) r)
+     CROSS JOIN LATERAL ( SELECT floor(((g.target_low)::numeric * LEAST((1)::numeric, GREATEST((0)::numeric, (((((now() AT TIME ZONE 'Asia/Dubai'::text))::date - ((g.set_at AT TIME ZONE 'Asia/Dubai'::text))::date))::numeric / (GREATEST(1, (g.due_on - ((g.set_at AT TIME ZONE 'Asia/Dubai'::text))::date)))::numeric))))) AS path) p)
+  WHERE (g.due_on >= ((now() AT TIME ZONE 'Asia/Dubai'::text))::date);
 
 CREATE OR REPLACE VIEW public.security_kpis AS  SELECT ( SELECT count(*) AS count
            FROM (pg_class c
@@ -2573,6 +2631,104 @@ CREATE OR REPLACE VIEW public.v_file_quarantine AS  SELECT id,
    FROM file_scan f
   WHERE (verdict <> 'clean'::text)
   ORDER BY created_at DESC;
+
+CREATE OR REPLACE VIEW public.v_founder_network_signups AS  SELECT f.contact,
+    f.code AS link_code,
+    f.created_at AS link_made_at,
+    f.is_demo,
+    t.lead_id,
+    x.company_name,
+    t.recorded_at AS registered_at,
+    x.registration_submitted_at AS licence_submitted_at,
+    x.approval_status,
+    x.approved_at
+   FROM ((founder_network_link f
+     LEFT JOIN marketing_first_touch t ON (((t.utm_source = 'founder'::text) AND (t.utm_content = f.code))))
+     LEFT JOIN leads x ON ((x.id = t.lead_id)))
+UNION ALL
+ SELECT NULL::text AS contact,
+    t.utm_content AS link_code,
+    NULL::timestamp with time zone AS link_made_at,
+    COALESCE(x.is_demo, false) AS is_demo,
+    t.lead_id,
+    x.company_name,
+    t.recorded_at AS registered_at,
+    x.registration_submitted_at AS licence_submitted_at,
+    x.approval_status,
+    x.approved_at
+   FROM (marketing_first_touch t
+     LEFT JOIN leads x ON ((x.id = t.lead_id)))
+  WHERE ((t.utm_source = 'founder'::text) AND (NOT (EXISTS ( SELECT 1
+           FROM founder_network_link f
+          WHERE (f.code = t.utm_content)))));
+
+CREATE OR REPLACE VIEW public.v_handover_open AS  SELECT a.id,
+    a.agent,
+    a.kind,
+    a.status,
+    a.title,
+    a.created_at,
+    a.detail,
+    a.evidence,
+    a.target_table,
+    a.target_id,
+        CASE
+            WHEN (a.kind = 'handoff'::text) THEN ('handoff:'::text || COALESCE((a.detail ->> 'type'::text), '?'::text))
+            ELSE a.kind
+        END AS kind_key,
+        CASE
+            WHEN (a.kind = 'handoff'::text) THEN (k.type IS NOT NULL)
+            ELSE (ak.kind IS NOT NULL)
+        END AS registered,
+    COALESCE(k.handler, ak.handler) AS handler,
+    ((COALESCE(k.handler, ak.handler) ~~ 'edge:%'::text) OR (EXISTS ( SELECT 1
+           FROM pg_proc p
+          WHERE ((p.pronamespace = ('public'::regnamespace)::oid) AND (p.proname = COALESCE(k.handler, ak.handler)))))) AS handler_live,
+    ak.retired_reason,
+    COALESCE(k.reply_within, '1 day'::interval) AS reply_window,
+    COALESCE(k.originator_closes, false) AS originator_closes,
+    o.owner_seat,
+    (EXISTS ( SELECT 1
+           FROM org_role r
+          WHERE ((r.role_id = o.owner_seat) AND (r.status = 'active'::text)))) AS owner_live,
+    c.due_at,
+    (c.due_at < now()) AS overdue,
+    fn_handover_ts(((a.detail -> 'silence'::text) ->> 'escalated_at'::text)) AS escalated_at,
+    ((a.detail -> 'silence'::text) ->> 'escalated_to'::text) AS escalated_to,
+    COALESCE(((a.detail -> 'silence'::text) ? 'ceo_decision'::text), false) AS ceo_decided,
+        CASE
+            WHEN (COALESCE((a.detail ->> 'demo'::text), ''::text) = 'true'::text) THEN 'detail.demo is true'::text
+            WHEN (COALESCE(a.title, ''::text) ~~* '%ZZ DEMO%'::text) THEN 'the title says ZZ DEMO'::text
+            WHEN (a.detail ? 'e2e_run_tag'::text) THEN (('a test run tagged it ('::text || (a.detail ->> 'e2e_run_tag'::text)) || ')'::text)
+            ELSE NULL::text
+        END AS test_reason,
+        CASE
+            WHEN ((a.kind = 'handoff'::text) AND (a.agent = 'ceo'::text) AND ((a.detail ->> 'type'::text) = ANY (ARRAY['it.finding'::text, 'ceo.authority'::text]))) THEN (('the CEO judges it on its own surface (ceo.'::text || replace((a.detail ->> 'type'::text), 'ceo.'::text, ''::text)) || ')'::text)
+            WHEN ((a.kind = 'handoff'::text) AND (((a.detail ->> 'type'::text) = ANY (ARRAY['it.finding'::text, 'backup.refile'::text, 'backup.remediate'::text])) OR (a.detail ? 'escalated_report_id'::text))) THEN 'the it_engineer''s own loop has it (re-verification, daily chase, support_ceo_report)'::text
+            WHEN ((a.kind = 'held_question'::text) AND (a.detail ? 'backlog_held_id'::text) AND (EXISTS ( SELECT 1
+               FROM reasoning_held_question q
+              WHERE ((q.id = fn_handover_ts_id((a.detail ->> 'backlog_held_id'::text))) AND (q.status = 'held'::text))))) THEN 'its seat''s backlog review has it today'::text
+            ELSE NULL::text
+        END AS in_review
+   FROM ((((agent_actions a
+     LEFT JOIN seat_handoff_kind k ON (((a.kind = 'handoff'::text) AND (k.type = (a.detail ->> 'type'::text)) AND (k.from_seat = (a.detail ->> 'from'::text)) AND (k.to_seat = a.agent))))
+     LEFT JOIN agent_action_kind ak ON (((a.kind <> 'handoff'::text) AND (ak.kind = a.kind))))
+     CROSS JOIN LATERAL ( SELECT
+                CASE
+                    WHEN (a.kind = 'handoff'::text) THEN fn_handoff_owing_seat((a.detail ->> 'awaiting'::text), a.agent)
+                    WHEN (ak.owner_rule = 'detail_owner_seat'::text) THEN COALESCE(NULLIF((a.detail ->> 'owner_seat'::text), ''::text), a.agent)
+                    ELSE a.agent
+                END AS owner_seat) o)
+     CROSS JOIN LATERAL ( SELECT
+                CASE
+                    WHEN (a.kind = 'handoff'::text) THEN
+                    CASE
+                        WHEN (a.detail ? 'replied_at'::text) THEN COALESCE(fn_handover_ts((a.detail ->> 'due_at'::text)), (a.created_at + COALESCE(k.reply_within, '1 day'::interval)))
+                        ELSE (a.created_at + COALESCE(k.reply_within, '1 day'::interval))
+                    END
+                    ELSE GREATEST(COALESCE(fn_handover_ts((a.detail ->> 'due_at'::text)), '-infinity'::timestamp with time zone), (a.created_at + COALESCE(ak.close_within, '1 day'::interval)))
+                END AS due_at) c)
+  WHERE (a.status = ANY (ARRAY['pending'::text, 'open'::text]));
 
 CREATE OR REPLACE VIEW public.v_internal_credential_health AS  SELECT id,
     context,

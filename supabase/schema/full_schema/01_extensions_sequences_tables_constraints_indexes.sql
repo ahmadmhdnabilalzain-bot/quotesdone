@@ -1,7 +1,7 @@
 -- ================================================================================================
 -- QuotesDone — FULL SCHEMA EXPORT
--- Captured 2026-11-12T11:19:41.554Z from public.fn_schema_export() on htdblwldjkcgjvmqkbeh.
--- MANIFEST at capture: 1946 applied files, the last scripts/sql/a_supplier_is_asked_what_his_documents_could_not_say.sql
+-- Captured 2026-12-01T02:51:20.652Z from public.fn_schema_export() on htdblwldjkcgjvmqkbeh.
+-- MANIFEST at capture: 2109 applied files, the last scripts/sql/the_four_pending_document_reviews_get_the_owner_their_mail_already_has.sql
 --
 -- This is a REFERENCE MIRROR of the live database, not a restore procedure. To rebuild, use
 -- Supabase managed backups / PITR. Replaying this file is not a supported recovery path and
@@ -32,7 +32,6 @@ CREATE SEQUENCE IF NOT EXISTS public.accountant_issued_document_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.accountant_spend_report_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.accountant_weekly_report_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.agent_actions_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.agent_command_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.agent_context_retrieval_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.agent_evals_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.agent_knowledge_id_seq;
@@ -51,30 +50,35 @@ CREATE SEQUENCE IF NOT EXISTS public.bank_statement_line_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.board_opinion_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.board_reports_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.boq_fixture_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.boq_fixture_run_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.brand_assets_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.business_rules_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.canon_eval_questions_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.canon_eval_runs_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.category_keyword_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.category_quote_specs_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_company_stage_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_daily_digest_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_decision_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_experiment_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.ceo_grant_once_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_improvement_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.ceo_own_decision_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_plan_action_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.ceo_plan_bet_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_plan_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.ceo_plan_week_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.ceo_supply_decision_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.ceo_weekly_report_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.challenge_heuristic_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.challenge_record_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.channel_directive_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.collaboration_rule_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_calendar_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.company_calendar_plan_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_charter_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_event_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_index_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.company_limit_change_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_reflection_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.company_spend_commitment_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.company_stand_down_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.competitive_position_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.competitor_id_seq;
@@ -113,19 +117,15 @@ CREATE SEQUENCE IF NOT EXISTS public.founder_instruction_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.founder_mail_policy_history_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.goal_period_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.governance_policy_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.handoff_contract_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.growth_limit_change_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.idea_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.inbound_mail_queue_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiries_rfq_no_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_answer_conflict_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.inquiry_answer_conflict_value_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.inquiry_answer_corroboration_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.inquiry_answer_document_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_answer_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_gate_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.inquiry_scope_disposition_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_state_audit_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_supplier_brief_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.inquiry_trade_candidate_evidence_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_trade_candidate_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_trade_clarification_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.inquiry_workstream_group_id_seq;
@@ -134,6 +134,7 @@ CREATE SEQUENCE IF NOT EXISTS public.inquiry_workstream_requirement_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.institutional_memory_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.internal_credential_audit_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.internal_credential_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.invite_brake_decision_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.invite_brake_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.it_game_day_run_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.it_integration_external_cause_id_seq;
@@ -148,7 +149,7 @@ CREATE SEQUENCE IF NOT EXISTS public.licence_renewal_ask_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.llm_calls_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.marketing_asset_perception_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.marketing_asset_review_id_seq;
-CREATE SEQUENCE IF NOT EXISTS public.marketing_library_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.marketing_ceo_decision_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.marketing_model_run_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.marketing_plan_review_turn_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.mdm_brands_id_seq;
@@ -180,6 +181,7 @@ CREATE SEQUENCE IF NOT EXISTS public.refund_ladder_evidence_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.refunds_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.removed_trigger_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.resource_pool_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.reveal_invoice_no_seq;
 CREATE SEQUENCE IF NOT EXISTS public.review_chain_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.review_hold_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.review_queue_id_seq;
@@ -192,6 +194,7 @@ CREATE SEQUENCE IF NOT EXISTS public.screening_entry_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.screening_run_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.seat_case_memory_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.seat_case_memory_miss_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.seat_exam_run_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.seat_knowledge_eval_question_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.seat_knowledge_exam_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.self_review_id_seq;
@@ -201,6 +204,7 @@ CREATE SEQUENCE IF NOT EXISTS public.signup_purge_object_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.simulations_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.spec_alternative_offer_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.spec_backlog_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.supplier_coverage_target_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.supplier_reply_followup_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.supplier_response_watch_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.supplier_screening_hit_id_seq;
@@ -227,7 +231,7 @@ CREATE SEQUENCE IF NOT EXISTS public.wa_messages_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.wa_turn_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.workflow_step_run_id_seq;
 
--- ===== TABLES (809) =====
+-- ===== TABLES (852) =====
 CREATE TABLE IF NOT EXISTS public.accountant_ad_spend_month (
   month date NOT NULL,
   reported_spend_aed numeric(14,2),
@@ -252,6 +256,15 @@ CREATE TABLE IF NOT EXISTS public.accountant_cash_forecast_week (
   forecast jsonb NOT NULL,
   ceo_report_id bigint,
   recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.accountant_cost_driver (
+  scope text NOT NULL,
+  key text NOT NULL,
+  driver text NOT NULL,
+  function_group text NOT NULL,
+  stopped_on date,
+  basis text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.accountant_founder_close_pack (
@@ -367,6 +380,62 @@ CREATE TABLE IF NOT EXISTS public.accountant_renewal_budget (
   last_expense_id bigint,
   handoff_id bigint,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.accountant_request_economics (
+  month date NOT NULL,
+  figures jsonb NOT NULL,
+  computed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.accountant_reveal_payment_check (
+  transaction_id uuid NOT NULL,
+  is_test_mode boolean DEFAULT false NOT NULL,
+  on_test_identity boolean DEFAULT false NOT NULL,
+  run_tag text,
+  quote_id uuid,
+  our_invoice_no text,
+  stripe_invoice_id text,
+  stripe_invoice_number text,
+  payment_ref text,
+  price_ex_vat numeric,
+  quote_amount numeric,
+  rate numeric,
+  expected_fee_fils bigint,
+  recorded_fee_fils bigint,
+  charged_fils bigint,
+  invoice_total_fils bigint,
+  amount_received_fils bigint,
+  bt_amount_fils bigint,
+  bt_fee_fils bigint,
+  currency text,
+  paid_at timestamp with time zone,
+  refund_window_ends_at timestamp with time zone,
+  findings jsonb DEFAULT '[]'::jsonb NOT NULL,
+  verdict text DEFAULT 'waiting_for_facts'::text NOT NULL,
+  decided_by text,
+  decision text,
+  decision_reason text,
+  held_question_id bigint,
+  exception_count integer DEFAULT 0 NOT NULL,
+  investigate_requested_at timestamp with time zone,
+  sale_notice_at timestamp with time zone,
+  final_question boolean DEFAULT false NOT NULL,
+  stripe_snapshot jsonb,
+  stripe_read_at timestamp with time zone,
+  refund_id bigint,
+  refund_ceo_task_id bigint,
+  refund_submitted_at timestamp with time zone,
+  reconcile_handoff_id bigint,
+  ceo_handoff_id bigint,
+  journal_id bigint,
+  opened_at timestamp with time zone DEFAULT now() NOT NULL,
+  checked_at timestamp with time zone,
+  escalated_at timestamp with time zone,
+  ceo_decision text,
+  ceo_decided_at timestamp with time zone,
+  resolved_at timestamp with time zone,
+  resolution text
 );
 
 CREATE TABLE IF NOT EXISTS public.accountant_reveal_reconcile_item (
@@ -601,6 +670,16 @@ CREATE TABLE IF NOT EXISTS public.admin_mfa_sessions (
   created_at timestamp with time zone DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.agent_action_kind (
+  kind text NOT NULL,
+  owner_rule text NOT NULL,
+  handler text NOT NULL,
+  close_within interval,
+  retired_reason text,
+  what text NOT NULL,
+  owner_file text NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.agent_action_kind_policy (
   kind text NOT NULL,
   policy text NOT NULL,
@@ -641,15 +720,6 @@ CREATE TABLE IF NOT EXISTS public.agent_chats (
   content text NOT NULL,
   created_by text,
   created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.agent_command_log (
-  id bigint DEFAULT nextval('agent_command_log_id_seq'::regclass) NOT NULL,
-  agent text,
-  actor text,
-  command text,
-  did jsonb,
-  created_at timestamp with time zone DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.agent_context_head (
@@ -733,15 +803,6 @@ CREATE TABLE IF NOT EXISTS public.agent_memory (
   importance integer DEFAULT 5,
   created_at timestamp with time zone DEFAULT now(),
   horizon text DEFAULT 'short'::text
-);
-
-CREATE TABLE IF NOT EXISTS public.agent_pending_actions (
-  token uuid DEFAULT gen_random_uuid() NOT NULL,
-  created_by text,
-  created_at timestamp with time zone DEFAULT now(),
-  status text DEFAULT 'pending'::text,
-  summary text,
-  actions jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.agent_remediation (
@@ -943,18 +1004,28 @@ CREATE TABLE IF NOT EXISTS public.ai_rate_limit (
   count integer DEFAULT 0 NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.ai_test_spend_day (
+  day date NOT NULL,
+  e2e_run_tag text NOT NULL,
+  fn text NOT NULL,
+  model_used text NOT NULL,
+  calls integer DEFAULT 0 NOT NULL,
+  priced_calls integer DEFAULT 0 NOT NULL,
+  unpriced_calls integer DEFAULT 0 NOT NULL,
+  cost_usd numeric DEFAULT 0 NOT NULL,
+  cost_aed numeric DEFAULT 0 NOT NULL,
+  prompt_tokens bigint DEFAULT 0 NOT NULL,
+  output_tokens bigint DEFAULT 0 NOT NULL,
+  generation_ids integer DEFAULT 0 NOT NULL,
+  first_call_at timestamp with time zone NOT NULL,
+  last_call_at timestamp with time zone NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.ai_trainer_snapshots (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   snapshot_date date DEFAULT CURRENT_DATE NOT NULL,
   kpis jsonb NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.ai_usage (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  email text,
-  kind text,
-  created_at timestamp with time zone DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.alert_signature (
@@ -1256,19 +1327,6 @@ CREATE TABLE IF NOT EXISTS public.boq_fixture (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.boq_fixture_run (
-  id bigint DEFAULT nextval('boq_fixture_run_id_seq'::regclass) NOT NULL,
-  fixture_id bigint NOT NULL,
-  ran_at timestamp with time zone DEFAULT now() NOT NULL,
-  ok boolean NOT NULL,
-  checked integer DEFAULT 0 NOT NULL,
-  matched integer DEFAULT 0 NOT NULL,
-  score_pct numeric,
-  actual jsonb,
-  detail jsonb,
-  error text
-);
-
 CREATE TABLE IF NOT EXISTS public.boq_section_reading (
   section_key text NOT NULL,
   section text NOT NULL,
@@ -1380,16 +1438,6 @@ CREATE TABLE IF NOT EXISTS public.canon_eval_questions (
   agent_key text
 );
 
-CREATE TABLE IF NOT EXISTS public.canon_eval_runs (
-  id bigint DEFAULT nextval('canon_eval_runs_id_seq'::regclass) NOT NULL,
-  run_at timestamp with time zone DEFAULT now(),
-  agent text,
-  asked integer,
-  passed integer,
-  score_pct numeric,
-  gaps jsonb
-);
-
 CREATE TABLE IF NOT EXISTS public.catalog_category_domain (
   catalog_slug text NOT NULL,
   domain_slug text NOT NULL
@@ -1441,16 +1489,6 @@ CREATE TABLE IF NOT EXISTS public.category_agents (
   agent_class text,
   folded_into text,
   folded_at timestamp with time zone
-);
-
-CREATE TABLE IF NOT EXISTS public.category_keyword (
-  id bigint DEFAULT nextval('category_keyword_id_seq'::regclass) NOT NULL,
-  slug text NOT NULL,
-  pattern text NOT NULL,
-  weight integer DEFAULT 2 NOT NULL,
-  negative boolean DEFAULT false NOT NULL,
-  note text,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.category_quote_specs (
@@ -1730,6 +1768,20 @@ CREATE TABLE IF NOT EXISTS public.ceo_experiment_verdict (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.ceo_grant_once (
+  id bigint DEFAULT nextval('ceo_grant_once_id_seq'::regclass) NOT NULL,
+  seat text NOT NULL,
+  action_class text NOT NULL,
+  subject text NOT NULL,
+  amount_aed numeric,
+  handoff_id bigint,
+  held_id bigint,
+  reason text NOT NULL,
+  granted_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  used_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.ceo_growth_action (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   decided_on date NOT NULL,
@@ -1746,6 +1798,30 @@ CREATE TABLE IF NOT EXISTS public.ceo_growth_action (
   reviewed_at timestamp with time zone,
   dedupe_key text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ceo_growth_channel (
+  channel text NOT NULL,
+  verdict text NOT NULL,
+  owner_seat text NOT NULL,
+  conditions text NOT NULL,
+  refused_because text,
+  alternative text,
+  rulings integer[] DEFAULT '{}'::integer[] NOT NULL,
+  gate_channel text,
+  gate_placement boolean DEFAULT false NOT NULL,
+  capability text DEFAULT 'ready'::text NOT NULL,
+  act_terms text,
+  allows text[] DEFAULT '{}'::text[] NOT NULL,
+  max_cost_aed numeric DEFAULT 0,
+  unit text NOT NULL,
+  alpha numeric DEFAULT 1 NOT NULL,
+  beta numeric DEFAULT 1 NOT NULL,
+  trials integer DEFAULT 0 NOT NULL,
+  successes integer DEFAULT 0 NOT NULL,
+  prior_basis text NOT NULL,
+  measured_until timestamp with time zone,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.ceo_identity (
@@ -1873,6 +1949,18 @@ CREATE TABLE IF NOT EXISTS public.ceo_month_report (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.ceo_own_decision (
+  id bigint DEFAULT nextval('ceo_own_decision_id_seq'::regclass) NOT NULL,
+  world text DEFAULT fn_ceo_plan_world() NOT NULL,
+  source text NOT NULL,
+  subject text NOT NULL,
+  choice text NOT NULL,
+  reason text NOT NULL,
+  reading jsonb DEFAULT '{}'::jsonb NOT NULL,
+  dedupe_key text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.ceo_plan (
   id bigint DEFAULT nextval('ceo_plan_id_seq'::regclass) NOT NULL,
   plan_date date NOT NULL,
@@ -1897,6 +1985,33 @@ CREATE TABLE IF NOT EXISTS public.ceo_plan_action (
   action text NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.ceo_plan_bet (
+  id bigint DEFAULT nextval('ceo_plan_bet_id_seq'::regclass) NOT NULL,
+  plan_id bigint NOT NULL,
+  revision integer DEFAULT 0 NOT NULL,
+  ord integer NOT NULL,
+  channel text NOT NULL,
+  seat text,
+  what text NOT NULL,
+  measure text NOT NULL,
+  measure_args jsonb DEFAULT '{}'::jsonb NOT NULL,
+  direction text DEFAULT 'at_least'::text NOT NULL,
+  target numeric,
+  due_at timestamp with time zone,
+  expected_low numeric,
+  expected_high numeric,
+  cost_aed numeric DEFAULT 0 NOT NULL,
+  legal text,
+  kill_criterion text,
+  status text NOT NULL,
+  refusal text[] DEFAULT '{}'::text[] NOT NULL,
+  handoff_id bigint,
+  actual numeric,
+  met_at timestamp with time zone,
+  scored_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.ceo_plan_month (
   month date NOT NULL,
   invites integer NOT NULL,
@@ -1907,6 +2022,29 @@ CREATE TABLE IF NOT EXISTS public.ceo_plan_month (
   fee_aed numeric(12,2) NOT NULL,
   basis text NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ceo_plan_week (
+  id bigint DEFAULT nextval('ceo_plan_week_id_seq'::regclass) NOT NULL,
+  world text DEFAULT fn_ceo_plan_world() NOT NULL,
+  kind text NOT NULL,
+  period date NOT NULL,
+  status text DEFAULT 'asked'::text NOT NULL,
+  task_class text,
+  pack jsonb DEFAULT '{}'::jsonb NOT NULL,
+  anomalies jsonb DEFAULT '[]'::jsonb NOT NULL,
+  output jsonb,
+  revision integer DEFAULT 0 NOT NULL,
+  refusals jsonb DEFAULT '[]'::jsonb NOT NULL,
+  model text,
+  error text,
+  attempts integer DEFAULT 0 NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  asked_at timestamp with time zone,
+  revise_asked_at timestamp with time zone,
+  filed_at timestamp with time zone,
+  registration_target jsonb,
+  registration_result jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.ceo_pricing_evidence (
@@ -2033,7 +2171,8 @@ CREATE TABLE IF NOT EXISTS public.ceo_supplier_funnel_daily (
   started integer DEFAULT 0 NOT NULL,
   submitted integer DEFAULT 0 NOT NULL,
   approved integer DEFAULT 0 NOT NULL,
-  measured_at timestamp with time zone DEFAULT now() NOT NULL
+  measured_at timestamp with time zone DEFAULT now() NOT NULL,
+  nudges_sent integer DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.ceo_supplier_goal (
@@ -2044,6 +2183,18 @@ CREATE TABLE IF NOT EXISTS public.ceo_supplier_goal (
   counts_as text NOT NULL,
   ruling text NOT NULL,
   set_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ceo_supply_decision (
+  id bigint DEFAULT nextval('ceo_supply_decision_id_seq'::regclass) NOT NULL,
+  decided_on date NOT NULL,
+  kind text NOT NULL,
+  subject text NOT NULL,
+  reason text NOT NULL,
+  reading jsonb DEFAULT '{}'::jsonb NOT NULL,
+  handoff_id bigint,
+  dedupe_key text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.ceo_task (
@@ -2233,17 +2384,6 @@ CREATE TABLE IF NOT EXISTS public.chat_threads (
   project_id uuid
 );
 
-CREATE TABLE IF NOT EXISTS public.chat_violations (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  inquiry_id text,
-  supplier_id bigint,
-  sender_role text,
-  sender_email text,
-  matched text,
-  body text,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS public.collaboration_rule (
   id bigint DEFAULT nextval('collaboration_rule_id_seq'::regclass) NOT NULL,
   situation text NOT NULL,
@@ -2285,7 +2425,36 @@ CREATE TABLE IF NOT EXISTS public.company_calendar (
   action text,
   owner_dept text,
   source_url text,
-  verified_at date DEFAULT CURRENT_DATE
+  verified_at date DEFAULT CURRENT_DATE,
+  owner_seat text,
+  also_seats text[] DEFAULT '{}'::text[] NOT NULL,
+  next_on date,
+  owner_set_by text,
+  owner_set_at timestamp with time zone,
+  owner_held_id bigint
+);
+
+CREATE TABLE IF NOT EXISTS public.company_calendar_brief (
+  calendar_id bigint NOT NULL,
+  seat text NOT NULL,
+  brief text NOT NULL,
+  set_by text NOT NULL,
+  set_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.company_calendar_plan (
+  id bigint DEFAULT nextval('company_calendar_plan_id_seq'::regclass) NOT NULL,
+  calendar_id bigint NOT NULL,
+  seat text NOT NULL,
+  horizon_days integer NOT NULL,
+  occurs_on date NOT NULL,
+  status text DEFAULT 'asked'::text NOT NULL,
+  plan text,
+  held_id bigint,
+  directive_id bigint,
+  decided_at timestamp with time zone,
+  decided_by text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.company_charter (
@@ -2402,6 +2571,16 @@ CREATE TABLE IF NOT EXISTS public.company_index (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.company_limit_change (
+  id bigint DEFAULT nextval('company_limit_change_id_seq'::regclass) NOT NULL,
+  limit_key text NOT NULL,
+  value_aed numeric(12,2) NOT NULL,
+  reason text NOT NULL,
+  set_by text NOT NULL,
+  set_at timestamp with time zone DEFAULT now() NOT NULL,
+  effective_at timestamp with time zone NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.company_policy_decision (
   decision_key text NOT NULL,
   decided_on date NOT NULL,
@@ -2467,6 +2646,18 @@ CREATE TABLE IF NOT EXISTS public.company_snapshot (
   snapshot_on date NOT NULL,
   state jsonb NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.company_spend_commitment (
+  id bigint DEFAULT nextval('company_spend_commitment_id_seq'::regclass) NOT NULL,
+  seat text NOT NULL,
+  action_class text NOT NULL,
+  subject text NOT NULL,
+  amount_aed numeric(12,2) NOT NULL,
+  route text NOT NULL,
+  grant_once_id bigint,
+  dubai_day date DEFAULT ((now() AT TIME ZONE 'Asia/Dubai'::text))::date NOT NULL,
+  committed_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.company_stand_down (
@@ -2554,7 +2745,7 @@ CREATE TABLE IF NOT EXISTS public.competitor_scan (
 CREATE TABLE IF NOT EXISTS public.complaint_tickets (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   ticket_no text NOT NULL,
-  email text NOT NULL,
+  email text,
   name text,
   message text NOT NULL,
   contact_message_id bigint,
@@ -2571,7 +2762,18 @@ CREATE TABLE IF NOT EXISTS public.complaint_tickets (
 CASE
     WHEN (final_response_at IS NOT NULL) THEN (ticket_no || '-FR'::text)
     ELSE NULL::text
-END) STORED
+END) STORED,
+  channel text DEFAULT 'contact_form'::text NOT NULL,
+  source_key text,
+  phone text,
+  party_kind text,
+  party_id text,
+  case_ref text,
+  inquiry_refs text[] DEFAULT '{}'::text[] NOT NULL,
+  reading text,
+  lang text,
+  acknowledged_how text,
+  fixture boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.compliance_sources (
@@ -2590,7 +2792,12 @@ CREATE TABLE IF NOT EXISTS public.compliance_sources (
   doc_bytes bigint,
   doc_content_type text,
   doc_downloaded_at timestamp with time zone,
-  fetch_mode text DEFAULT 'direct'::text NOT NULL
+  fetch_mode text DEFAULT 'direct'::text NOT NULL,
+  last_fetch_at timestamp with time zone,
+  last_fetch_error text,
+  fetch_failures integer DEFAULT 0 NOT NULL,
+  change_held_id bigint,
+  last_review jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.contact_duplicate_group (
@@ -2874,7 +3081,8 @@ CREATE TABLE IF NOT EXISTS public.customer_followup (
   hired text,
   stars smallint,
   comment text,
-  outcome jsonb
+  outcome jsonb,
+  contacted text
 );
 
 CREATE TABLE IF NOT EXISTS public.customer_kpi_snapshots (
@@ -2910,16 +3118,34 @@ CREATE TABLE IF NOT EXISTS public.customer_preference (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.customer_score (
-  customer_id bigint NOT NULL,
-  rfqs_posted integer DEFAULT 0 NOT NULL,
-  rfqs_awarded integer DEFAULT 0 NOT NULL,
-  avg_budget_aed numeric,
-  preferred_categories text[],
-  lifetime_value_aed numeric,
-  churn_risk numeric,
-  last_active timestamp with time zone,
-  computed_at timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE IF NOT EXISTS public.customer_referral (
+  customer_id uuid NOT NULL,
+  words text NOT NULL,
+  referrer_contact text,
+  referrer_customer_id uuid,
+  source text,
+  thanked_at timestamp with time zone,
+  thanks_handoff bigint,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.customer_screening_hit (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  run_id bigint,
+  customer_id uuid NOT NULL,
+  field text NOT NULL,
+  customer_value text,
+  entry_id bigint,
+  entry_name text,
+  entry_source text NOT NULL,
+  entry_reference text DEFAULT ''::text NOT NULL,
+  entry_type text,
+  match_kind text NOT NULL,
+  score numeric,
+  status text DEFAULT 'open'::text NOT NULL,
+  decided_by text,
+  decided_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.customer_spec_guide (
@@ -2928,6 +3154,15 @@ CREATE TABLE IF NOT EXISTS public.customer_spec_guide (
   body_ar text NOT NULL,
   status text DEFAULT 'draft'::text NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.customer_supplier_letter (
+  inquiry_id uuid NOT NULL,
+  supplier_id bigint NOT NULL,
+  seq integer NOT NULL,
+  letter text NOT NULL,
+  first_shown_at timestamp with time zone DEFAULT now() NOT NULL,
+  shown_by text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.customer_support_case_review (
@@ -2977,7 +3212,12 @@ CREATE TABLE IF NOT EXISTS public.customer_support_inbound_drive (
   outcome text,
   acted_at timestamp with time zone DEFAULT now() NOT NULL,
   answered_at timestamp with time zone,
-  fixture boolean DEFAULT false NOT NULL
+  fixture boolean DEFAULT false NOT NULL,
+  no_reply_reason text,
+  closed_at timestamp with time zone,
+  reread_requested_at timestamp with time zone,
+  escalated_at timestamp with time zone,
+  escalation_handoff_id bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.customer_support_monthly_review (
@@ -3319,6 +3559,23 @@ CREATE TABLE IF NOT EXISTS public.demand_search (
   searched_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.demo_shadow_trace (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  run_tag text,
+  transaction_id uuid,
+  quote_id uuid,
+  inquiry_id uuid,
+  customer_id uuid,
+  step text NOT NULL,
+  from_seat text,
+  to_seat text,
+  kind text NOT NULL,
+  payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+  keep_until timestamp with time zone DEFAULT (now() + '14 days'::interval) NOT NULL,
+  read_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.department_budget (
   dept_key text NOT NULL,
   monthly_aed numeric NOT NULL,
@@ -3403,7 +3660,8 @@ CREATE TABLE IF NOT EXISTS public.doc_backups (
   claimed_at timestamp with time zone,
   claimed_by text,
   prune_attempts integer DEFAULT 0 NOT NULL,
-  status_before_prune text
+  status_before_prune text,
+  moved_from text
 );
 
 CREATE TABLE IF NOT EXISTS public.doc_reviews (
@@ -3690,6 +3948,30 @@ CREATE TABLE IF NOT EXISTS public.employee_workflow (
   role_in_workflow text DEFAULT 'participant'::text NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.engineer_session_request (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  world text DEFAULT fn_ceo_plan_world() NOT NULL,
+  kind text NOT NULL,
+  dedupe_key text NOT NULL,
+  seat text NOT NULL,
+  tool text,
+  provider_class text,
+  thread_id bigint,
+  handoff_id bigint,
+  what text NOT NULL,
+  acceptance text NOT NULL,
+  status text DEFAULT 'queued'::text NOT NULL,
+  claimed_by_session text,
+  claimed_at timestamp with time zone,
+  lease_until timestamp with time zone,
+  result text,
+  result_ref text,
+  it_code_defect_id bigint,
+  due_at timestamp with time zone NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  done_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.entity_comments (
   id bigint DEFAULT nextval('entity_comments_id_seq'::regclass) NOT NULL,
   entity text NOT NULL,
@@ -3706,6 +3988,45 @@ CREATE TABLE IF NOT EXISTS public.error_events (
   severity text DEFAULT 'error'::text,
   detail jsonb,
   created_at timestamp with time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.escalation_clock (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  source_table text NOT NULL,
+  source_id text NOT NULL,
+  kind text NOT NULL,
+  channel text NOT NULL,
+  requester text NOT NULL,
+  audience text DEFAULT 'customer'::text NOT NULL,
+  lang text DEFAULT 'en'::text NOT NULL,
+  subject_line text,
+  request_text text,
+  promised text NOT NULL,
+  promised_at timestamp with time zone DEFAULT now() NOT NULL,
+  status_due_at timestamp with time zone NOT NULL,
+  owner_seat text DEFAULT 'customer_support'::text NOT NULL,
+  decider_seat text DEFAULT 'ceo'::text NOT NULL,
+  state text DEFAULT 'open'::text NOT NULL,
+  statuses_sent integer DEFAULT 0 NOT NULL,
+  last_told_at timestamp with time zone,
+  last_told_via text,
+  last_told_text text,
+  ceo_tried_at timestamp with time zone,
+  ceo_attempts integer DEFAULT 0 NOT NULL,
+  ceo_decision text,
+  ceo_reason text,
+  ceo_model text,
+  decided_at timestamp with time zone,
+  founder_reason text,
+  founder_told_at timestamp with time zone,
+  attempts integer DEFAULT 0 NOT NULL,
+  last_error text,
+  closed_at timestamp with time zone,
+  closed_reason text,
+  fixture boolean DEFAULT false NOT NULL,
+  detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.event_assessment (
@@ -3749,7 +4070,11 @@ CREATE TABLE IF NOT EXISTS public.event_subscription (
   event_type text NOT NULL,
   reason text,
   active boolean DEFAULT true NOT NULL,
-  action_class text
+  action_class text,
+  owns boolean DEFAULT false NOT NULL,
+  delivery text DEFAULT 'digest'::text NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  edited_by text
 );
 
 CREATE TABLE IF NOT EXISTS public.evolution_proposal (
@@ -3777,6 +4102,20 @@ CREATE TABLE IF NOT EXISTS public.exec_reports (
   created_at timestamp with time zone DEFAULT now(),
   pdf_path text,
   pdf_generated_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.expense_awaiting_document (
+  expense_entry_id bigint NOT NULL,
+  awaits text NOT NULL,
+  founder_instruction_id bigint NOT NULL,
+  reason text NOT NULL,
+  stated_key text NOT NULL,
+  state text DEFAULT 'awaiting'::text NOT NULL,
+  attached_kind text,
+  attached_ref text,
+  attached_at timestamp with time zone,
+  attached_detail jsonb,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.expense_bank_match (
@@ -4000,6 +4339,14 @@ CREATE TABLE IF NOT EXISTS public.founder_directive (
   meta jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.founder_funding_commitment (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  aed_per_month numeric(14,2) NOT NULL,
+  from_month date NOT NULL,
+  founder_instruction_id bigint NOT NULL,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.founder_habit (
   founder text NOT NULL,
   habit_key text NOT NULL,
@@ -4055,6 +4402,14 @@ CREATE TABLE IF NOT EXISTS public.founder_mail_policy_history (
   source text NOT NULL,
   reason text,
   recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.founder_network_link (
+  code text NOT NULL,
+  contact text NOT NULL,
+  contact_key text GENERATED ALWAYS AS (lower(btrim(contact))) STORED,
+  is_demo boolean GENERATED ALWAYS AS ((contact ~~* 'ZZ DEMO%'::text)) STORED,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.fraud_flags (
@@ -4200,32 +4555,14 @@ CREATE TABLE IF NOT EXISTS public.graph_nodes (
   updated_at timestamp with time zone DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.handoff_contract (
-  id bigint DEFAULT nextval('handoff_contract_id_seq'::regclass) NOT NULL,
-  action_id bigint NOT NULL,
-  idempotency_key text NOT NULL,
-  from_dept text NOT NULL,
-  accountable_owner text NOT NULL,
-  to_dept text NOT NULL,
-  to_role text NOT NULL,
-  purpose text NOT NULL,
-  evidence jsonb DEFAULT '[]'::jsonb NOT NULL,
-  requested_action text NOT NULL,
-  deadline timestamp with time zone NOT NULL,
-  acceptance_criteria text[] DEFAULT '{}'::text[] NOT NULL,
-  closure_criteria text[] NOT NULL,
-  escalation_conditions text NOT NULL,
-  status text DEFAULT 'open'::text NOT NULL,
-  return_status text,
-  return_reason text,
-  accepted_by text,
-  accepted_at timestamp with time zone,
-  closed_by text,
-  closed_at timestamp with time zone,
-  closure_evidence jsonb,
-  returns_count integer DEFAULT 0 NOT NULL,
-  created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE IF NOT EXISTS public.growth_limit_change (
+  id bigint DEFAULT nextval('growth_limit_change_id_seq'::regclass) NOT NULL,
+  limit_key text NOT NULL,
+  value numeric(12,2) NOT NULL,
+  reason text NOT NULL,
+  set_by text NOT NULL,
+  set_at timestamp with time zone DEFAULT now() NOT NULL,
+  effective_at timestamp with time zone NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.health_checks (
@@ -4266,6 +4603,31 @@ CREATE TABLE IF NOT EXISTS public.idea (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.inbound_mail_queue (
+  id bigint DEFAULT nextval('inbound_mail_queue_id_seq'::regclass) NOT NULL,
+  provider_email_id text NOT NULL,
+  svix_id text,
+  payload text NOT NULL,
+  from_email text DEFAULT ''::text NOT NULL,
+  to_email text DEFAULT ''::text NOT NULL,
+  subject text DEFAULT ''::text NOT NULL,
+  message_id text,
+  thread_key text,
+  owner_seat text DEFAULT 'customer_support'::text NOT NULL,
+  status text DEFAULT 'queued'::text NOT NULL,
+  attempts integer DEFAULT 0 NOT NULL,
+  max_attempts integer DEFAULT 5 NOT NULL,
+  next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+  received_at timestamp with time zone DEFAULT now() NOT NULL,
+  claimed_at timestamp with time zone,
+  claimed_by text,
+  lease_until timestamp with time zone,
+  finished_at timestamp with time zone,
+  outcome jsonb,
+  last_error text,
+  handoff_id bigint
+);
+
 CREATE TABLE IF NOT EXISTS public.inbound_messages (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   lead_id bigint,
@@ -4290,6 +4652,22 @@ CREATE TABLE IF NOT EXISTS public.inbound_messages (
   owner_role text,
   provider_email_id text,
   html text
+);
+
+CREATE TABLE IF NOT EXISTS public.injection_attempt (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  at timestamp with time zone DEFAULT now() NOT NULL,
+  channel text NOT NULL,
+  surface text NOT NULL,
+  message_ref text NOT NULL,
+  sender_key text NOT NULL,
+  customer_id uuid,
+  lead_id bigint,
+  email text,
+  phone_tail text,
+  phone_prefix text,
+  reading text DEFAULT ''::text NOT NULL,
+  model text
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiries (
@@ -4347,7 +4725,9 @@ CREATE TABLE IF NOT EXISTS public.inquiries (
   spec_offer_next_attempt_at timestamp with time zone,
   service_keys text[],
   lang text,
-  repeat_of uuid
+  repeat_of uuid,
+  reveal_open_until timestamp with time zone,
+  revision integer DEFAULT 1 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_answer (
@@ -4376,38 +4756,6 @@ CREATE TABLE IF NOT EXISTS public.inquiry_answer_conflict (
   resolution_reason text
 );
 
-CREATE TABLE IF NOT EXISTS public.inquiry_answer_conflict_value (
-  id bigint DEFAULT nextval('inquiry_answer_conflict_value_id_seq'::regclass) NOT NULL,
-  conflict_id bigint NOT NULL,
-  value text,
-  precedence answer_precedence NOT NULL,
-  source_kind text NOT NULL,
-  document_id text,
-  recorded_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.inquiry_answer_corroboration (
-  id bigint DEFAULT nextval('inquiry_answer_corroboration_id_seq'::regclass) NOT NULL,
-  answer_id bigint NOT NULL,
-  value text,
-  normalised_value text,
-  precedence answer_precedence NOT NULL,
-  source_kind text NOT NULL,
-  document_id text,
-  recorded_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.inquiry_answer_document (
-  id bigint DEFAULT nextval('inquiry_answer_document_id_seq'::regclass) NOT NULL,
-  answer_id bigint NOT NULL,
-  document_id text NOT NULL,
-  page_or_sheet text,
-  extraction_confidence numeric,
-  original_text text,
-  assigned_scope text,
-  extracted_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS public.inquiry_answer_scope (
   answer_id bigint NOT NULL,
   workstream_id bigint NOT NULL
@@ -4429,6 +4777,15 @@ CREATE TABLE IF NOT EXISTS public.inquiry_conversation_summary (
   built_at timestamp with time zone DEFAULT now() NOT NULL,
   method text DEFAULT 'deterministic'::text NOT NULL,
   originals_kept boolean DEFAULT true NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.inquiry_decision_reason (
+  inquiry_id uuid NOT NULL,
+  customer_id uuid NOT NULL,
+  quote_id uuid,
+  reason text NOT NULL,
+  lang text DEFAULT 'en'::text NOT NULL,
+  answered_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_gate (
@@ -4461,7 +4818,10 @@ CREATE TABLE IF NOT EXISTS public.inquiry_intake (
   readiness integer DEFAULT 0 NOT NULL,
   missing jsonb,
   created_at timestamp with time zone DEFAULT now(),
-  updated_at timestamp with time zone DEFAULT now()
+  updated_at timestamp with time zone DEFAULT now(),
+  site_photos jsonb,
+  nudged_24h_at timestamp with time zone,
+  nudged_72h_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_matches (
@@ -4470,7 +4830,10 @@ CREATE TABLE IF NOT EXISTS public.inquiry_matches (
   supplier_id bigint,
   similarity numeric,
   sent_at timestamp with time zone DEFAULT now(),
-  match_reason text
+  match_reason text,
+  declined_at timestamp with time zone,
+  decline_reason text,
+  decline_channel text
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_requirement (
@@ -4490,32 +4853,19 @@ CREATE TABLE IF NOT EXISTS public.inquiry_requirement (
   parser_version text
 );
 
-CREATE TABLE IF NOT EXISTS public.inquiry_scope_disposition (
-  id bigint DEFAULT nextval('inquiry_scope_disposition_id_seq'::regclass) NOT NULL,
-  group_id bigint NOT NULL,
-  trade_key text,
-  scope_component text DEFAULT 'complete_trade_scope'::text NOT NULL,
-  disposition text NOT NULL,
-  specificity integer NOT NULL,
-  source_kind text NOT NULL,
-  evidence_source text NOT NULL,
-  evidence_score numeric(4,3) NOT NULL,
-  score_basis text DEFAULT 'rule_weight_provisional'::text NOT NULL,
-  clause_index integer,
-  clause_text text,
-  matched_marker text,
-  reason text NOT NULL,
-  confirmation_status text DEFAULT 'inferred'::text NOT NULL,
-  confirmed_by text,
-  confirmed_at timestamp with time zone,
-  actor text,
-  created_at timestamp with time zone DEFAULT now() NOT NULL,
-  classification_basis text,
-  responsible_party text,
-  party_class text,
-  party_role text,
-  party_clause_index integer,
-  sentence_index integer
+CREATE TABLE IF NOT EXISTS public.inquiry_revision (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  inquiry_id uuid NOT NULL,
+  revision integer NOT NULL,
+  changes jsonb NOT NULL,
+  change_en text,
+  source text NOT NULL,
+  note_id bigint,
+  held_id bigint,
+  quotes_staled integer DEFAULT 0 NOT NULL,
+  suppliers_told integer DEFAULT 0 NOT NULL,
+  customer_told boolean DEFAULT false NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_state (
@@ -4586,21 +4936,6 @@ CREATE TABLE IF NOT EXISTS public.inquiry_trade_candidate (
   workstream_id bigint,
   score_basis text DEFAULT 'rule_weight_provisional'::text NOT NULL,
   confirmation_factors jsonb
-);
-
-CREATE TABLE IF NOT EXISTS public.inquiry_trade_candidate_evidence (
-  id bigint DEFAULT nextval('inquiry_trade_candidate_evidence_id_seq'::regclass) NOT NULL,
-  candidate_id bigint NOT NULL,
-  evidence_source text NOT NULL,
-  matched_term text,
-  subcategory_slug text,
-  catalog_num integer,
-  document_id text,
-  document_approved boolean,
-  evidence_score numeric(4,3),
-  detail jsonb,
-  recorded_at timestamp with time zone DEFAULT now() NOT NULL,
-  score_basis text DEFAULT 'rule_weight_provisional'::text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.inquiry_trade_clarification (
@@ -4732,7 +5067,20 @@ CREATE TABLE IF NOT EXISTS public.invite_brake (
   resumed_at timestamp with time zone,
   resume_note text,
   restarted_by_seat boolean DEFAULT false NOT NULL,
-  ceo_task_opened_at timestamp with time zone
+  ceo_task_opened_at timestamp with time zone,
+  restarted_by text,
+  evidence jsonb
+);
+
+CREATE TABLE IF NOT EXISTS public.invite_brake_decision (
+  id bigint DEFAULT nextval('invite_brake_decision_id_seq'::regclass) NOT NULL,
+  brake_id bigint,
+  decision text NOT NULL,
+  actor text NOT NULL,
+  provider_class text,
+  reason text NOT NULL,
+  evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+  decided_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.invite_placement_bar (
@@ -4779,6 +5127,24 @@ CREATE TABLE IF NOT EXISTS public.invite_schedule (
   created_at timestamp with time zone DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.invite_variant (
+  variant_key text NOT NULL,
+  label text NOT NULL,
+  status text DEFAULT 'active'::text NOT NULL,
+  is_control boolean DEFAULT false NOT NULL,
+  note text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_at timestamp with time zone,
+  decided_reason text
+);
+
+CREATE TABLE IF NOT EXISTS public.invite_variant_assignment (
+  lead_id bigint NOT NULL,
+  variant_key text NOT NULL,
+  notification_id bigint,
+  assigned_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.it_access_known (
   system text NOT NULL,
   principal text NOT NULL,
@@ -4808,6 +5174,42 @@ CREATE TABLE IF NOT EXISTS public.it_change_source (
   match_on text NOT NULL,
   pattern text NOT NULL,
   meaning text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.it_code_defect (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  opened_at timestamp with time zone DEFAULT now() NOT NULL,
+  class_key text NOT NULL,
+  severity text DEFAULT 'P2'::text NOT NULL,
+  issue_key text,
+  first_seen timestamp with time zone DEFAULT now() NOT NULL,
+  last_seen timestamp with time zone DEFAULT now() NOT NULL,
+  occurrences integer DEFAULT 1 NOT NULL,
+  affected_cases text[] DEFAULT '{}'::text[] NOT NULL,
+  affected_count integer DEFAULT 0 NOT NULL,
+  fn text,
+  http integer,
+  action text,
+  time_window tstzrange,
+  evidence jsonb DEFAULT '[]'::jsonb NOT NULL,
+  suspected_files text[] DEFAULT '{}'::text[] NOT NULL,
+  repro jsonb DEFAULT '{}'::jsonb NOT NULL,
+  precedent jsonb DEFAULT '{}'::jsonb NOT NULL,
+  status text DEFAULT 'queued'::text NOT NULL,
+  claimed_by_session text,
+  claimed_at timestamp with time zone,
+  lease_until timestamp with time zone,
+  pr_number integer,
+  deployed_at timestamp with time zone,
+  verified_at timestamp with time zone,
+  verified_observed text,
+  lesson_ref text,
+  wont_fix_reason text,
+  wont_fix_at timestamp with time zone,
+  reopened_count integer DEFAULT 0 NOT NULL,
+  history jsonb DEFAULT '[]'::jsonb NOT NULL,
+  fixture boolean DEFAULT false NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.it_cost_watch_week (
@@ -4999,7 +5401,13 @@ CREATE TABLE IF NOT EXISTS public.it_incident (
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   customer_impact text,
   customer_note_en text,
-  customer_note_ar text
+  customer_note_ar text,
+  cause_key text,
+  same_cause_as bigint,
+  occurrences integer DEFAULT 1 NOT NULL,
+  last_seen_at timestamp with time zone,
+  impact_judged_at timestamp with time zone,
+  impact_judgement jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.it_integration_external_cause (
@@ -5088,6 +5496,17 @@ CREATE TABLE IF NOT EXISTS public.it_refusal_policy (
   added_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.it_rerunnable_job (
+  job_key text NOT NULL,
+  routine text NOT NULL,
+  idempotency_fact text NOT NULL,
+  max_per_day integer DEFAULT 3 NOT NULL,
+  active boolean DEFAULT true NOT NULL,
+  recorded_by text DEFAULT 'it_engineer'::text NOT NULL,
+  owner_file text NOT NULL,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.it_restore_drill_result (
   id bigint DEFAULT nextval('it_restore_drill_result_id_seq'::regclass) NOT NULL,
   ran_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -5100,6 +5519,30 @@ CREATE TABLE IF NOT EXISTS public.it_restore_drill_table (
   table_name text NOT NULL,
   key_column text NOT NULL,
   note text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.it_route_failover (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  task_class text NOT NULL,
+  prior_fallback text,
+  plan_b_model text NOT NULL,
+  issue_key text,
+  started_at timestamp with time zone DEFAULT now() NOT NULL,
+  until timestamp with time zone NOT NULL,
+  restored_at timestamp with time zone,
+  restore_note text
+);
+
+CREATE TABLE IF NOT EXISTS public.it_route_plan_b (
+  task_class text NOT NULL,
+  plan_b_model text NOT NULL,
+  why text NOT NULL,
+  recorded_by text NOT NULL,
+  active boolean DEFAULT true NOT NULL,
+  pending_eval text,
+  eval_passed_at timestamp with time zone,
+  eval_ref text,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.it_safe_fix_family (
@@ -5239,21 +5682,6 @@ CREATE TABLE IF NOT EXISTS public.kb_category_stats (
   source_kind text NOT NULL,
   chunks bigint NOT NULL,
   refreshed_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.kb_chunk_quarantine (
-  id bigint NOT NULL,
-  source_kind text,
-  source_id text,
-  category text,
-  title text,
-  content text,
-  citation text,
-  effective_date date,
-  created_at timestamp with time zone,
-  category_norm text,
-  reason text NOT NULL,
-  quarantined_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.kb_chunks (
@@ -5821,7 +6249,8 @@ CREATE TABLE IF NOT EXISTS public.leads (
   licence_read_state text,
   licence_read_at timestamp with time zone,
   licence_read_failed_since timestamp with time zone,
-  licence_read_tries integer DEFAULT 0 NOT NULL
+  licence_read_tries integer DEFAULT 0 NOT NULL,
+  trading_name text
 );
 
 CREATE TABLE IF NOT EXISTS public.legal_checklist (
@@ -6177,6 +6606,16 @@ CREATE TABLE IF NOT EXISTS public.marketing_campaign (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.marketing_ceo_decision (
+  id bigint DEFAULT nextval('marketing_ceo_decision_id_seq'::regclass) NOT NULL,
+  subject_kind text NOT NULL,
+  subject_ref text NOT NULL,
+  decision text NOT NULL,
+  reason text NOT NULL,
+  evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+  decided_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.marketing_connection_check (
   check_key text NOT NULL,
   platform text NOT NULL,
@@ -6341,18 +6780,6 @@ CREATE TABLE IF NOT EXISTS public.marketing_knowledge (
   updated_at timestamp with time zone,
   ingested_at timestamp with time zone DEFAULT now() NOT NULL,
   embedding_gte vector(384)
-);
-
-CREATE TABLE IF NOT EXISTS public.marketing_library (
-  id bigint DEFAULT nextval('marketing_library_id_seq'::regclass) NOT NULL,
-  category text NOT NULL,
-  domain text,
-  title text NOT NULL,
-  content text NOT NULL,
-  tags text,
-  source_file text,
-  tsv tsvector GENERATED ALWAYS AS (to_tsvector('english'::regconfig, ((((COALESCE(title, ''::text) || ' '::text) || COALESCE(tags, ''::text)) || ' '::text) || COALESCE(content, ''::text)))) STORED,
-  created_at timestamp with time zone DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.marketing_meta_page (
@@ -6629,6 +7056,27 @@ CREATE TABLE IF NOT EXISTS public.marketing_scorecard_report (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.marketing_search_day (
+  day date NOT NULL,
+  dim text NOT NULL,
+  key text DEFAULT ''::text NOT NULL,
+  clicks integer DEFAULT 0 NOT NULL,
+  impressions integer DEFAULT 0 NOT NULL,
+  ctr numeric,
+  "position" numeric,
+  fetched_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.marketing_search_sitemap (
+  path text NOT NULL,
+  submitted integer,
+  indexed integer,
+  last_downloaded timestamp with time zone,
+  errors integer,
+  warnings integer,
+  fetched_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.marketing_snapshots (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   snapshot_date date DEFAULT CURRENT_DATE NOT NULL,
@@ -6679,15 +7127,6 @@ CREATE TABLE IF NOT EXISTS public.marketing_video_idea (
   enabled boolean DEFAULT true NOT NULL,
   last_planned_month date,
   created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.match_eval_runs (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  ran_at timestamp with time zone DEFAULT now(),
-  precision_pct numeric,
-  recall_pct numeric,
-  cases_total integer,
-  detail jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.materials (
@@ -7232,19 +7671,6 @@ CREATE TABLE IF NOT EXISTS public.org_memory (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.org_objectives (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  objective text NOT NULL,
-  raw_input text,
-  created_by text DEFAULT 'founder'::text,
-  status text DEFAULT 'open'::text NOT NULL,
-  priority text DEFAULT 'normal'::text NOT NULL,
-  created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL,
-  closed_at timestamp with time zone,
-  outcome text
-);
-
 CREATE TABLE IF NOT EXISTS public.org_onboarding (
   agent_key text NOT NULL,
   department text,
@@ -7389,26 +7815,6 @@ CREATE TABLE IF NOT EXISTS public.org_tasks (
   assigned_agent text,
   priority smallint DEFAULT 0 NOT NULL,
   requires_evidence boolean DEFAULT false NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.org_workflow_ownership (
-  workflow_id text NOT NULL,
-  workflow_name text NOT NULL,
-  accountable_role_id text NOT NULL,
-  contributors text[] DEFAULT '{}'::text[] NOT NULL,
-  independent_reviewer text,
-  start_event text NOT NULL,
-  required_end_state text NOT NULL,
-  founder_boundary text,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.org_workflow_step (
-  workflow_id text NOT NULL,
-  step_no bigint NOT NULL,
-  step text NOT NULL,
-  accountable_role_id text NOT NULL,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.originator_close_record (
@@ -7805,6 +8211,12 @@ CREATE TABLE IF NOT EXISTS public.policy_rules (
   created_at timestamp with time zone DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.pool_event_class (
+  event_id bigint NOT NULL,
+  demo boolean NOT NULL,
+  occurred_at timestamp with time zone NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.post_reveal_dispute (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   transaction_id uuid NOT NULL,
@@ -7828,7 +8240,18 @@ CREATE TABLE IF NOT EXISTS public.post_reveal_dispute (
   outcome_note text,
   decided_by text,
   decided_at timestamp with time zone,
-  opened_at timestamp with time zone DEFAULT now() NOT NULL
+  opened_at timestamp with time zone DEFAULT now() NOT NULL,
+  job_facts jsonb,
+  channel text,
+  remedy text,
+  supplier_action text,
+  effect jsonb,
+  remedy_transaction_id uuid,
+  remedy_done_at timestamp with time zone,
+  decision_question_id bigint,
+  pause_until timestamp with time zone,
+  pause_lifted_at timestamp with time zone,
+  pause_lift jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.price_benchmark (
@@ -7964,27 +8387,6 @@ CREATE TABLE IF NOT EXISTS public.qd_compare_cache (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.qd_deploy_src (
-  path text NOT NULL,
-  data text
-);
-
-CREATE TABLE IF NOT EXISTS public.qd_i18n (
-  source text NOT NULL,
-  slug text NOT NULL,
-  title text,
-  html text,
-  status text DEFAULT 'done'::text,
-  updated_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.qd_i18n_chunks (
-  source text NOT NULL,
-  slug text NOT NULL,
-  idx integer NOT NULL,
-  ar text
-);
-
 CREATE TABLE IF NOT EXISTS public.qualification_playbooks (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   category text NOT NULL,
@@ -8066,6 +8468,14 @@ CREATE TABLE IF NOT EXISTS public.quote_extraction_model (
   extracted_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.quote_figure_confirmation (
+  quote_id uuid NOT NULL,
+  supplier_id bigint NOT NULL,
+  amount numeric NOT NULL,
+  channel text NOT NULL,
+  confirmed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.quote_items (
   id bigint DEFAULT nextval('quote_items_id_seq'::regclass) NOT NULL,
   quote_id text NOT NULL,
@@ -8119,12 +8529,6 @@ CREATE TABLE IF NOT EXISTS public.quote_quality_hold (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.quote_requirements (
-  category text NOT NULL,
-  required_sections jsonb DEFAULT '[]'::jsonb NOT NULL,
-  updated_at timestamp with time zone DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS public.quote_review_messages (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   review_id uuid NOT NULL,
@@ -8152,7 +8556,8 @@ CREATE TABLE IF NOT EXISTS public.quote_review_request (
   asked_message_id uuid,
   answered_message_id uuid,
   opened_at timestamp with time zone DEFAULT now() NOT NULL,
-  answered_at timestamp with time zone
+  answered_at timestamp with time zone,
+  closed_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.quote_reviews (
@@ -8211,7 +8616,7 @@ CREATE TABLE IF NOT EXISTS public.quotes (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   inquiry_id uuid,
   supplier_id bigint,
-  quote_amount numeric NOT NULL,
+  quote_amount numeric,
   notes text,
   margin_rate numeric GENERATED ALWAYS AS (margin_rate(quote_amount)) STORED,
   app_fee numeric GENERATED ALWAYS AS (round((quote_amount * margin_rate(quote_amount)), 2)) STORED,
@@ -8255,7 +8660,9 @@ CREATE TABLE IF NOT EXISTS public.quotes (
   discount_amount numeric,
   discount_label text,
   review_notes jsonb,
-  review_notes_at timestamp with time zone
+  review_notes_at timestamp with time zone,
+  quotation_date date,
+  priced_revision integer
 );
 
 CREATE TABLE IF NOT EXISTS public.reasoning_held_question (
@@ -8529,6 +8936,34 @@ CREATE TABLE IF NOT EXISTS public.removed_trigger_log (
   reason text NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.request_reveal_outcome (
+  transaction_id uuid NOT NULL,
+  inquiry_id uuid NOT NULL,
+  quote_id uuid NOT NULL,
+  supplier_id bigint,
+  revealed_at timestamp with time zone NOT NULL,
+  quotes_received integer DEFAULT 0 NOT NULL,
+  other_live_quotes integer DEFAULT 0 NOT NULL,
+  chosen_was_recommended boolean,
+  state text NOT NULL,
+  open_until timestamp with time zone,
+  note text NOT NULL,
+  suppliers_told jsonb DEFAULT '[]'::jsonb NOT NULL,
+  ended_at timestamp with time zone,
+  ended_reason text,
+  reopened_at timestamp with time zone,
+  reopen_reason text,
+  handoff_id bigint,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.resilience_detached_kick (
+  name text NOT NULL,
+  request_id bigint NOT NULL,
+  kicked_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.resilience_step (
   step text NOT NULL,
   every interval NOT NULL,
@@ -8578,6 +9013,28 @@ CREATE TABLE IF NOT EXISTS public.retention_policy (
   retention_days integer,
   class text NOT NULL,
   notes text
+);
+
+CREATE TABLE IF NOT EXISTS public.reveal_bill_to (
+  quote_id uuid NOT NULL,
+  customer_id uuid NOT NULL,
+  company text NOT NULL,
+  trn text,
+  po_ref text,
+  supplier_told_at timestamp with time zone,
+  supplier_told_md5 text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.reveal_contact_statement (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  transaction_id uuid NOT NULL,
+  said text NOT NULL,
+  channel text NOT NULL,
+  words text,
+  source_ref text,
+  said_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.reveal_invoices (
@@ -8694,7 +9151,20 @@ CREATE TABLE IF NOT EXISTS public.rfq_clarification (
   asked_at timestamp with time zone DEFAULT now() NOT NULL,
   answered_at timestamp with time zone,
   answer_as_written text,
-  english_held_at timestamp with time zone
+  english_held_at timestamp with time zone,
+  asked_by text DEFAULT 'supplier'::text NOT NULL,
+  quote_id uuid,
+  question_as_written text,
+  answered_by text,
+  relayed_at timestamp with time zone,
+  reply_by timestamp with time zone,
+  overdue_told_at timestamp with time zone,
+  held_id bigint,
+  se_read_at timestamp with time zone,
+  se_verdict text,
+  customer_asked_at timestamp with time zone,
+  customer_chased_at timestamp with time zone,
+  asked_by_email text
 );
 
 CREATE TABLE IF NOT EXISTS public.risk_register (
@@ -8985,6 +9455,19 @@ CREATE TABLE IF NOT EXISTS public.screening_run (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.seat_capability (
+  seat text NOT NULL,
+  tool text NOT NULL,
+  available boolean NOT NULL,
+  does text NOT NULL,
+  cannot_because text,
+  who_can text,
+  source text NOT NULL,
+  changed_by text,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  buildable boolean DEFAULT true NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.seat_case_memory (
   id bigint DEFAULT nextval('seat_case_memory_id_seq'::regclass) NOT NULL,
   seat text NOT NULL,
@@ -9089,6 +9572,18 @@ CREATE TABLE IF NOT EXISTS public.seat_duty (
   own_job boolean DEFAULT false NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.seat_duty_result (
+  duty text NOT NULL,
+  measure text NOT NULL,
+  direction text NOT NULL,
+  target numeric NOT NULL,
+  value numeric,
+  previous_value numeric,
+  met boolean,
+  detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+  measured_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.seat_duty_skip (
   duty text NOT NULL,
   skips integer DEFAULT 0 NOT NULL,
@@ -9135,6 +9630,31 @@ CREATE TABLE IF NOT EXISTS public.seat_exam_item (
   q_vec vector,
   source_file text NOT NULL,
   loaded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.seat_exam_run (
+  id bigint DEFAULT nextval('seat_exam_run_id_seq'::regclass) NOT NULL,
+  week date NOT NULL,
+  run_tag text NOT NULL,
+  planned jsonb NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  cap_aed numeric NOT NULL,
+  spent_aed numeric DEFAULT 0 NOT NULL,
+  asked integer DEFAULT 0 NOT NULL,
+  passed integer DEFAULT 0 NOT NULL,
+  missed integer DEFAULT 0 NOT NULL,
+  no_wording integer DEFAULT 0 NOT NULL,
+  lessons integer DEFAULT 0 NOT NULL,
+  posts integer DEFAULT 0 NOT NULL,
+  failed_posts integer DEFAULT 0 NOT NULL,
+  request_id bigint,
+  http_status integer,
+  http_error text,
+  posted_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  finished_at timestamp with time zone,
+  note text,
+  unjudged integer DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.seat_handoff_kind (
@@ -9273,6 +9793,51 @@ CREATE TABLE IF NOT EXISTS public.seat_lesson_cluster (
   verdict text
 );
 
+CREATE TABLE IF NOT EXISTS public.seat_order_thread (
+  handoff_id bigint NOT NULL,
+  thread_id bigint NOT NULL,
+  parent_handoff_id bigint,
+  bet_id bigint,
+  seat text NOT NULL,
+  world text NOT NULL,
+  state text DEFAULT 'awaiting_plan'::text NOT NULL,
+  risk text DEFAULT 'on_track'::text NOT NULL,
+  feasibility text,
+  plan jsonb,
+  milestones jsonb DEFAULT '[]'::jsonb NOT NULL,
+  milestone_ix integer DEFAULT 0 NOT NULL,
+  next_check_at timestamp with time zone,
+  ack_due_at timestamp with time zone NOT NULL,
+  blocked_on text,
+  next_step text,
+  extensions integer DEFAULT 0 NOT NULL,
+  outcome text,
+  lesson text,
+  opened_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  closed_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.seat_order_turn (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  thread_id bigint NOT NULL,
+  handoff_id bigint NOT NULL,
+  world text NOT NULL,
+  seat text NOT NULL,
+  kind text NOT NULL,
+  round integer DEFAULT 1 NOT NULL,
+  status text NOT NULL,
+  held_id bigint,
+  choice text,
+  body jsonb DEFAULT '{}'::jsonb NOT NULL,
+  said text,
+  refusal text[] DEFAULT '{}'::text[] NOT NULL,
+  reading jsonb,
+  model text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  recorded_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.seat_playbook (
   seat text NOT NULL,
   version integer DEFAULT 1 NOT NULL,
@@ -9281,6 +9846,15 @@ CREATE TABLE IF NOT EXISTS public.seat_playbook (
   content_md5 text NOT NULL,
   rebuilt_reason text NOT NULL,
   rebuilt_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.seat_pool_digest (
+  seat text NOT NULL,
+  scope text NOT NULL,
+  built_at timestamp with time zone DEFAULT now() NOT NULL,
+  window_from timestamp with time zone NOT NULL,
+  body text NOT NULL,
+  counts jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.seat_self_review (
@@ -9685,7 +10259,9 @@ CREATE TABLE IF NOT EXISTS public.stripe_dispute (
   review_report_id bigint,
   approved_by text,
   approved_at timestamp with time zone,
-  submit_trigger text
+  submit_trigger text,
+  fee_fils bigint,
+  fee_returned_fils bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.stripe_events (
@@ -9728,12 +10304,27 @@ CREATE TABLE IF NOT EXISTS public.stripe_setting_reading (
   evidence text NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.subcategory_agent_map (
-  sub_slug text NOT NULL,
-  agent_slug text NOT NULL,
-  confidence text DEFAULT 'medium'::text NOT NULL,
-  note text,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE IF NOT EXISTS public.subject_link (
+  src text NOT NULL,
+  src_id bigint NOT NULL,
+  key text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_account_closure (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  requested_by text NOT NULL,
+  channel text NOT NULL,
+  quotes text NOT NULL,
+  reason text,
+  state text DEFAULT 'proposed'::text NOT NULL,
+  prior jsonb,
+  outcome jsonb,
+  pdpl_request uuid,
+  proposed_at timestamp with time zone DEFAULT now() NOT NULL,
+  closed_at timestamp with time zone,
+  reopened_at timestamp with time zone,
+  cancelled_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_availability (
@@ -9889,6 +10480,54 @@ CREATE TABLE IF NOT EXISTS public.supplier_collaboration_event (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.supplier_contact_removal_notice (
+  lead_id bigint NOT NULL,
+  quote_id uuid,
+  terms_at_notice integer NOT NULL,
+  told_at timestamp with time zone DEFAULT now() NOT NULL,
+  handoff_id bigint
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_coverage_target (
+  id bigint DEFAULT nextval('supplier_coverage_target_id_seq'::regclass) NOT NULL,
+  trade text NOT NULL,
+  emirate text NOT NULL,
+  target_suppliers integer NOT NULL,
+  status text DEFAULT 'proposed'::text NOT NULL,
+  source text NOT NULL,
+  demand_basis jsonb DEFAULT '{}'::jsonb NOT NULL,
+  priority integer DEFAULT 0 NOT NULL,
+  proposed_at timestamp with time zone DEFAULT now() NOT NULL,
+  confirmed_at timestamp with time zone,
+  confirmed_by text,
+  decision_reason text,
+  retired_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_customer_silence (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  transaction_id uuid NOT NULL,
+  lead_id bigint NOT NULL,
+  inquiry_id uuid,
+  customer_id uuid,
+  reported_by text NOT NULL,
+  channel text NOT NULL,
+  note text,
+  reported_at timestamp with time zone DEFAULT now() NOT NULL,
+  nudge_handoff bigint
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_demand_signal (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  channel text NOT NULL,
+  asked_for text NOT NULL,
+  trade text,
+  size text,
+  words text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.supplier_document_cache (
   kind text NOT NULL,
   subject_id uuid NOT NULL,
@@ -9956,6 +10595,14 @@ CREATE TABLE IF NOT EXISTS public.supplier_dues (
   status_reason text
 );
 
+CREATE TABLE IF NOT EXISTS public.supplier_final_touch (
+  lead_id bigint NOT NULL,
+  to_email text NOT NULL,
+  provider_class text,
+  notification_id bigint,
+  queued_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.supplier_kpi_snapshots (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   snapshot_date date DEFAULT CURRENT_DATE NOT NULL,
@@ -9972,6 +10619,36 @@ CREATE TABLE IF NOT EXISTS public.supplier_lead_intake (
   suppressed boolean DEFAULT false NOT NULL,
   classified_at timestamp with time zone DEFAULT now() NOT NULL,
   run_tag text
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_loss_reason (
+  inquiry_id uuid NOT NULL,
+  supplier_id bigint NOT NULL,
+  text text NOT NULL,
+  basis jsonb DEFAULT '{}'::jsonb NOT NULL,
+  written_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_member (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  email text NOT NULL,
+  name text NOT NULL,
+  phone text,
+  role text NOT NULL,
+  status text DEFAULT 'invited'::text NOT NULL,
+  invited_by text NOT NULL,
+  invited_at timestamp with time zone DEFAULT now() NOT NULL,
+  accepted_at timestamp with time zone,
+  email_verified_at timestamp with time zone,
+  phone_code_sha text,
+  phone_code_expires timestamp with time zone,
+  phone_code_tries integer DEFAULT 0 NOT NULL,
+  phone_confirmed_at timestamp with time zone,
+  screened_at timestamp with time zone,
+  screen jsonb,
+  removed_at timestamp with time zone,
+  removed_by text
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_onboarding (
@@ -10005,6 +10682,40 @@ CREATE TABLE IF NOT EXISTS public.supplier_own_word_reading (
   held_id bigint,
   reasoned_at timestamp with time zone,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_ownership_claim (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  claimant_email text NOT NULL,
+  member_id bigint NOT NULL,
+  reason text NOT NULL,
+  channel text NOT NULL,
+  evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+  state text DEFAULT 'open'::text NOT NULL,
+  decision text,
+  reasoning text,
+  message text,
+  decided_by text,
+  decided_at timestamp with time zone,
+  effective_at timestamp with time zone,
+  objected_at timestamp with time zone,
+  completed_at timestamp with time zone,
+  opened_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_ownership_transfer (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  from_email text NOT NULL,
+  to_email text NOT NULL,
+  code_sha text NOT NULL,
+  code_expires timestamp with time zone NOT NULL,
+  tries integer DEFAULT 0 NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  confirmed_at timestamp with time zone,
+  cancelled_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_performance (
@@ -10076,6 +10787,20 @@ CREATE TABLE IF NOT EXISTS public.supplier_recruitment_funnel (
   quoting integer DEFAULT 0 NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.supplier_referral (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  referrer_lead_id bigint NOT NULL,
+  referred_lead_id bigint NOT NULL,
+  code text NOT NULL,
+  recorded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_referral_code (
+  lead_id bigint NOT NULL,
+  code text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.supplier_reply_followup (
   id bigint DEFAULT nextval('supplier_reply_followup_id_seq'::regclass) NOT NULL,
   inbound_message_id bigint NOT NULL,
@@ -10086,7 +10811,24 @@ CREATE TABLE IF NOT EXISTS public.supplier_reply_followup (
   state text DEFAULT 'due'::text NOT NULL,
   outcome text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  done_at timestamp with time zone
+  done_at timestamp with time zone,
+  touch smallint DEFAULT 1 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_reply_same_day (
+  inbound_message_id bigint NOT NULL,
+  lead_id bigint,
+  kind text NOT NULL,
+  received_at timestamp with time zone NOT NULL,
+  due_by timestamp with time zone NOT NULL,
+  state text DEFAULT 'owed'::text NOT NULL,
+  attempts integer DEFAULT 0 NOT NULL,
+  last_requested_at timestamp with time zone,
+  answered_at timestamp with time zone,
+  escalated_at timestamp with time zone,
+  handoff_id bigint,
+  reason text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_response_watch (
@@ -10144,7 +10886,8 @@ CREATE TABLE IF NOT EXISTS public.supplier_screening_hit (
   bd_task_id bigint,
   decided_by text,
   decided_at timestamp with time zone,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  member_id bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_service_question (
@@ -10174,6 +10917,29 @@ CREATE TABLE IF NOT EXISTS public.supplier_strike_event (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.supplier_strike_warning_retry (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  step text NOT NULL,
+  address text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_trade_correction (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  supplier_id bigint NOT NULL,
+  source text NOT NULL,
+  inquiry_id uuid,
+  remove_trades text[] DEFAULT '{}'::text[] NOT NULL,
+  remove_services text[] DEFAULT '{}'::text[] NOT NULL,
+  why text,
+  status text DEFAULT 'proposed'::text NOT NULL,
+  proposed_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_at timestamp with time zone,
+  decided_channel text,
+  result jsonb
+);
+
 CREATE TABLE IF NOT EXISTS public.supplier_voice_note (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   supplier_id bigint NOT NULL,
@@ -10193,7 +10959,17 @@ CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_consent_ask (
   asked_by text NOT NULL,
   asked_at timestamp with time zone DEFAULT now() NOT NULL,
   answered_at timestamp with time zone,
-  answer text
+  answer text,
+  answer_read_by text
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_offer_declined (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  inbound_id bigint,
+  answer text NOT NULL,
+  answer_read_by text NOT NULL,
+  declined_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_optin (
@@ -10205,7 +10981,31 @@ CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_optin (
   consent_question text,
   consent_answer text,
   evidence text NOT NULL,
-  opted_in_at timestamp with time zone DEFAULT now() NOT NULL
+  opted_in_at timestamp with time zone DEFAULT now() NOT NULL,
+  answer_read_by text,
+  phone_confirmed_at timestamp with time zone,
+  phone_confirmed_how text
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_optin_code_miss (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  phone text NOT NULL,
+  at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.supplier_whatsapp_optin_pending (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  lead_id bigint NOT NULL,
+  inbound_id bigint,
+  consent_question text NOT NULL,
+  consent_answer text NOT NULL,
+  answer_read_by text NOT NULL,
+  code_sha text NOT NULL,
+  code_expires timestamp with time zone NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  closed_at timestamp with time zone,
+  closed_why text,
+  optin_id bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.supply_gap (
@@ -10413,7 +11213,8 @@ CREATE TABLE IF NOT EXISTS public.support_customer_profile (
   phone_tail text,
   display_name text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  last_seen_at timestamp with time zone DEFAULT now() NOT NULL
+  last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+  phone_prefix text
 );
 
 CREATE TABLE IF NOT EXISTS public.support_document_intake (
@@ -10431,6 +11232,27 @@ CREATE TABLE IF NOT EXISTS public.support_document_intake (
   confidence text NOT NULL,
   attached boolean DEFAULT false NOT NULL,
   attach_note text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.support_fault_report (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  reported_at timestamp with time zone DEFAULT now() NOT NULL,
+  channel text NOT NULL,
+  case_key text NOT NULL,
+  hour_key text NOT NULL,
+  lang text DEFAULT 'en'::text NOT NULL,
+  audience text DEFAULT 'visitor'::text NOT NULL,
+  email text,
+  lead_id bigint,
+  customer_id uuid,
+  turns jsonb DEFAULT '[]'::jsonb NOT NULL,
+  handoff_id bigint,
+  issue_key text NOT NULL,
+  fixture boolean DEFAULT false NOT NULL,
+  told_at timestamp with time zone,
+  told text,
+  fixed_observed text,
+  defect_id bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.support_identity_challenge (
@@ -10753,13 +11575,6 @@ CREATE TABLE IF NOT EXISTS public.taxonomy_trade_adjacent (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.taxonomy_trade_code (
-  trade_code text NOT NULL,
-  scheme text NOT NULL,
-  code text NOT NULL,
-  source_urls text[] DEFAULT '{}'::text[] NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS public.taxonomy_trade_group (
   code text NOT NULL,
   label_en text NOT NULL,
@@ -10837,7 +11652,8 @@ CREATE TABLE IF NOT EXISTS public.trade_spec_checklist (
   spec_guide jsonb DEFAULT '[]'::jsonb NOT NULL,
   blocking text[] DEFAULT '{}'::text[] NOT NULL,
   site_visit_required_when text,
-  pack_order smallint DEFAULT 0 NOT NULL
+  pack_order smallint DEFAULT 0 NOT NULL,
+  photos_to_ask jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.transactions (
@@ -10883,7 +11699,13 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   processing_fee numeric(12,2),
   total_charged numeric(12,2),
   stripe_fee_fils bigint,
-  stripe_fee_details jsonb
+  stripe_fee_details jsonb,
+  paid_at timestamp with time zone,
+  paid_at_source text,
+  livemode boolean,
+  stripe_amount_received_fils bigint,
+  stripe_bt_amount_fils bigint,
+  stripe_bt_currency text
 );
 
 CREATE TABLE IF NOT EXISTS public.ui_label (
@@ -10936,16 +11758,6 @@ CREATE TABLE IF NOT EXISTS public.vision_horizon (
   label text NOT NULL,
   statement text NOT NULL,
   active boolean DEFAULT true NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.vt_results (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  sha256 text,
-  bucket text,
-  path text,
-  status text,
-  malicious_count integer DEFAULT 0,
-  checked_at timestamp with time zone DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.wa_answer_log (
@@ -11142,34 +11954,11 @@ CREATE TABLE IF NOT EXISTS public.writer_seat (
   recorded_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.yello_staging (
-  company_id text NOT NULL,
-  slug text,
-  name text,
-  city text,
-  src_category text,
-  profile_url text,
-  website text,
-  phone text,
-  mobile text,
-  whatsapp text,
-  categories text[],
-  manager text,
-  established text,
-  address text,
-  email text,
-  email_source text,
-  sector text,
-  stage text DEFAULT 'listed'::text NOT NULL,
-  note text,
-  created_at timestamp with time zone DEFAULT now(),
-  updated_at timestamp with time zone DEFAULT now()
-);
-
 -- ===== CONSTRAINTS =====
 ALTER TABLE public.accountant_ad_spend_month ADD CONSTRAINT accountant_ad_spend_month_pkey PRIMARY KEY (month);
 ALTER TABLE public.accountant_budget_variance ADD CONSTRAINT accountant_budget_variance_pkey PRIMARY KEY (month, account_code);
 ALTER TABLE public.accountant_cash_forecast_week ADD CONSTRAINT accountant_cash_forecast_week_pkey PRIMARY KEY (week);
+ALTER TABLE public.accountant_cost_driver ADD CONSTRAINT accountant_cost_driver_pkey PRIMARY KEY (scope, key);
 ALTER TABLE public.accountant_founder_close_pack ADD CONSTRAINT accountant_founder_close_pack_pkey PRIMARY KEY (month);
 ALTER TABLE public.accountant_issued_document ADD CONSTRAINT accountant_issued_document_pkey PRIMARY KEY (id);
 ALTER TABLE public.accountant_knowledge ADD CONSTRAINT accountant_knowledge_pkey PRIMARY KEY (record_id);
@@ -11178,6 +11967,8 @@ ALTER TABLE public.accountant_month_close ADD CONSTRAINT accountant_month_close_
 ALTER TABLE public.accountant_month_scan ADD CONSTRAINT accountant_month_scan_pkey PRIMARY KEY (month);
 ALTER TABLE public.accountant_owner_ruled_subscription ADD CONSTRAINT accountant_owner_ruled_subscription_pkey PRIMARY KEY (vendor);
 ALTER TABLE public.accountant_renewal_budget ADD CONSTRAINT accountant_renewal_budget_pkey PRIMARY KEY (item);
+ALTER TABLE public.accountant_request_economics ADD CONSTRAINT accountant_request_economics_pkey PRIMARY KEY (month);
+ALTER TABLE public.accountant_reveal_payment_check ADD CONSTRAINT accountant_reveal_payment_check_pkey PRIMARY KEY (transaction_id);
 ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_pkey PRIMARY KEY (key);
 ALTER TABLE public.accountant_reveal_reconcile_run ADD CONSTRAINT accountant_reveal_reconcile_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.accountant_spend_report ADD CONSTRAINT accountant_spend_report_pkey PRIMARY KEY (id);
@@ -11194,10 +11985,10 @@ ALTER TABLE public.ad_decision ADD CONSTRAINT ad_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.ad_spend_policy ADD CONSTRAINT ad_spend_policy_pkey PRIMARY KEY (policy_key);
 ALTER TABLE public.ad_spend_reported ADD CONSTRAINT ad_spend_reported_pkey PRIMARY KEY (source_ref);
 ALTER TABLE public.admin_mfa_sessions ADD CONSTRAINT admin_mfa_sessions_pkey PRIMARY KEY (session_id);
+ALTER TABLE public.agent_action_kind ADD CONSTRAINT agent_action_kind_pkey PRIMARY KEY (kind);
 ALTER TABLE public.agent_action_kind_policy ADD CONSTRAINT agent_action_kind_policy_pkey PRIMARY KEY (kind);
 ALTER TABLE public.agent_actions ADD CONSTRAINT agent_actions_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_chats ADD CONSTRAINT agent_chats_pkey PRIMARY KEY (id);
-ALTER TABLE public.agent_command_log ADD CONSTRAINT agent_command_log_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_context_head ADD CONSTRAINT agent_context_head_pkey PRIMARY KEY (agent_key);
 ALTER TABLE public.agent_context_retrieval ADD CONSTRAINT agent_context_retrieval_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_evals ADD CONSTRAINT agent_evals_pkey PRIMARY KEY (id);
@@ -11205,7 +11996,6 @@ ALTER TABLE public.agent_expectations ADD CONSTRAINT agent_expectations_pkey PRI
 ALTER TABLE public.agent_governance ADD CONSTRAINT agent_governance_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_knowledge ADD CONSTRAINT agent_knowledge_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_memory ADD CONSTRAINT agent_memory_pkey PRIMARY KEY (id);
-ALTER TABLE public.agent_pending_actions ADD CONSTRAINT agent_pending_actions_pkey PRIMARY KEY (token);
 ALTER TABLE public.agent_remediation ADD CONSTRAINT agent_remediation_pkey PRIMARY KEY (id);
 ALTER TABLE public.agent_reputation ADD CONSTRAINT agent_reputation_pkey PRIMARY KEY (agent_key);
 ALTER TABLE public.agent_runs ADD CONSTRAINT agent_runs_pkey PRIMARY KEY (id);
@@ -11219,8 +12009,8 @@ ALTER TABLE public.ai_model_register ADD CONSTRAINT ai_model_register_pkey PRIMA
 ALTER TABLE public.ai_qa_log ADD CONSTRAINT ai_qa_log_pkey PRIMARY KEY (id);
 ALTER TABLE public.ai_quality_snapshots ADD CONSTRAINT ai_quality_snapshots_pkey PRIMARY KEY (id);
 ALTER TABLE public.ai_rate_limit ADD CONSTRAINT ai_rate_limit_pkey PRIMARY KEY (bucket);
+ALTER TABLE public.ai_test_spend_day ADD CONSTRAINT ai_test_spend_day_pkey PRIMARY KEY (day, e2e_run_tag, fn, model_used);
 ALTER TABLE public.ai_trainer_snapshots ADD CONSTRAINT ai_trainer_snapshots_pkey PRIMARY KEY (id);
-ALTER TABLE public.ai_usage ADD CONSTRAINT ai_usage_pkey PRIMARY KEY (id);
 ALTER TABLE public.alert_signature ADD CONSTRAINT alert_signature_pkey PRIMARY KEY (watcher, signature);
 ALTER TABLE public.alert_watermark ADD CONSTRAINT alert_watermark_pkey PRIMARY KEY (watcher);
 ALTER TABLE public.allocation_change ADD CONSTRAINT allocation_change_pkey PRIMARY KEY (id);
@@ -11246,7 +12036,6 @@ ALTER TABLE public.board_advisor ADD CONSTRAINT board_advisor_pkey PRIMARY KEY (
 ALTER TABLE public.board_opinion ADD CONSTRAINT board_opinion_pkey PRIMARY KEY (id);
 ALTER TABLE public.board_reports ADD CONSTRAINT board_reports_pkey PRIMARY KEY (id);
 ALTER TABLE public.boq_fixture ADD CONSTRAINT boq_fixture_pkey PRIMARY KEY (id);
-ALTER TABLE public.boq_fixture_run ADD CONSTRAINT boq_fixture_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.boq_section_reading ADD CONSTRAINT boq_section_reading_pkey PRIMARY KEY (section_key);
 ALTER TABLE public.brand_assets ADD CONSTRAINT brand_assets_pkey PRIMARY KEY (id);
 ALTER TABLE public.break_even_basis ADD CONSTRAINT break_even_basis_pkey PRIMARY KEY (id);
@@ -11256,14 +12045,12 @@ ALTER TABLE public.budgets ADD CONSTRAINT budgets_pkey PRIMARY KEY (id);
 ALTER TABLE public.business_rules ADD CONSTRAINT business_rules_pkey PRIMARY KEY (id);
 ALTER TABLE public.cad_read_jobs ADD CONSTRAINT cad_read_jobs_pkey PRIMARY KEY (id);
 ALTER TABLE public.canon_eval_questions ADD CONSTRAINT canon_eval_questions_pkey PRIMARY KEY (id);
-ALTER TABLE public.canon_eval_runs ADD CONSTRAINT canon_eval_runs_pkey PRIMARY KEY (id);
 ALTER TABLE public.catalog_category_domain ADD CONSTRAINT catalog_category_domain_pkey PRIMARY KEY (catalog_slug);
 ALTER TABLE public.catalog_domains ADD CONSTRAINT catalog_domains_pkey PRIMARY KEY (slug);
 ALTER TABLE public.catalog_subcategories ADD CONSTRAINT catalog_subcategories_pkey PRIMARY KEY (id);
 ALTER TABLE public.catalog_supplier_categories ADD CONSTRAINT catalog_supplier_categories_pkey PRIMARY KEY (slug);
 ALTER TABLE public.category_agent_map ADD CONSTRAINT category_agent_map_pkey PRIMARY KEY (catalog_slug);
 ALTER TABLE public.category_agents ADD CONSTRAINT category_agents_pkey PRIMARY KEY (slug);
-ALTER TABLE public.category_keyword ADD CONSTRAINT category_keyword_pkey PRIMARY KEY (id);
 ALTER TABLE public.category_quote_specs ADD CONSTRAINT category_quote_specs_pkey PRIMARY KEY (id);
 ALTER TABLE public.category_route_map ADD CONSTRAINT category_route_map_pkey PRIMARY KEY (category);
 ALTER TABLE public.category_specs ADD CONSTRAINT category_specs_pkey PRIMARY KEY (category);
@@ -11287,7 +12074,9 @@ ALTER TABLE public.ceo_decision_round ADD CONSTRAINT ceo_decision_round_pkey PRI
 ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_experiment_verdict ADD CONSTRAINT ceo_experiment_verdict_pkey PRIMARY KEY (experiment_id, week);
+ALTER TABLE public.ceo_grant_once ADD CONSTRAINT ceo_grant_once_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_growth_action ADD CONSTRAINT ceo_growth_action_pkey PRIMARY KEY (id);
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_pkey PRIMARY KEY (channel);
 ALTER TABLE public.ceo_identity ADD CONSTRAINT ceo_identity_pkey PRIMARY KEY (identity);
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_invite_trade_priority ADD CONSTRAINT ceo_invite_trade_priority_pkey PRIMARY KEY (id);
@@ -11297,9 +12086,12 @@ ALTER TABLE public.ceo_mandate ADD CONSTRAINT ceo_mandate_pkey PRIMARY KEY (clau
 ALTER TABLE public.ceo_market_report ADD CONSTRAINT ceo_market_report_pkey PRIMARY KEY (month, include_demo);
 ALTER TABLE public.ceo_month_close ADD CONSTRAINT ceo_month_close_pkey PRIMARY KEY (month, seat);
 ALTER TABLE public.ceo_month_report ADD CONSTRAINT ceo_month_report_pkey PRIMARY KEY (month);
+ALTER TABLE public.ceo_own_decision ADD CONSTRAINT ceo_own_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_plan ADD CONSTRAINT ceo_plan_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_pkey PRIMARY KEY (id);
+ALTER TABLE public.ceo_plan_bet ADD CONSTRAINT ceo_plan_bet_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_pkey PRIMARY KEY (month);
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_pricing_evidence ADD CONSTRAINT ceo_pricing_evidence_pkey PRIMARY KEY (week);
 ALTER TABLE public.ceo_refund_decision_metric ADD CONSTRAINT ceo_refund_decision_metric_pkey PRIMARY KEY (week);
 ALTER TABLE public.ceo_review ADD CONSTRAINT ceo_review_pkey PRIMARY KEY (kind, period);
@@ -11311,22 +12103,25 @@ ALTER TABLE public.ceo_strategy_memo ADD CONSTRAINT ceo_strategy_memo_pkey PRIMA
 ALTER TABLE public.ceo_supplier_channel ADD CONSTRAINT ceo_supplier_channel_pkey PRIMARY KEY (channel);
 ALTER TABLE public.ceo_supplier_funnel_daily ADD CONSTRAINT ceo_supplier_funnel_daily_pkey PRIMARY KEY (day, channel);
 ALTER TABLE public.ceo_supplier_goal ADD CONSTRAINT ceo_supplier_goal_pkey PRIMARY KEY (goal);
+ALTER TABLE public.ceo_supply_decision ADD CONSTRAINT ceo_supply_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_task ADD CONSTRAINT ceo_task_pkey PRIMARY KEY (task_id);
 ALTER TABLE public.ceo_task_state ADD CONSTRAINT ceo_task_state_pkey PRIMARY KEY (state);
 ALTER TABLE public.ceo_weekly_report ADD CONSTRAINT ceo_weekly_report_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_weekly_review ADD CONSTRAINT ceo_weekly_review_pkey PRIMARY KEY (id);
 ALTER TABLE public.ceo_year_plan ADD CONSTRAINT ceo_year_plan_pkey PRIMARY KEY (month);
+ALTER TABLE public.ceo_year_plan_archive ADD CONSTRAINT ceo_year_plan_archive_pkey PRIMARY KEY (month);
 ALTER TABLE public.ceo_year_plan_milestone ADD CONSTRAINT ceo_year_plan_milestone_pkey PRIMARY KEY (due);
 ALTER TABLE public.challenge_heuristic ADD CONSTRAINT challenge_heuristic_pkey PRIMARY KEY (id);
 ALTER TABLE public.challenge_record ADD CONSTRAINT challenge_record_pkey PRIMARY KEY (id);
 ALTER TABLE public.channel_directive ADD CONSTRAINT channel_directive_pkey PRIMARY KEY (id);
 ALTER TABLE public.charge_audit ADD CONSTRAINT charge_audit_pkey PRIMARY KEY (transaction_id);
 ALTER TABLE public.chat_threads ADD CONSTRAINT chat_threads_pkey PRIMARY KEY (inquiry_id, supplier_id);
-ALTER TABLE public.chat_violations ADD CONSTRAINT chat_violations_pkey PRIMARY KEY (id);
 ALTER TABLE public.collaboration_rule ADD CONSTRAINT collaboration_rule_pkey PRIMARY KEY (id);
 ALTER TABLE public.collections_config ADD CONSTRAINT collections_config_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_brand ADD CONSTRAINT company_brand_pkey PRIMARY KEY (key);
 ALTER TABLE public.company_calendar ADD CONSTRAINT company_calendar_pkey PRIMARY KEY (id);
+ALTER TABLE public.company_calendar_brief ADD CONSTRAINT company_calendar_brief_pkey PRIMARY KEY (calendar_id, seat);
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_charter ADD CONSTRAINT company_charter_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_constitution ADD CONSTRAINT company_constitution_pkey PRIMARY KEY (article_no);
 ALTER TABLE public.company_event ADD CONSTRAINT company_event_pkey PRIMARY KEY (id);
@@ -11335,12 +12130,14 @@ ALTER TABLE public.company_faq_embed_inflight ADD CONSTRAINT company_faq_embed_i
 ALTER TABLE public.company_financial_stance ADD CONSTRAINT company_financial_stance_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_goals ADD CONSTRAINT company_goals_pkey PRIMARY KEY (key);
 ALTER TABLE public.company_index ADD CONSTRAINT company_index_pkey PRIMARY KEY (id);
+ALTER TABLE public.company_limit_change ADD CONSTRAINT company_limit_change_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_policy_decision ADD CONSTRAINT company_policy_decision_pkey PRIMARY KEY (decision_key);
 ALTER TABLE public.company_reflection ADD CONSTRAINT company_reflection_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_registration ADD CONSTRAINT company_registration_pkey PRIMARY KEY (recorded_at);
 ALTER TABLE public.company_reputation_snapshot ADD CONSTRAINT company_reputation_snapshot_pkey PRIMARY KEY (day);
 ALTER TABLE public.company_review_ask ADD CONSTRAINT company_review_ask_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_snapshot ADD CONSTRAINT company_snapshot_pkey PRIMARY KEY (snapshot_on);
+ALTER TABLE public.company_spend_commitment ADD CONSTRAINT company_spend_commitment_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_stand_down ADD CONSTRAINT company_stand_down_pkey PRIMARY KEY (id);
 ALTER TABLE public.company_vision ADD CONSTRAINT company_vision_pkey PRIMARY KEY (id);
 ALTER TABLE public.comparison_run_v2 ADD CONSTRAINT comparison_run_v2_pkey PRIMARY KEY (id);
@@ -11377,8 +12174,10 @@ ALTER TABLE public.customer_kpi_snapshots ADD CONSTRAINT customer_kpi_snapshots_
 ALTER TABLE public.customer_layout ADD CONSTRAINT customer_layout_pkey PRIMARY KEY (customer_id);
 ALTER TABLE public.customer_phone_otps ADD CONSTRAINT customer_phone_otps_pkey PRIMARY KEY (id);
 ALTER TABLE public.customer_preference ADD CONSTRAINT customer_preference_pkey PRIMARY KEY (customer_id);
-ALTER TABLE public.customer_score ADD CONSTRAINT customer_score_pkey PRIMARY KEY (customer_id);
+ALTER TABLE public.customer_referral ADD CONSTRAINT customer_referral_pkey PRIMARY KEY (customer_id);
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_pkey PRIMARY KEY (id);
 ALTER TABLE public.customer_spec_guide ADD CONSTRAINT customer_spec_guide_pkey PRIMARY KEY (trade);
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_pkey PRIMARY KEY (inquiry_id, supplier_id);
 ALTER TABLE public.customer_support_case_review ADD CONSTRAINT customer_support_case_review_pkey PRIMARY KEY (week_ending);
 ALTER TABLE public.customer_support_data_request ADD CONSTRAINT customer_support_data_request_pkey PRIMARY KEY (id);
 ALTER TABLE public.customer_support_duty_message ADD CONSTRAINT customer_support_duty_message_pkey PRIMARY KEY (stage, subject_key);
@@ -11400,6 +12199,7 @@ ALTER TABLE public.deliverability_test ADD CONSTRAINT deliverability_test_pkey P
 ALTER TABLE public.deliverability_test_provider ADD CONSTRAINT deliverability_test_provider_pkey PRIMARY KEY (test_id, provider);
 ALTER TABLE public.demand_forecast ADD CONSTRAINT demand_forecast_pkey PRIMARY KEY (run_on, trade, emirate);
 ALTER TABLE public.demand_search ADD CONSTRAINT demand_search_pkey PRIMARY KEY (id);
+ALTER TABLE public.demo_shadow_trace ADD CONSTRAINT demo_shadow_trace_pkey PRIMARY KEY (id);
 ALTER TABLE public.department_budget ADD CONSTRAINT department_budget_pkey PRIMARY KEY (dept_key);
 ALTER TABLE public.department_objective ADD CONSTRAINT department_objective_pkey PRIMARY KEY (id);
 ALTER TABLE public.deploy_state ADD CONSTRAINT deploy_state_pkey PRIMARY KEY (id);
@@ -11431,14 +12231,17 @@ ALTER TABLE public.employee_knowledge_standard ADD CONSTRAINT employee_knowledge
 ALTER TABLE public.employee_kpi ADD CONSTRAINT employee_kpi_pkey PRIMARY KEY (id);
 ALTER TABLE public.employee_kpi_history ADD CONSTRAINT employee_kpi_history_pkey PRIMARY KEY (id);
 ALTER TABLE public.employee_workflow ADD CONSTRAINT employee_workflow_pkey PRIMARY KEY (agent_key, workflow_key);
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_pkey PRIMARY KEY (id);
 ALTER TABLE public.entity_comments ADD CONSTRAINT entity_comments_pkey PRIMARY KEY (id);
 ALTER TABLE public.error_events ADD CONSTRAINT error_events_pkey PRIMARY KEY (id);
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_pkey PRIMARY KEY (id);
 ALTER TABLE public.event_assessment ADD CONSTRAINT event_assessment_pkey PRIMARY KEY (id);
 ALTER TABLE public.event_delivery ADD CONSTRAINT event_delivery_pkey PRIMARY KEY (id);
 ALTER TABLE public.event_rollup ADD CONSTRAINT event_rollup_pkey PRIMARY KEY (correlation_id);
 ALTER TABLE public.event_subscription ADD CONSTRAINT event_subscription_pkey PRIMARY KEY (agent_key, event_type);
 ALTER TABLE public.evolution_proposal ADD CONSTRAINT evolution_proposal_pkey PRIMARY KEY (id);
 ALTER TABLE public.exec_reports ADD CONSTRAINT exec_reports_pkey PRIMARY KEY (id);
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_pkey PRIMARY KEY (expense_entry_id);
 ALTER TABLE public.expense_bank_match ADD CONSTRAINT expense_bank_match_pkey PRIMARY KEY (expense_entry_id);
 ALTER TABLE public.expense_billing_mailbox ADD CONSTRAINT expense_billing_mailbox_pkey PRIMARY KEY (mailbox);
 ALTER TABLE public.expense_entries ADD CONSTRAINT expense_entries_pkey PRIMARY KEY (id);
@@ -11456,11 +12259,13 @@ ALTER TABLE public.finance_snapshots ADD CONSTRAINT finance_snapshots_pkey PRIMA
 ALTER TABLE public.fn_task_class ADD CONSTRAINT fn_task_class_pkey PRIMARY KEY (fn);
 ALTER TABLE public.founder_alerts ADD CONSTRAINT founder_alerts_pkey PRIMARY KEY (id);
 ALTER TABLE public.founder_directive ADD CONSTRAINT founder_directive_pkey PRIMARY KEY (id);
+ALTER TABLE public.founder_funding_commitment ADD CONSTRAINT founder_funding_commitment_pkey PRIMARY KEY (id);
 ALTER TABLE public.founder_habit ADD CONSTRAINT founder_habit_pkey PRIMARY KEY (founder, habit_key);
 ALTER TABLE public.founder_hold ADD CONSTRAINT founder_hold_pkey PRIMARY KEY (hold_key);
 ALTER TABLE public.founder_instruction ADD CONSTRAINT founder_instruction_pkey PRIMARY KEY (id);
 ALTER TABLE public.founder_mail_policy ADD CONSTRAINT founder_mail_policy_pkey PRIMARY KEY (kind);
 ALTER TABLE public.founder_mail_policy_history ADD CONSTRAINT founder_mail_policy_history_pkey PRIMARY KEY (id);
+ALTER TABLE public.founder_network_link ADD CONSTRAINT founder_network_link_pkey PRIMARY KEY (code);
 ALTER TABLE public.fraud_flags ADD CONSTRAINT fraud_flags_pkey PRIMARY KEY (kind, subject_type, subject_id);
 ALTER TABLE public.free_email_domain ADD CONSTRAINT free_email_domain_pkey PRIMARY KEY (domain);
 ALTER TABLE public.function_owner ADD CONSTRAINT function_owner_pkey PRIMARY KEY (function_slug);
@@ -11476,31 +12281,30 @@ ALTER TABLE public.governance_policy ADD CONSTRAINT governance_policy_pkey PRIMA
 ALTER TABLE public.governance_sensitive ADD CONSTRAINT governance_sensitive_pkey PRIMARY KEY (subject, key);
 ALTER TABLE public.graph_edges ADD CONSTRAINT graph_edges_pkey PRIMARY KEY (src_kind, src_ref, rel, dst_kind, dst_ref);
 ALTER TABLE public.graph_nodes ADD CONSTRAINT graph_nodes_pkey PRIMARY KEY (kind, ref_id);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_pkey PRIMARY KEY (id);
+ALTER TABLE public.growth_limit_change ADD CONSTRAINT growth_limit_change_pkey PRIMARY KEY (id);
 ALTER TABLE public.health_checks ADD CONSTRAINT health_checks_pkey PRIMARY KEY (id);
 ALTER TABLE public.health_state ADD CONSTRAINT health_state_pkey PRIMARY KEY (id);
 ALTER TABLE public.idea ADD CONSTRAINT idea_pkey PRIMARY KEY (id);
+ALTER TABLE public.inbound_mail_queue ADD CONSTRAINT inbound_mail_queue_pkey PRIMARY KEY (id);
 ALTER TABLE public.inbound_messages ADD CONSTRAINT inbound_messages_pkey PRIMARY KEY (id);
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiries ADD CONSTRAINT inquiries_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_answer ADD CONSTRAINT inquiry_answer_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_answer_conflict ADD CONSTRAINT inquiry_answer_conflict_pkey PRIMARY KEY (id);
-ALTER TABLE public.inquiry_answer_conflict_value ADD CONSTRAINT inquiry_answer_conflict_value_pkey PRIMARY KEY (id);
-ALTER TABLE public.inquiry_answer_corroboration ADD CONSTRAINT inquiry_answer_corroboration_pkey PRIMARY KEY (id);
-ALTER TABLE public.inquiry_answer_document ADD CONSTRAINT inquiry_answer_document_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_answer_scope ADD CONSTRAINT inquiry_answer_scope_pkey PRIMARY KEY (answer_id, workstream_id);
 ALTER TABLE public.inquiry_cancellations ADD CONSTRAINT inquiry_cancellations_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_conversation_summary ADD CONSTRAINT inquiry_conversation_summary_pkey PRIMARY KEY (inquiry_id);
+ALTER TABLE public.inquiry_decision_reason ADD CONSTRAINT inquiry_decision_reason_pkey PRIMARY KEY (inquiry_id);
 ALTER TABLE public.inquiry_gate ADD CONSTRAINT inquiry_gate_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_gate_required ADD CONSTRAINT inquiry_gate_required_pkey PRIMARY KEY (gate_key);
 ALTER TABLE public.inquiry_intake ADD CONSTRAINT inquiry_intake_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_matches ADD CONSTRAINT inquiry_matches_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_requirement ADD CONSTRAINT inquiry_requirement_pkey PRIMARY KEY (inquiry_id);
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_pkey PRIMARY KEY (id);
+ALTER TABLE public.inquiry_revision ADD CONSTRAINT inquiry_revision_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_pkey PRIMARY KEY (conv_key);
 ALTER TABLE public.inquiry_state_audit ADD CONSTRAINT inquiry_state_audit_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_supplier_brief ADD CONSTRAINT inquiry_supplier_brief_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_pkey PRIMARY KEY (id);
-ALTER TABLE public.inquiry_trade_candidate_evidence ADD CONSTRAINT inquiry_trade_candidate_evidence_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_trade_clarification ADD CONSTRAINT inquiry_trade_clarification_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_workstream ADD CONSTRAINT inquiry_workstream_pkey PRIMARY KEY (id);
 ALTER TABLE public.inquiry_workstream_group ADD CONSTRAINT inquiry_workstream_group_pkey PRIMARY KEY (id);
@@ -11512,13 +12316,17 @@ ALTER TABLE public.internal_credential ADD CONSTRAINT internal_credential_pkey P
 ALTER TABLE public.internal_credential_audit ADD CONSTRAINT internal_credential_audit_pkey PRIMARY KEY (id);
 ALTER TABLE public.inv_items ADD CONSTRAINT inv_items_pkey PRIMARY KEY (id);
 ALTER TABLE public.invite_brake ADD CONSTRAINT invite_brake_pkey PRIMARY KEY (id);
+ALTER TABLE public.invite_brake_decision ADD CONSTRAINT invite_brake_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.invite_placement_bar ADD CONSTRAINT invite_placement_bar_pkey PRIMARY KEY (id);
 ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_pkey PRIMARY KEY (dubai_day);
 ALTER TABLE public.invite_schedule ADD CONSTRAINT invite_schedule_pkey PRIMARY KEY (day);
+ALTER TABLE public.invite_variant ADD CONSTRAINT invite_variant_pkey PRIMARY KEY (variant_key);
+ALTER TABLE public.invite_variant_assignment ADD CONSTRAINT invite_variant_assignment_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.it_access_known ADD CONSTRAINT it_access_known_pkey PRIMARY KEY (system, principal);
 ALTER TABLE public.it_change_acceptance ADD CONSTRAINT it_change_acceptance_pkey PRIMARY KEY (txid);
 ALTER TABLE public.it_change_revision ADD CONSTRAINT it_change_revision_pkey PRIMARY KEY (rev);
 ALTER TABLE public.it_change_source ADD CONSTRAINT it_change_source_pkey PRIMARY KEY (match_on, pattern);
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_pkey PRIMARY KEY (id);
 ALTER TABLE public.it_cost_watch_week ADD CONSTRAINT it_cost_watch_week_pkey PRIMARY KEY (week_ending, provider);
 ALTER TABLE public.it_credential_class ADD CONSTRAINT it_credential_class_pkey PRIMARY KEY (credential);
 ALTER TABLE public.it_credential_rotation ADD CONSTRAINT it_credential_rotation_pkey PRIMARY KEY (id);
@@ -11540,8 +12348,11 @@ ALTER TABLE public.it_playbook ADD CONSTRAINT it_playbook_pkey PRIMARY KEY (fail
 ALTER TABLE public.it_postmaster_reading ADD CONSTRAINT it_postmaster_reading_pkey PRIMARY KEY (domain, read_on);
 ALTER TABLE public.it_query_stat_snapshot ADD CONSTRAINT it_query_stat_snapshot_pkey PRIMARY KEY (queryid);
 ALTER TABLE public.it_refusal_policy ADD CONSTRAINT it_refusal_policy_pkey PRIMARY KEY (subject, reason_key);
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_pkey PRIMARY KEY (job_key);
 ALTER TABLE public.it_restore_drill_result ADD CONSTRAINT it_restore_drill_result_pkey PRIMARY KEY (id);
 ALTER TABLE public.it_restore_drill_table ADD CONSTRAINT it_restore_drill_table_pkey PRIMARY KEY (table_name);
+ALTER TABLE public.it_route_failover ADD CONSTRAINT it_route_failover_pkey PRIMARY KEY (id);
+ALTER TABLE public.it_route_plan_b ADD CONSTRAINT it_route_plan_b_pkey PRIMARY KEY (task_class);
 ALTER TABLE public.it_safe_fix_family ADD CONSTRAINT it_safe_fix_family_pkey PRIMARY KEY (family);
 ALTER TABLE public.it_safe_fix_run ADD CONSTRAINT it_safe_fix_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.it_security_baseline ADD CONSTRAINT it_security_baseline_pkey PRIMARY KEY (object, kind);
@@ -11556,7 +12367,6 @@ ALTER TABLE public.it_watch_subject ADD CONSTRAINT it_watch_subject_pkey PRIMARY
 ALTER TABLE public.it_watch_tick ADD CONSTRAINT it_watch_tick_pkey PRIMARY KEY (id);
 ALTER TABLE public.kb_category_aliases ADD CONSTRAINT kb_category_aliases_pkey PRIMARY KEY (category, maps_to);
 ALTER TABLE public.kb_category_stats ADD CONSTRAINT kb_category_stats_pkey PRIMARY KEY (category, source_kind);
-ALTER TABLE public.kb_chunk_quarantine ADD CONSTRAINT kb_chunk_quarantine_pkey PRIMARY KEY (id);
 ALTER TABLE public.kb_chunks ADD CONSTRAINT kb_chunks_pkey PRIMARY KEY (id);
 ALTER TABLE public.kb_chunks_swap_log ADD CONSTRAINT kb_chunks_swap_log_pkey PRIMARY KEY (seq);
 ALTER TABLE public.kb_citation_jurisdiction ADD CONSTRAINT kb_citation_jurisdiction_pkey PRIMARY KEY (citation_md5);
@@ -11617,6 +12427,7 @@ ALTER TABLE public.marketing_asset_review ADD CONSTRAINT marketing_asset_review_
 ALTER TABLE public.marketing_blog_topic ADD CONSTRAINT marketing_blog_topic_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_calendar_resend_decision ADD CONSTRAINT marketing_calendar_resend_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_pkey PRIMARY KEY (id);
+ALTER TABLE public.marketing_ceo_decision ADD CONSTRAINT marketing_ceo_decision_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_connection_check ADD CONSTRAINT marketing_connection_check_pkey PRIMARY KEY (check_key);
 ALTER TABLE public.marketing_duty_record ADD CONSTRAINT marketing_duty_record_pkey PRIMARY KEY (duty, period);
 ALTER TABLE public.marketing_duty_run ADD CONSTRAINT marketing_duty_run_pkey PRIMARY KEY (duty);
@@ -11631,7 +12442,6 @@ ALTER TABLE public.marketing_goal ADD CONSTRAINT marketing_goal_pkey PRIMARY KEY
 ALTER TABLE public.marketing_insight_day ADD CONSTRAINT marketing_insight_day_pkey PRIMARY KEY (platform, object_id, metric, day);
 ALTER TABLE public.marketing_insight_note ADD CONSTRAINT marketing_insight_note_pkey PRIMARY KEY (week_start);
 ALTER TABLE public.marketing_knowledge ADD CONSTRAINT marketing_knowledge_pkey PRIMARY KEY (record_id);
-ALTER TABLE public.marketing_library ADD CONSTRAINT marketing_library_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_meta_page ADD CONSTRAINT marketing_meta_page_pkey PRIMARY KEY (page_id);
 ALTER TABLE public.marketing_model_run ADD CONSTRAINT marketing_model_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_month_plan ADD CONSTRAINT marketing_month_plan_pkey PRIMARY KEY (month);
@@ -11650,12 +12460,13 @@ ALTER TABLE public.marketing_recruitment_source ADD CONSTRAINT marketing_recruit
 ALTER TABLE public.marketing_report ADD CONSTRAINT marketing_report_pkey PRIMARY KEY (report_date);
 ALTER TABLE public.marketing_review ADD CONSTRAINT marketing_review_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_scorecard_report ADD CONSTRAINT marketing_scorecard_report_pkey PRIMARY KEY (period_key);
+ALTER TABLE public.marketing_search_day ADD CONSTRAINT marketing_search_day_pkey PRIMARY KEY (day, dim, key);
+ALTER TABLE public.marketing_search_sitemap ADD CONSTRAINT marketing_search_sitemap_pkey PRIMARY KEY (path);
 ALTER TABLE public.marketing_snapshots ADD CONSTRAINT marketing_snapshots_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_step_release ADD CONSTRAINT marketing_step_release_pkey PRIMARY KEY (step, subject);
 ALTER TABLE public.marketing_trend ADD CONSTRAINT marketing_trend_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_trend_source ADD CONSTRAINT marketing_trend_source_pkey PRIMARY KEY (id);
 ALTER TABLE public.marketing_video_idea ADD CONSTRAINT marketing_video_idea_pkey PRIMARY KEY (id);
-ALTER TABLE public.match_eval_runs ADD CONSTRAINT match_eval_runs_pkey PRIMARY KEY (id);
 ALTER TABLE public.materials ADD CONSTRAINT materials_pkey PRIMARY KEY (id);
 ALTER TABLE public.mdm_brands ADD CONSTRAINT mdm_brands_pkey PRIMARY KEY (id);
 ALTER TABLE public.mdm_manufacturers ADD CONSTRAINT mdm_manufacturers_pkey PRIMARY KEY (id);
@@ -11693,7 +12504,6 @@ ALTER TABLE public.org_category_identity ADD CONSTRAINT org_category_identity_pk
 ALTER TABLE public.org_committee ADD CONSTRAINT org_committee_pkey PRIMARY KEY (committee_key);
 ALTER TABLE public.org_departments ADD CONSTRAINT org_departments_pkey PRIMARY KEY (dept_key);
 ALTER TABLE public.org_memory ADD CONSTRAINT org_memory_pkey PRIMARY KEY (id);
-ALTER TABLE public.org_objectives ADD CONSTRAINT org_objectives_pkey PRIMARY KEY (id);
 ALTER TABLE public.org_onboarding ADD CONSTRAINT org_onboarding_pkey PRIMARY KEY (agent_key);
 ALTER TABLE public.org_phase_baseline ADD CONSTRAINT org_phase_baseline_pkey PRIMARY KEY (phase);
 ALTER TABLE public.org_reporting_edge ADD CONSTRAINT org_reporting_edge_pkey PRIMARY KEY (child_role_id);
@@ -11704,8 +12514,6 @@ ALTER TABLE public.org_role_identity ADD CONSTRAINT org_role_identity_pkey PRIMA
 ALTER TABLE public.org_task_kind_handler ADD CONSTRAINT org_task_kind_handler_pkey PRIMARY KEY (action_class, mail_kind);
 ALTER TABLE public.org_task_question_reading ADD CONSTRAINT org_task_question_reading_pkey PRIMARY KEY (task_id);
 ALTER TABLE public.org_tasks ADD CONSTRAINT org_tasks_pkey PRIMARY KEY (id);
-ALTER TABLE public.org_workflow_ownership ADD CONSTRAINT org_workflow_ownership_pkey PRIMARY KEY (workflow_id);
-ALTER TABLE public.org_workflow_step ADD CONSTRAINT org_workflow_step_pkey PRIMARY KEY (workflow_id, step_no);
 ALTER TABLE public.originator_close_record ADD CONSTRAINT originator_close_record_pkey PRIMARY KEY (id);
 ALTER TABLE public.os_audit_log ADD CONSTRAINT os_audit_log_pkey PRIMARY KEY (id);
 ALTER TABLE public.os_department ADD CONSTRAINT os_department_pkey PRIMARY KEY (os_key, dept_key);
@@ -11738,6 +12546,7 @@ ALTER TABLE public.po_lines ADD CONSTRAINT po_lines_pkey PRIMARY KEY (id);
 ALTER TABLE public.po_orders ADD CONSTRAINT po_orders_pkey PRIMARY KEY (id);
 ALTER TABLE public.po_vendors ADD CONSTRAINT po_vendors_pkey PRIMARY KEY (id);
 ALTER TABLE public.policy_rules ADD CONSTRAINT policy_rules_pkey PRIMARY KEY (id);
+ALTER TABLE public.pool_event_class ADD CONSTRAINT pool_event_class_pkey PRIMARY KEY (event_id);
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_pkey PRIMARY KEY (id);
 ALTER TABLE public.price_benchmark ADD CONSTRAINT price_benchmark_pkey PRIMARY KEY (id);
 ALTER TABLE public.price_trade_term ADD CONSTRAINT price_trade_term_pkey PRIMARY KEY (term);
@@ -11750,9 +12559,6 @@ ALTER TABLE public.prompts ADD CONSTRAINT prompts_pkey PRIMARY KEY (key);
 ALTER TABLE public.public_holidays ADD CONSTRAINT public_holidays_pkey PRIMARY KEY (holiday_date);
 ALTER TABLE public.qa_results ADD CONSTRAINT qa_results_pkey PRIMARY KEY (id);
 ALTER TABLE public.qd_compare_cache ADD CONSTRAINT qd_compare_cache_pkey PRIMARY KEY (inquiry_id, quotes_hash, lang);
-ALTER TABLE public.qd_deploy_src ADD CONSTRAINT qd_deploy_src_pkey PRIMARY KEY (path);
-ALTER TABLE public.qd_i18n ADD CONSTRAINT qd_i18n_pkey PRIMARY KEY (source, slug);
-ALTER TABLE public.qd_i18n_chunks ADD CONSTRAINT qd_i18n_chunks_pkey PRIMARY KEY (source, slug, idx);
 ALTER TABLE public.qualification_playbooks ADD CONSTRAINT qualification_playbooks_pkey PRIMARY KEY (id);
 ALTER TABLE public.quality_standard ADD CONSTRAINT quality_standard_pkey PRIMARY KEY (work_type);
 ALTER TABLE public.questions ADD CONSTRAINT questions_pkey PRIMARY KEY (id);
@@ -11760,10 +12566,10 @@ ALTER TABLE public.quote_aspect_reading ADD CONSTRAINT quote_aspect_reading_pkey
 ALTER TABLE public.quote_committed_items ADD CONSTRAINT quote_committed_items_pkey PRIMARY KEY (id);
 ALTER TABLE public.quote_comparisons ADD CONSTRAINT quote_comparisons_pkey PRIMARY KEY (id);
 ALTER TABLE public.quote_extraction_model ADD CONSTRAINT quote_extraction_model_pkey PRIMARY KEY (subject_key);
+ALTER TABLE public.quote_figure_confirmation ADD CONSTRAINT quote_figure_confirmation_pkey PRIMARY KEY (quote_id);
 ALTER TABLE public.quote_items ADD CONSTRAINT quote_items_pkey PRIMARY KEY (id);
 ALTER TABLE public.quote_pdf_cache ADD CONSTRAINT quote_pdf_cache_pkey PRIMARY KEY (quote_id, lang);
 ALTER TABLE public.quote_quality_hold ADD CONSTRAINT quote_quality_hold_pkey PRIMARY KEY (quote_id);
-ALTER TABLE public.quote_requirements ADD CONSTRAINT quote_requirements_pkey PRIMARY KEY (category);
 ALTER TABLE public.quote_review_messages ADD CONSTRAINT quote_review_messages_pkey PRIMARY KEY (id);
 ALTER TABLE public.quote_review_request ADD CONSTRAINT quote_review_request_pkey PRIMARY KEY (id);
 ALTER TABLE public.quote_reviews ADD CONSTRAINT quote_reviews_pkey PRIMARY KEY (id);
@@ -11785,10 +12591,14 @@ ALTER TABLE public.regulations ADD CONSTRAINT regulations_pkey PRIMARY KEY (id);
 ALTER TABLE public.rehearsal_spend_reservation ADD CONSTRAINT rehearsal_spend_reservation_pkey PRIMARY KEY (id);
 ALTER TABLE public.rehearsal_window ADD CONSTRAINT rehearsal_window_pkey PRIMARY KEY (id);
 ALTER TABLE public.removed_trigger_log ADD CONSTRAINT removed_trigger_log_pkey PRIMARY KEY (id);
+ALTER TABLE public.request_reveal_outcome ADD CONSTRAINT request_reveal_outcome_pkey PRIMARY KEY (transaction_id);
+ALTER TABLE public.resilience_detached_kick ADD CONSTRAINT resilience_detached_kick_pkey PRIMARY KEY (name);
 ALTER TABLE public.resilience_step ADD CONSTRAINT resilience_step_pkey PRIMARY KEY (step);
 ALTER TABLE public.resource_pool ADD CONSTRAINT resource_pool_pkey PRIMARY KEY (id);
 ALTER TABLE public.response_template ADD CONSTRAINT response_template_pkey PRIMARY KEY (key);
 ALTER TABLE public.retention_policy ADD CONSTRAINT retention_policy_pkey PRIMARY KEY (bucket);
+ALTER TABLE public.reveal_bill_to ADD CONSTRAINT reveal_bill_to_pkey PRIMARY KEY (quote_id);
+ALTER TABLE public.reveal_contact_statement ADD CONSTRAINT reveal_contact_statement_pkey PRIMARY KEY (id);
 ALTER TABLE public.reveal_invoices ADD CONSTRAINT reveal_invoices_pkey PRIMARY KEY (transaction_id);
 ALTER TABLE public.review_chain ADD CONSTRAINT review_chain_pkey PRIMARY KEY (id);
 ALTER TABLE public.review_hold ADD CONSTRAINT review_hold_pkey PRIMARY KEY (id);
@@ -11820,16 +12630,19 @@ ALTER TABLE public.scope_disposition_kind ADD CONSTRAINT scope_disposition_kind_
 ALTER TABLE public.scrape_runs ADD CONSTRAINT scrape_runs_pkey PRIMARY KEY (id);
 ALTER TABLE public.screening_entry ADD CONSTRAINT screening_entry_pkey PRIMARY KEY (id);
 ALTER TABLE public.screening_run ADD CONSTRAINT screening_run_pkey PRIMARY KEY (id);
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_pkey PRIMARY KEY (seat, tool);
 ALTER TABLE public.seat_case_memory ADD CONSTRAINT seat_case_memory_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_case_memory_miss ADD CONSTRAINT seat_case_memory_miss_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_deliberation ADD CONSTRAINT seat_deliberation_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_deliberation_ceiling ADD CONSTRAINT seat_deliberation_ceiling_pkey PRIMARY KEY (author_seat, reviewer_seat);
 ALTER TABLE public.seat_deliberation_turn ADD CONSTRAINT seat_deliberation_turn_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_pkey PRIMARY KEY (duty);
+ALTER TABLE public.seat_duty_result ADD CONSTRAINT seat_duty_result_pkey PRIMARY KEY (duty);
 ALTER TABLE public.seat_duty_skip ADD CONSTRAINT seat_duty_skip_pkey PRIMARY KEY (duty);
 ALTER TABLE public.seat_exam_asked ADD CONSTRAINT seat_exam_asked_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_exam_fix ADD CONSTRAINT seat_exam_fix_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_exam_item ADD CONSTRAINT seat_exam_item_pkey PRIMARY KEY (seat, item_id);
+ALTER TABLE public.seat_exam_run ADD CONSTRAINT seat_exam_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_handoff_kind ADD CONSTRAINT seat_handoff_kind_pkey PRIMARY KEY (type, from_seat, to_seat);
 ALTER TABLE public.seat_judgement ADD CONSTRAINT seat_judgement_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_knowledge_eval_question ADD CONSTRAINT seat_knowledge_eval_question_pkey PRIMARY KEY (id);
@@ -11841,7 +12654,10 @@ ALTER TABLE public.seat_knowledge_refresh ADD CONSTRAINT seat_knowledge_refresh_
 ALTER TABLE public.seat_knowledge_stale ADD CONSTRAINT seat_knowledge_stale_pkey PRIMARY KEY (quarter, item_key);
 ALTER TABLE public.seat_learning_daily ADD CONSTRAINT seat_learning_daily_pkey PRIMARY KEY (seat, day);
 ALTER TABLE public.seat_lesson_cluster ADD CONSTRAINT seat_lesson_cluster_pkey PRIMARY KEY (cluster_key);
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_pkey PRIMARY KEY (handoff_id);
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_pkey PRIMARY KEY (id);
 ALTER TABLE public.seat_playbook ADD CONSTRAINT seat_playbook_pkey PRIMARY KEY (seat);
+ALTER TABLE public.seat_pool_digest ADD CONSTRAINT seat_pool_digest_pkey PRIMARY KEY (seat, scope);
 ALTER TABLE public.seat_self_review ADD CONSTRAINT seat_self_review_pkey PRIMARY KEY (month, seat);
 ALTER TABLE public.seat_senior_contribution ADD CONSTRAINT seat_senior_contribution_pkey PRIMARY KEY (seat, contribution_id);
 ALTER TABLE public.seat_senior_exam ADD CONSTRAINT seat_senior_exam_pkey PRIMARY KEY (seat, judged_on);
@@ -11875,7 +12691,8 @@ ALTER TABLE public.stripe_dispute ADD CONSTRAINT stripe_dispute_pkey PRIMARY KEY
 ALTER TABLE public.stripe_events ADD CONSTRAINT stripe_events_pkey PRIMARY KEY (event_id);
 ALTER TABLE public.stripe_payout ADD CONSTRAINT stripe_payout_pkey PRIMARY KEY (id);
 ALTER TABLE public.stripe_setting_reading ADD CONSTRAINT stripe_setting_reading_pkey PRIMARY KEY (id);
-ALTER TABLE public.subcategory_agent_map ADD CONSTRAINT subcategory_agent_map_pkey PRIMARY KEY (sub_slug);
+ALTER TABLE public.subject_link ADD CONSTRAINT subject_link_pkey PRIMARY KEY (src, src_id, key);
+ALTER TABLE public.supplier_account_closure ADD CONSTRAINT supplier_account_closure_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_availability ADD CONSTRAINT supplier_availability_pkey PRIMARY KEY (supplier_id);
 ALTER TABLE public.supplier_beneficial_owner ADD CONSTRAINT supplier_beneficial_owner_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_campaign_daily_list ADD CONSTRAINT supplier_campaign_daily_list_pkey PRIMARY KEY (id);
@@ -11885,31 +12702,48 @@ ALTER TABLE public.supplier_capability_reading ADD CONSTRAINT supplier_capabilit
 ALTER TABLE public.supplier_catalog ADD CONSTRAINT supplier_catalog_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_collaboration ADD CONSTRAINT supplier_collaboration_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_collaboration_event ADD CONSTRAINT supplier_collaboration_event_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_contact_removal_notice ADD CONSTRAINT supplier_contact_removal_notice_pkey PRIMARY KEY (lead_id);
+ALTER TABLE public.supplier_coverage_target ADD CONSTRAINT supplier_coverage_target_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_customer_silence ADD CONSTRAINT supplier_customer_silence_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_demand_signal ADD CONSTRAINT supplier_demand_signal_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_document_cache ADD CONSTRAINT supplier_document_cache_pkey PRIMARY KEY (kind, subject_id, supplier_id, lang);
 ALTER TABLE public.supplier_due_checkouts ADD CONSTRAINT supplier_due_checkouts_pkey PRIMARY KEY (session_id, due_id);
 ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_dues ADD CONSTRAINT supplier_dues_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_final_touch ADD CONSTRAINT supplier_final_touch_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_kpi_snapshots ADD CONSTRAINT supplier_kpi_snapshots_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_lead_intake ADD CONSTRAINT supplier_lead_intake_pkey PRIMARY KEY (inbound_id);
+ALTER TABLE public.supplier_loss_reason ADD CONSTRAINT supplier_loss_reason_pkey PRIMARY KEY (inquiry_id, supplier_id);
+ALTER TABLE public.supplier_member ADD CONSTRAINT supplier_member_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_onboarding ADD CONSTRAINT supplier_onboarding_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_opportunity_score ADD CONSTRAINT supplier_opportunity_score_pkey PRIMARY KEY (supplier_id, inquiry_id);
 ALTER TABLE public.supplier_own_word_reading ADD CONSTRAINT supplier_own_word_reading_pkey PRIMARY KEY (supplier_id, word);
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_ownership_transfer ADD CONSTRAINT supplier_ownership_transfer_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_performance ADD CONSTRAINT supplier_performance_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_product ADD CONSTRAINT supplier_product_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_product_variant ADD CONSTRAINT supplier_product_variant_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_public_name ADD CONSTRAINT supplier_public_name_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_recruitment_funnel ADD CONSTRAINT supplier_recruitment_funnel_pkey PRIMARY KEY (trade, emirate, day);
+ALTER TABLE public.supplier_referral ADD CONSTRAINT supplier_referral_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_referral_code ADD CONSTRAINT supplier_referral_code_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_reply_same_day ADD CONSTRAINT supplier_reply_same_day_pkey PRIMARY KEY (inbound_message_id);
 ALTER TABLE public.supplier_response_watch ADD CONSTRAINT supplier_response_watch_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_score ADD CONSTRAINT supplier_score_pkey PRIMARY KEY (lead_id);
 ALTER TABLE public.supplier_scorecard ADD CONSTRAINT supplier_scorecard_pkey PRIMARY KEY (lead_id, month);
 ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_strike_event ADD CONSTRAINT supplier_strike_event_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_strike_warning_retry ADD CONSTRAINT supplier_strike_warning_retry_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_trade_correction ADD CONSTRAINT supplier_trade_correction_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_whatsapp_consent_ask ADD CONSTRAINT supplier_whatsapp_consent_ask_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_whatsapp_offer_declined ADD CONSTRAINT supplier_whatsapp_offer_declined_pkey PRIMARY KEY (id);
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_whatsapp_optin_code_miss ADD CONSTRAINT supplier_whatsapp_optin_code_miss_pkey PRIMARY KEY (id);
+ALTER TABLE public.supplier_whatsapp_optin_pending ADD CONSTRAINT supplier_whatsapp_optin_pending_pkey PRIMARY KEY (id);
 ALTER TABLE public.supply_gap ADD CONSTRAINT supply_gap_pkey PRIMARY KEY (trade, emirate);
 ALTER TABLE public.supply_health_snapshots ADD CONSTRAINT supply_health_snapshots_pkey PRIMARY KEY (id);
 ALTER TABLE public.supply_recruitment_brief ADD CONSTRAINT supply_recruitment_brief_pkey PRIMARY KEY (id);
@@ -11922,6 +12756,7 @@ ALTER TABLE public.support_cause_week ADD CONSTRAINT support_cause_week_pkey PRI
 ALTER TABLE public.support_ceo_report ADD CONSTRAINT support_ceo_report_pkey PRIMARY KEY (id);
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_pkey PRIMARY KEY (id);
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_pkey PRIMARY KEY (intake_id);
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_pkey PRIMARY KEY (id);
 ALTER TABLE public.support_identity_challenge ADD CONSTRAINT support_identity_challenge_pkey PRIMARY KEY (challenge_id);
 ALTER TABLE public.support_knowledge ADD CONSTRAINT support_knowledge_pkey PRIMARY KEY (record_id);
 ALTER TABLE public.support_notification ADD CONSTRAINT support_notification_pkey PRIMARY KEY (id);
@@ -11943,7 +12778,6 @@ ALTER TABLE public.target_verdict ADD CONSTRAINT target_verdict_pkey PRIMARY KEY
 ALTER TABLE public.taxonomy_role ADD CONSTRAINT taxonomy_role_pkey PRIMARY KEY (code);
 ALTER TABLE public.taxonomy_trade ADD CONSTRAINT taxonomy_trade_pkey PRIMARY KEY (code);
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_pkey PRIMARY KEY (a_code, b_code);
-ALTER TABLE public.taxonomy_trade_code ADD CONSTRAINT taxonomy_trade_code_pkey PRIMARY KEY (trade_code, scheme, code);
 ALTER TABLE public.taxonomy_trade_group ADD CONSTRAINT taxonomy_trade_group_pkey PRIMARY KEY (code);
 ALTER TABLE public.taxonomy_trade_proposal ADD CONSTRAINT taxonomy_trade_proposal_pkey PRIMARY KEY (id);
 ALTER TABLE public.taxonomy_trade_service ADD CONSTRAINT taxonomy_trade_service_pkey PRIMARY KEY (trade_code, code);
@@ -11958,7 +12792,6 @@ ALTER TABLE public.unsubscribe_refusal ADD CONSTRAINT unsubscribe_refusal_pkey P
 ALTER TABLE public.user_roles ADD CONSTRAINT user_roles_pkey PRIMARY KEY (email, role);
 ALTER TABLE public.vendor_billing_ended ADD CONSTRAINT vendor_billing_ended_pkey PRIMARY KEY (vendor);
 ALTER TABLE public.vision_horizon ADD CONSTRAINT vision_horizon_pkey PRIMARY KEY (year_no);
-ALTER TABLE public.vt_results ADD CONSTRAINT vt_results_pkey PRIMARY KEY (id);
 ALTER TABLE public.wa_answer_log ADD CONSTRAINT wa_answer_log_pkey PRIMARY KEY (id);
 ALTER TABLE public.wa_conversation ADD CONSTRAINT wa_conversation_pkey PRIMARY KEY (id);
 ALTER TABLE public.wa_document_intake ADD CONSTRAINT wa_document_intake_pkey PRIMARY KEY (id);
@@ -11974,7 +12807,6 @@ ALTER TABLE public.workflow_run ADD CONSTRAINT workflow_run_pkey PRIMARY KEY (id
 ALTER TABLE public.workflow_step ADD CONSTRAINT workflow_step_pkey PRIMARY KEY (workflow_key, step_no);
 ALTER TABLE public.workflow_step_run ADD CONSTRAINT workflow_step_run_pkey PRIMARY KEY (id);
 ALTER TABLE public.writer_seat ADD CONSTRAINT writer_seat_pkey PRIMARY KEY (kind, name);
-ALTER TABLE public.yello_staging ADD CONSTRAINT yello_staging_pkey PRIMARY KEY (company_id);
 ALTER TABLE public.accountant_weekly_report ADD CONSTRAINT accountant_weekly_report_key_uniq UNIQUE (report_key);
 ALTER TABLE public.action_execution ADD CONSTRAINT action_execution_idempotency_key_key UNIQUE (idempotency_key);
 ALTER TABLE public.ai_model_register ADD CONSTRAINT ai_model_register_model_key UNIQUE (model);
@@ -11995,11 +12827,16 @@ ALTER TABLE public.ceo_decision_round ADD CONSTRAINT ceo_decision_round_item_key
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_key_key UNIQUE (key);
 ALTER TABLE public.ceo_growth_action ADD CONSTRAINT ceo_growth_action_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_source_kind_source_ref_key UNIQUE (source_kind, source_ref);
+ALTER TABLE public.ceo_own_decision ADD CONSTRAINT ceo_own_decision_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.ceo_plan ADD CONSTRAINT ceo_plan_plan_date_key UNIQUE (plan_date);
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_seat_from_month_action_key UNIQUE (seat, from_month, action);
+ALTER TABLE public.ceo_plan_bet ADD CONSTRAINT ceo_plan_bet_plan_id_revision_ord_key UNIQUE (plan_id, revision, ord);
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_world_kind_period_key UNIQUE (world, kind, period);
+ALTER TABLE public.ceo_supply_decision ADD CONSTRAINT ceo_supply_decision_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.ceo_weekly_report ADD CONSTRAINT ceo_weekly_report_key_rev UNIQUE (report_key, revision);
 ALTER TABLE public.ceo_weekly_review ADD CONSTRAINT ceo_weekly_review_week_key UNIQUE (week);
 ALTER TABLE public.collaboration_rule ADD CONSTRAINT collaboration_rule_situation_key UNIQUE (situation);
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_calendar_id_seat_horizon_days_occurs__key UNIQUE (calendar_id, seat, horizon_days, occurs_on);
 ALTER TABLE public.company_index ADD CONSTRAINT company_index_measured_on_index_name_key UNIQUE (measured_on, index_name);
 ALTER TABLE public.company_reflection ADD CONSTRAINT company_reflection_reflected_on_key UNIQUE (reflected_on);
 ALTER TABLE public.comparison_run_v2 ADD CONSTRAINT comparison_run_v2_inquiry_id_quote_signature_algorithm_vers_key UNIQUE (inquiry_id, quote_signature, algorithm_version);
@@ -12009,6 +12846,9 @@ ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_ticket_no_
 ALTER TABLE public.contact_duplicate_group ADD CONSTRAINT contact_duplicate_group_run_on_identity_key_key UNIQUE (run_on, identity_key);
 ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_token_key UNIQUE (token);
 ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_transaction_id_stage_key UNIQUE (transaction_id, stage);
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_customer_id_entry_source_entry_refer_key UNIQUE (customer_id, entry_source, entry_reference, field);
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_one_letter UNIQUE (inquiry_id, letter);
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_one_place UNIQUE (inquiry_id, seq);
 ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.delegation_rule ADD CONSTRAINT delegation_rule_dept_key_when_agent_delegate_to_key UNIQUE (dept_key, when_agent, delegate_to);
 ALTER TABLE public.department_objective ADD CONSTRAINT department_objective_dept_key_objective_key UNIQUE (dept_key, objective);
@@ -12021,15 +12861,18 @@ ALTER TABLE public.email_open_token ADD CONSTRAINT email_open_token_notification
 ALTER TABLE public.email_verifications ADD CONSTRAINT email_verifications_token_key UNIQUE (token);
 ALTER TABLE public.employee_knowledge_standard ADD CONSTRAINT employee_knowledge_standard_layer_key UNIQUE (layer);
 ALTER TABLE public.employee_kpi ADD CONSTRAINT employee_kpi_agent_key_kpi_key UNIQUE (agent_key, kpi);
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.event_assessment ADD CONSTRAINT event_assessment_event_id_os_key_key UNIQUE (event_id, os_key);
 ALTER TABLE public.event_delivery ADD CONSTRAINT event_delivery_event_id_agent_key_key UNIQUE (event_id, agent_key);
 ALTER TABLE public.expense_bank_match ADD CONSTRAINT expense_bank_match_bank_line_id_key UNIQUE (bank_line_id);
 ALTER TABLE public.expense_vendor_billing_mailbox ADD CONSTRAINT expense_vendor_billing_mailbox_vendor_mailbox_key UNIQUE (vendor, mailbox);
+ALTER TABLE public.founder_network_link ADD CONSTRAINT founder_network_link_contact_key_key UNIQUE (contact_key);
 ALTER TABLE public.gl_journal ADD CONSTRAINT gl_journal_entry_no_key UNIQUE (entry_no);
 ALTER TABLE public.goal_period ADD CONSTRAINT goal_period_goal_key_horizon_period_label_key UNIQUE (goal_key, horizon, period_label);
 ALTER TABLE public.governance_policy ADD CONSTRAINT governance_policy_domain_policy_key UNIQUE (domain, policy);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_action_id_key UNIQUE (action_id);
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_channel_message_ref_key UNIQUE (channel, message_ref);
 ALTER TABLE public.inquiry_matches ADD CONSTRAINT inquiry_matches_inquiry_id_supplier_id_key UNIQUE (inquiry_id, supplier_id);
+ALTER TABLE public.inquiry_revision ADD CONSTRAINT inquiry_revision_inquiry_id_revision_key UNIQUE (inquiry_id, revision);
 ALTER TABLE public.inquiry_supplier_brief ADD CONSTRAINT inquiry_supplier_brief_inquiry_id_version_key UNIQUE (inquiry_id, version);
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_group_id_trade_key_key UNIQUE (group_id, trade_key);
 ALTER TABLE public.inquiry_workstream ADD CONSTRAINT inquiry_workstream_group_id_trade_key_key UNIQUE (group_id, trade_key);
@@ -12037,6 +12880,7 @@ ALTER TABLE public.inquiry_workstream_group ADD CONSTRAINT inquiry_workstream_gr
 ALTER TABLE public.inquiry_workstream_requirement ADD CONSTRAINT inquiry_workstream_requirement_workstream_id_field_id_key UNIQUE (workstream_id, field_id);
 ALTER TABLE public.inv_items ADD CONSTRAINT inv_items_sku_key UNIQUE (sku);
 ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_token_key UNIQUE (token);
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_class_key_key UNIQUE (class_key);
 ALTER TABLE public.it_game_day_run ADD CONSTRAINT it_game_day_run_run_month_scenario_key UNIQUE (run_month, scenario);
 ALTER TABLE public.it_hold_signature ADD CONSTRAINT it_hold_signature_subject_counts_match_note_like_key UNIQUE NULLS NOT DISTINCT (subject, counts_match, note_like);
 ALTER TABLE public.it_incident ADD CONSTRAINT it_incident_handoff_id_key UNIQUE (handoff_id);
@@ -12099,7 +12943,10 @@ ALTER TABLE public.sales_engineer_framework_proposal ADD CONSTRAINT sales_engine
 ALTER TABLE public.sales_engineer_negotiation_round ADD CONSTRAINT sales_engineer_negotiation_round_quote_id_round_key UNIQUE (quote_id, round);
 ALTER TABLE public.sales_knowledge_gap ADD CONSTRAINT sales_knowledge_gap_question_norm_key UNIQUE (question_norm);
 ALTER TABLE public.seat_case_memory ADD CONSTRAINT seat_case_memory_source_uq UNIQUE (source_table, source_id);
+ALTER TABLE public.seat_exam_run ADD CONSTRAINT seat_exam_run_run_tag_key UNIQUE (run_tag);
+ALTER TABLE public.seat_exam_run ADD CONSTRAINT seat_exam_run_week_key UNIQUE (week);
 ALTER TABLE public.seat_knowledge_eval_question ADD CONSTRAINT seat_knowledge_eval_question_seat_pack_lang_question_key UNIQUE (seat, pack, lang, question);
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_handoff_id_kind_round_key UNIQUE (handoff_id, kind, round);
 ALTER TABLE public.service_alias_proposal ADD CONSTRAINT service_alias_proposal_phrase_norm_trade_code_code_key UNIQUE (phrase_norm, trade_code, code);
 ALTER TABLE public.signup_purge_dropbox ADD CONSTRAINT signup_purge_dropbox_doc_backup_id_key UNIQUE (doc_backup_id);
 ALTER TABLE public.signup_purge_object ADD CONSTRAINT signup_purge_object_bucket_path_key UNIQUE (bucket, path);
@@ -12110,14 +12957,16 @@ ALTER TABLE public.social_message ADD CONSTRAINT social_message_platform_meta_me
 ALTER TABLE public.strategy_risks ADD CONSTRAINT strategy_risks_category_title_key UNIQUE (category, title);
 ALTER TABLE public.supplier_campaign_daily_list ADD CONSTRAINT supplier_campaign_daily_list_list_day_key UNIQUE (list_day);
 ALTER TABLE public.supplier_catalog ADD CONSTRAINT supplier_catalog_supplier_id_source_hash_key UNIQUE (supplier_id, source_hash);
+ALTER TABLE public.supplier_customer_silence ADD CONSTRAINT supplier_customer_silence_transaction_id_key UNIQUE (transaction_id);
 ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_due_reference_key UNIQUE (due_id, reference);
 ALTER TABLE public.supplier_dues ADD CONSTRAINT supplier_dues_transaction_id_key UNIQUE (transaction_id);
 ALTER TABLE public.supplier_product ADD CONSTRAINT supplier_product_supplier_id_external_key_key UNIQUE (supplier_id, external_key);
 ALTER TABLE public.supplier_product_variant ADD CONSTRAINT supplier_product_variant_product_id_sku_key UNIQUE (product_id, sku);
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_supplier_id_name_key UNIQUE (supplier_id, name);
-ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_inbound_message_id_key UNIQUE (inbound_message_id);
+ALTER TABLE public.supplier_referral ADD CONSTRAINT supplier_referral_referred_lead_id_key UNIQUE (referred_lead_id);
+ALTER TABLE public.supplier_referral_code ADD CONSTRAINT supplier_referral_code_code_key UNIQUE (code);
+ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_message_touch_key UNIQUE (inbound_message_id, touch);
 ALTER TABLE public.supplier_response_watch ADD CONSTRAINT supplier_response_watch_one_per_tx UNIQUE (transaction_id);
-ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_lead_id_entry_source_entry_reference_key UNIQUE (lead_id, entry_source, entry_reference, field);
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_once UNIQUE (supplier_id, kind, about_hash);
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_lead_id_phone_key UNIQUE (lead_id, phone);
 ALTER TABLE public.supply_recruitment_brief ADD CONSTRAINT supply_recruitment_brief_trade_emirate_key UNIQUE (trade, emirate);
@@ -12127,16 +12976,18 @@ ALTER TABLE public.support_case_summary_version ADD CONSTRAINT support_case_summ
 ALTER TABLE public.support_ceo_report ADD CONSTRAINT support_ceo_report_idempotency_key_key UNIQUE (idempotency_key);
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_customer_id_key UNIQUE (customer_id);
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_lead_id_key UNIQUE (lead_id);
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_case_key_hour_key_key UNIQUE (case_key, hour_key);
 ALTER TABLE public.support_notification ADD CONSTRAINT support_notification_dedupe_key_key UNIQUE (dedupe_key);
 ALTER TABLE public.support_root_cause_fix ADD CONSTRAINT support_root_cause_fix_root_cause_id_target_table_target_id_key UNIQUE (root_cause_id, target_table, target_id);
 ALTER TABLE public.taxonomy_trade_proposal ADD CONSTRAINT taxonomy_trade_proposal_supplier_id_code_key UNIQUE (supplier_id, code);
-ALTER TABLE public.vt_results ADD CONSTRAINT vt_results_path_key UNIQUE (path);
 ALTER TABLE public.wa_conversation ADD CONSTRAINT wa_conversation_phone_e164_key UNIQUE (phone_e164);
 ALTER TABLE public.workflow_run ADD CONSTRAINT workflow_run_idempotency_key_key UNIQUE (idempotency_key);
 ALTER TABLE public.workflow_step_run ADD CONSTRAINT workflow_step_run_idempotency_key_key UNIQUE (idempotency_key);
 ALTER TABLE public.workflow_step_run ADD CONSTRAINT workflow_step_run_workflow_run_id_step_no_key UNIQUE (workflow_run_id, step_no);
 ALTER TABLE public.accountant_ad_spend_month ADD CONSTRAINT accountant_ad_spend_month_month_check CHECK ((month = (date_trunc('month'::text, (month)::timestamp with time zone))::date));
 ALTER TABLE public.accountant_ad_spend_month ADD CONSTRAINT accountant_ad_spend_month_reported_spend_aed_check CHECK (((reported_spend_aed IS NULL) OR (reported_spend_aed > (0)::numeric)));
+ALTER TABLE public.accountant_cost_driver ADD CONSTRAINT accountant_cost_driver_driver_check CHECK ((driver = ANY (ARRAY['per_request'::text, 'per_supplier'::text, 'fixed'::text, 'test'::text, 'stopped'::text, 'cancel'::text])));
+ALTER TABLE public.accountant_cost_driver ADD CONSTRAINT accountant_cost_driver_scope_check CHECK ((scope = ANY (ARRAY['model_fn'::text, 'vendor'::text])));
 ALTER TABLE public.accountant_founder_close_pack ADD CONSTRAINT accountant_founder_close_pack_month_check CHECK ((month = (date_trunc('month'::text, (month)::timestamp with time zone))::date));
 ALTER TABLE public.accountant_issued_document ADD CONSTRAINT accountant_issued_document_content_sha256_check CHECK ((content_sha256 ~ '^[0-9a-f]{64}$'::text));
 ALTER TABLE public.accountant_issued_document ADD CONSTRAINT accountant_issued_document_document_kind_check CHECK ((document_kind = ANY (ARRAY['charge_reminder'::text, 'final_demand'::text, 'filing_pack'::text, 'invoice'::text])));
@@ -12158,8 +13009,9 @@ ALTER TABLE public.accountant_owner_ruled_subscription ADD CONSTRAINT accountant
 ALTER TABLE public.accountant_owner_ruled_subscription ADD CONSTRAINT accountant_owner_ruled_subscription_usual_day_check CHECK (((usual_day >= 1) AND (usual_day <= 31)));
 ALTER TABLE public.accountant_renewal_budget ADD CONSTRAINT accountant_renewal_budget_basis_check CHECK ((btrim(basis) <> ''::text));
 ALTER TABLE public.accountant_renewal_budget ADD CONSTRAINT accountant_renewal_budget_budget_aed_check CHECK (((budget_aed IS NULL) OR (budget_aed > (0)::numeric)));
+ALTER TABLE public.accountant_reveal_payment_check ADD CONSTRAINT accountant_reveal_payment_check_verdict_check CHECK ((verdict = ANY (ARRAY['waiting_for_facts'::text, 'matched'::text, 'exception'::text, 'nothing_to_book'::text])));
 ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_key_check CHECK ((key ~ '^(in|pi)_[A-Za-z0-9_]+$'::text));
-ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_outcome_check CHECK ((outcome = ANY (ARRAY['recovered'::text, 'second_payment'::text, 'refunded'::text, 'refunded_unrecorded'::text, 'failed'::text, 'deferred'::text, 'recorded_elsewhere'::text, 'test_mode_not_demo'::text])));
+ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_outcome_check CHECK ((outcome = ANY (ARRAY['recovered'::text, 'second_payment'::text, 'refunded'::text, 'refunded_unrecorded'::text, 'failed'::text, 'deferred'::text, 'recorded_elsewhere'::text, 'test_mode_not_demo'::text, 'rehearsal_torn_down'::text])));
 ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_quote_id_check CHECK ((btrim(quote_id) <> ''::text));
 ALTER TABLE public.accountant_reveal_reconcile_item ADD CONSTRAINT accountant_reveal_reconcile_item_source_check CHECK ((source = ANY (ARRAY['invoice'::text, 'payment_intent'::text])));
 ALTER TABLE public.accountant_reveal_reconcile_run ADD CONSTRAINT accountant_reveal_reconcile_run_window_days_check CHECK (((window_days >= 1) AND (window_days <= 90)));
@@ -12194,6 +13046,10 @@ ALTER TABLE public.ad_spend_reported ADD CONSTRAINT ad_spend_reported_currency_c
 ALTER TABLE public.ad_spend_reported ADD CONSTRAINT ad_spend_reported_platform_check CHECK ((platform ~ '^[a-z][a-z0-9_]*$'::text));
 ALTER TABLE public.ad_spend_reported ADD CONSTRAINT ad_spend_reported_revisions_check CHECK ((revisions >= 1));
 ALTER TABLE public.ad_spend_reported ADD CONSTRAINT ad_spend_reported_source_ref_check CHECK ((btrim(source_ref) <> ''::text));
+ALTER TABLE public.agent_action_kind ADD CONSTRAINT agent_action_kind_check CHECK (((retired_reason IS NULL) = (close_within IS NOT NULL)));
+ALTER TABLE public.agent_action_kind ADD CONSTRAINT agent_action_kind_handler_check CHECK ((handler ~ '^(fn_[a-z0-9_]+|edge:supabase/functions/[A-Za-z0-9_./-]+#[a-z_]+)$'::text));
+ALTER TABLE public.agent_action_kind ADD CONSTRAINT agent_action_kind_owner_rule_check CHECK ((owner_rule = ANY (ARRAY['agent'::text, 'detail_owner_seat'::text])));
+ALTER TABLE public.agent_action_kind ADD CONSTRAINT agent_action_kind_what_check CHECK ((length(btrim(what)) >= 20));
 ALTER TABLE public.agent_action_kind_policy ADD CONSTRAINT agent_action_kind_policy_policy_check CHECK ((policy = ANY (ARRAY['auto'::text, 'officer'::text, 'notify'::text])));
 ALTER TABLE public.agent_actions ADD CONSTRAINT agent_actions_handoff_carries_its_note CHECK (((kind <> 'handoff'::text) OR (COALESCE((detail -> 'summary'::text), '{}'::jsonb) ?& ARRAY['known'::text, 'tried'::text, 'needed'::text, 'evidence'::text]))) NOT VALID;
 ALTER TABLE public.agent_actions ADD CONSTRAINT agent_actions_handoff_note_states_four_fields CHECK (((kind <> 'handoff'::text) OR (COALESCE((detail -> 'summary'::text), '{}'::jsonb) ?& ARRAY['context'::text, 'decision'::text, 'open_asks'::text, 'deadline'::text]))) NOT VALID;
@@ -12255,7 +13111,7 @@ ALTER TABLE public.break_even_cost_line ADD CONSTRAINT break_even_cost_line_sour
 ALTER TABLE public.budget_lines ADD CONSTRAINT budget_lines_amount_money_ck CHECK ((amount >= (0)::numeric));
 ALTER TABLE public.budgets ADD CONSTRAINT budgets_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'closed'::text])));
 ALTER TABLE public.cad_read_jobs ADD CONSTRAINT cad_read_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text])));
-ALTER TABLE public.cad_read_jobs ADD CONSTRAINT cad_read_jobs_why_check CHECK ((why = ANY (ARRAY['over_edge_ceiling'::text, 'edge_worker_died'::text, 'edge_reader_failed'::text, 'pdf_lengths_worker_died'::text, 'scan_needs_ocr'::text])));
+ALTER TABLE public.cad_read_jobs ADD CONSTRAINT cad_read_jobs_why_check CHECK ((why = ANY (ARRAY['over_edge_ceiling'::text, 'edge_worker_died'::text, 'edge_reader_failed'::text, 'pdf_lengths_worker_died'::text, 'scan_needs_ocr'::text, 'site_photo_check'::text, 'pages_need_time'::text])));
 ALTER TABLE public.canon_eval_questions ADD CONSTRAINT canon_eval_questions_layer_check CHECK ((layer = ANY (ARRAY['company'::text, 'profession'::text, 'state'::text, 'experience'::text])));
 ALTER TABLE public.ceo_approval ADD CONSTRAINT ceo_approval_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'refused'::text])));
 ALTER TABLE public.ceo_approval ADD CONSTRAINT ceo_approval_not_self_superseding CHECK ((superseded_by IS DISTINCT FROM decision_id));
@@ -12280,15 +13136,24 @@ ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_done_sql_check CHE
 ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_done_when_check CHECK ((btrim(done_when) <> ''::text));
 ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_instruction_check CHECK ((btrim(instruction) <> ''::text));
 ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_source_kind_check CHECK ((source_kind = ANY (ARRAY['target_miss'::text, 'late_deliverable'::text, 'stuck_handoff'::text, 'seat_audit'::text, 'forecast_at_risk'::text, 'improvement_backlog'::text, 'experiment'::text, 'register_review'::text])));
-ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_status_check CHECK ((status = ANY (ARRAY['open'::text, 'met'::text, 'escalated'::text, 'missed'::text, 'paused'::text])));
+ALTER TABLE public.ceo_directive ADD CONSTRAINT ceo_directive_status_check CHECK ((status = ANY (ARRAY['open'::text, 'met'::text, 'escalated'::text, 'missed'::text, 'paused'::text, 'withdrawn'::text])));
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_days_check CHECK (((days >= 7) AND (days <= 365)));
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_direction_check CHECK ((direction = ANY (ARRAY['min'::text, 'max'::text])));
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_hypothesis_check CHECK ((btrim(hypothesis) <> ''::text));
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_key_check CHECK ((key ~ '^[a-z0-9_]+$'::text));
 ALTER TABLE public.ceo_experiment ADD CONSTRAINT ceo_experiment_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'approved'::text, 'running'::text, 'rejected'::text, 'kept'::text, 'killed'::text])));
 ALTER TABLE public.ceo_experiment_verdict ADD CONSTRAINT ceo_experiment_verdict_decision_check CHECK ((decision = ANY (ARRAY['kept'::text, 'killed'::text, 'iterated'::text])));
+ALTER TABLE public.ceo_grant_once ADD CONSTRAINT ceo_grant_once_is_short CHECK (((expires_at > granted_at) AND (expires_at <= (granted_at + '2 days'::interval))));
 ALTER TABLE public.ceo_growth_action ADD CONSTRAINT ceo_growth_action_power_check CHECK ((power = ANY (ARRAY['run'::text, 'cap'::text, 'ceiling'::text, 'reachable'::text, 'trade'::text, 'channel'::text, 'directive'::text])));
 ALTER TABLE public.ceo_growth_action ADD CONSTRAINT ceo_growth_action_verdict_check CHECK ((verdict = ANY (ARRAY['pending'::text, 'not_applied'::text, 'worked'::text, 'failed'::text, 'rolled_back'::text, 'no_signal'::text, 'recorded'::text])));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_alpha_check CHECK ((alpha > (0)::numeric));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_beta_check CHECK ((beta > (0)::numeric));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_channel_check CHECK ((channel ~ '^[a-z0-9_]{3,60}$'::text));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_conditions_check CHECK ((length(btrim(conditions)) >= 20));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_gate_channel_check CHECK ((gate_channel = ANY (ARRAY['email'::text, 'whatsapp'::text])));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_max_cost_aed_check CHECK (((max_cost_aed IS NULL) OR (max_cost_aed >= (0)::numeric)));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_refusal_says_why CHECK (((verdict <> 'refused'::text) OR ((length(btrim(COALESCE(refused_because, ''::text))) >= 20) AND (length(btrim(COALESCE(alternative, ''::text))) >= 20))));
+ALTER TABLE public.ceo_growth_channel ADD CONSTRAINT ceo_growth_channel_verdict_check CHECK ((verdict = ANY (ARRAY['safe'::text, 'safe_if'::text, 'refused'::text])));
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_proposal_check CHECK ((btrim(proposal) <> ''::text));
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_source_kind_check CHECK ((source_kind = ANY (ARRAY['recurring_miss'::text, 'month_miss'::text, 'lesson'::text, 'recurring_finding'::text, 'binding_constraint'::text, 'marketing_plan_late'::text, 'seat_audit'::text, 'funnel_stage_drop'::text, 'weekly_review'::text, 'self_review'::text, 'market_report'::text])));
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_status_check CHECK ((status = ANY (ARRAY['open'::text, 'assigned'::text, 'done'::text, 'dropped'::text])));
@@ -12303,10 +13168,13 @@ ALTER TABLE public.ceo_mandate ADD CONSTRAINT ceo_mandate_statement_check CHECK 
 ALTER TABLE public.ceo_market_report ADD CONSTRAINT ceo_market_report_audience_check CHECK ((audience = 'internal'::text));
 ALTER TABLE public.ceo_month_close ADD CONSTRAINT ceo_month_close_verdict_check CHECK ((verdict = ANY (ARRAY['clean'::text, 'gaps'::text])));
 ALTER TABLE public.ceo_month_report ADD CONSTRAINT ceo_month_report_month_check CHECK ((EXTRACT(day FROM month) = (1)::numeric));
+ALTER TABLE public.ceo_own_decision ADD CONSTRAINT ceo_own_decision_world_check CHECK ((world = ANY (ARRAY['real'::text, 'demo'::text])));
 ALTER TABLE public.ceo_plan ADD CONSTRAINT ceo_plan_decided_by_check CHECK ((decided_by = ANY (ARRAY['plan_c_code'::text, 'model'::text])));
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_action_check CHECK ((btrim(action) <> ''::text));
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_check CHECK ((to_month >= from_month));
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_from_month_check CHECK ((EXTRACT(day FROM from_month) = (1)::numeric));
+ALTER TABLE public.ceo_plan_bet ADD CONSTRAINT ceo_plan_bet_direction_check CHECK ((direction = ANY (ARRAY['at_least'::text, 'at_most'::text])));
+ALTER TABLE public.ceo_plan_bet ADD CONSTRAINT ceo_plan_bet_status_check CHECK ((status = ANY (ARRAY['filed'::text, 'refused'::text, 'met'::text, 'missed'::text, 'withdrawn'::text])));
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_fee_aed_check CHECK ((fee_aed >= (0)::numeric));
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_inquiries_check CHECK ((inquiries >= 0));
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_invites_check CHECK ((invites >= 0));
@@ -12314,6 +13182,10 @@ ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_month_check CHEC
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_registered_check CHECK ((registered >= 0));
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_reveals_check CHECK ((reveals >= 0));
 ALTER TABLE public.ceo_plan_month ADD CONSTRAINT ceo_plan_month_verified_check CHECK ((verified >= 0));
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_kind_check CHECK ((kind = ANY (ARRAY['seed'::text, 'weekly'::text, 'daily'::text])));
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_revision_check CHECK ((revision = ANY (ARRAY[0, 1])));
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_status_check CHECK ((status = ANY (ARRAY['asked'::text, 'revise'::text, 'filed'::text, 'held'::text, 'measured'::text])));
+ALTER TABLE public.ceo_plan_week ADD CONSTRAINT ceo_plan_week_world_check CHECK ((world = ANY (ARRAY['real'::text, 'demo'::text])));
 ALTER TABLE public.ceo_review ADD CONSTRAINT ceo_review_kind_check CHECK ((kind = ANY (ARRAY['management_review'::text, 'pricing_monitor'::text, 'target_forecast'::text])));
 ALTER TABLE public.ceo_seat_directive ADD CONSTRAINT ceo_seat_directive_month_check CHECK ((EXTRACT(day FROM month) = (1)::numeric));
 ALTER TABLE public.ceo_seat_directive ADD CONSTRAINT ceo_seat_directive_status_check CHECK ((status = ANY (ARRAY['issued'::text, 'met'::text, 'missed'::text, 'not_measurable'::text])));
@@ -12321,6 +13193,7 @@ ALTER TABLE public.ceo_seat_month_target ADD CONSTRAINT ceo_seat_month_target_st
 ALTER TABLE public.ceo_standing_grant ADD CONSTRAINT ceo_standing_grant_issuer CHECK ((issued_by = 'ceo'::text));
 ALTER TABLE public.ceo_strategy_memo ADD CONSTRAINT ceo_strategy_memo_month_check CHECK ((month = (date_trunc('month'::text, (month)::timestamp with time zone))::date));
 ALTER TABLE public.ceo_supplier_channel ADD CONSTRAINT ceo_supplier_channel_state_check CHECK ((state = ANY (ARRAY['not_measured'::text, 'on'::text, 'paused'::text, 'ready'::text, 'blocked'::text, 'missing'::text])));
+ALTER TABLE public.ceo_supply_decision ADD CONSTRAINT ceo_supply_decision_kind_check CHECK ((kind = ANY (ARRAY['run'::text, 'confirm_targets'::text, 'set_target'::text, 'order'::text, 'no_order'::text, 'order_measured'::text, 'order_closed'::text])));
 ALTER TABLE public.ceo_task ADD CONSTRAINT ceo_task_blocked_says_why CHECK (((state <> 'blocked'::text) OR (COALESCE(btrim(blocked_reason), ''::text) <> ''::text)));
 ALTER TABLE public.ceo_task ADD CONSTRAINT ceo_task_done_shows_evidence CHECK (((state <> 'done'::text) OR (COALESCE(btrim(evidence), ''::text) <> ''::text)));
 ALTER TABLE public.ceo_weekly_report ADD CONSTRAINT ceo_weekly_report_status_check CHECK ((status = ANY (ARRAY['generated'::text, 'partial'::text, 'delivered'::text, 'delivery_failed'::text])));
@@ -12342,17 +13215,28 @@ ALTER TABLE public.challenge_record ADD CONSTRAINT challenge_record_stance_check
 ALTER TABLE public.channel_directive ADD CONSTRAINT channel_directive_actor_type_check CHECK ((actor_type = ANY (ARRAY['supplier'::text, 'customer'::text])));
 ALTER TABLE public.charge_audit ADD CONSTRAINT charge_audit_check CHECK (((resolved_at IS NULL) OR (COALESCE(btrim(resolution), ''::text) <> ''::text)));
 ALTER TABLE public.company_calendar ADD CONSTRAINT company_calendar_kind_check CHECK ((kind = ANY (ARRAY['public_holiday'::text, 'religious'::text, 'compliance'::text, 'seasonality'::text, 'industry_event'::text, 'internal_rhythm'::text])));
+ALTER TABLE public.company_calendar_brief ADD CONSTRAINT company_calendar_brief_brief_check CHECK ((length(btrim(brief)) >= 20));
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_horizon_days_check CHECK ((horizon_days = ANY (ARRAY[30, 60, 90])));
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_status_check CHECK ((status = ANY (ARRAY['asked'::text, 'planned'::text, 'no_action'::text])));
 ALTER TABLE public.company_financial_stance ADD CONSTRAINT company_financial_stance_budget_mode_check CHECK ((budget_mode = ANY (ARRAY['unlimited_until_profitable'::text, 'budgeted'::text])));
 ALTER TABLE public.company_financial_stance ADD CONSTRAINT company_financial_stance_id_check CHECK ((id = 1));
+ALTER TABLE public.company_limit_change ADD CONSTRAINT company_limit_change_limit_key_check CHECK ((limit_key = ANY (ARRAY['daily_spend_aed'::text, 'per_action_aed'::text])));
+ALTER TABLE public.company_limit_change ADD CONSTRAINT company_limit_change_reason_check CHECK ((length(btrim(reason)) >= 20));
+ALTER TABLE public.company_limit_change ADD CONSTRAINT company_limit_change_set_by_check CHECK ((set_by = ANY (ARRAY['ceo'::text, 'seed'::text])));
+ALTER TABLE public.company_limit_change ADD CONSTRAINT company_limit_change_value_aed_check CHECK (((value_aed >= (0)::numeric) AND (value_aed <= (1000000)::numeric)));
 ALTER TABLE public.company_review_ask ADD CONSTRAINT company_review_ask_status_check CHECK ((status = ANY (ARRAY['asked'::text, 'waiting_link'::text])));
+ALTER TABLE public.company_spend_commitment ADD CONSTRAINT company_spend_commitment_amount_aed_check CHECK ((amount_aed > (0)::numeric));
 ALTER TABLE public.company_vision ADD CONSTRAINT company_vision_singleton CHECK ((id = 1));
 ALTER TABLE public.competitor ADD CONSTRAINT competitor_kind_check CHECK ((kind = ANY (ARRAY['marketplace'::text, 'directory'::text, 'tender_portal'::text, 'global_platform'::text, 'incumbent_behaviour'::text, 'adjacent'::text])));
 ALTER TABLE public.competitor ADD CONSTRAINT competitor_threat_level_check CHECK ((threat_level = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text])));
 ALTER TABLE public.competitor_scan ADD CONSTRAINT competitor_scan_page_kind_check CHECK ((page_kind = ANY (ARRAY['home'::text, 'pricing'::text, 'feed'::text])));
 ALTER TABLE public.competitor_scan ADD CONSTRAINT competitor_scan_status_check CHECK ((status = ANY (ARRAY['fetching'::text, 'failed'::text, 'unchanged'::text, 'fetched'::text, 'reasoned'::text])));
+ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_channel_known CHECK ((channel = ANY (ARRAY['contact_form'::text, 'email'::text, 'whatsapp'::text, 'widget'::text, 'portal'::text])));
 ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_check CHECK (((status <> 'final_response'::text) OR ((final_response_at IS NOT NULL) AND (COALESCE(btrim(final_response), ''::text) <> ''::text))));
 ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_email_check CHECK (((email = lower(email)) AND (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)));
 ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_handled_by_check CHECK ((handled_by = ANY (ARRAY['customer_support'::text, 'ceo'::text])));
+ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_has_a_source CHECK ((((channel = 'contact_form'::text) AND (email IS NOT NULL)) OR ((channel <> 'contact_form'::text) AND (source_key IS NOT NULL))));
+ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_party_kind_known CHECK (((party_kind IS NULL) OR (party_kind = ANY (ARRAY['customer'::text, 'supplier'::text]))));
 ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_status_check CHECK ((status = ANY (ARRAY['acknowledged'::text, 'in_review'::text, 'final_response'::text])));
 ALTER TABLE public.complaint_tickets ADD CONSTRAINT complaint_tickets_ticket_no_check CHECK ((ticket_no ~ '^QD-C-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$'::text));
 ALTER TABLE public.contact_duplicate_group ADD CONSTRAINT contact_duplicate_group_status_check CHECK ((status = ANY (ARRAY['reported'::text, 'handed_to_seat'::text, 'merged'::text])));
@@ -12366,11 +13250,19 @@ ALTER TABLE public.critical_capability ADD CONSTRAINT critical_capability_test_k
 ALTER TABLE public.crm_stages ADD CONSTRAINT crm_stages_probability_check CHECK (((probability >= 0) AND (probability <= 100)));
 ALTER TABLE public.customer_calls ADD CONSTRAINT customer_calls_direction_check CHECK ((direction = ANY (ARRAY['inbound'::text, 'outbound'::text])));
 ALTER TABLE public.customer_calls ADD CONSTRAINT customer_calls_status_check CHECK ((status = ANY (ARRAY['completed'::text, 'missed'::text, 'voicemail'::text, 'failed'::text, 'scheduled'::text])));
+ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_contacted_check CHECK (((contacted IS NULL) OR (contacted = ANY (ARRAY['yes'::text, 'no'::text, 'not_yet'::text]))));
 ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_hired_check CHECK ((hired = ANY (ARRAY['yes'::text, 'no'::text, 'not_yet'::text])));
 ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_lang_check CHECK ((lang = ANY (ARRAY['en'::text, 'ar'::text])));
-ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_stage_check CHECK ((stage = ANY (ARRAY['day_three'::text, 'day_fourteen'::text])));
+ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_stage_check CHECK ((stage = ANY (ARRAY['day_two_contact'::text, 'day_three'::text, 'day_fourteen'::text])));
 ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_stars_check CHECK (((stars >= 1) AND (stars <= 5)));
+ALTER TABLE public.customer_referral ADD CONSTRAINT customer_referral_check CHECK ((referrer_customer_id IS DISTINCT FROM customer_id));
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_field_check CHECK ((field = ANY (ARRAY['customer_name'::text, 'email_domain'::text])));
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_match_kind_check CHECK ((match_kind = ANY (ARRAY['exact'::text, 'token_overlap'::text])));
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_status_check CHECK ((status = ANY (ARRAY['open'::text, 'confirmed'::text, 'false_positive'::text])));
 ALTER TABLE public.customer_spec_guide ADD CONSTRAINT customer_spec_guide_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])));
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_letter_check CHECK ((letter ~ '^[A-Z]{1,3}$'::text));
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_seq_check CHECK ((seq >= 0));
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_shown_by_check CHECK ((shown_by = ANY (ARRAY['quote_card'::text, 'comparison'::text, 'question'::text])));
 ALTER TABLE public.customer_support_case_review ADD CONSTRAINT customer_support_case_review_knowledge_filed_check CHECK ((knowledge_filed >= 0));
 ALTER TABLE public.customer_support_data_request ADD CONSTRAINT customer_support_data_request_identity_status_check CHECK ((identity_status = ANY (ARRAY['pending'::text, 'verified'::text, 'failed'::text])));
 ALTER TABLE public.customer_support_data_request ADD CONSTRAINT customer_support_data_request_kind_check CHECK ((kind = ANY (ARRAY['access'::text, 'correction'::text, 'erasure'::text, 'objection'::text])));
@@ -12402,7 +13294,7 @@ ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_is_dec
 ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'site_chat'::text, 'email'::text])));
 ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_request_text_check CHECK ((btrim(request_text) <> ''::text));
 ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_requester_check CHECK ((btrim(requester) <> ''::text));
-ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_status_check CHECK ((status = ANY (ARRAY['open'::text, 'decided'::text, 'with_founder'::text])));
+ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_status_check CHECK ((status = ANY (ARRAY['open'::text, 'decided'::text, 'with_founder'::text, 'with_ceo'::text])));
 ALTER TABLE public.decision_review_request ADD CONSTRAINT decision_review_request_verdict_check CHECK ((verdict = ANY (ARRAY['upheld'::text, 'overturned'::text, 'amended'::text])));
 ALTER TABLE public.deliverability_test ADD CONSTRAINT deliverability_test_check CHECK ((marker = ('id:'::text || test_id)));
 ALTER TABLE public.deliverability_test ADD CONSTRAINT deliverability_test_check1 CHECK (((verdict = 'pending'::text) OR (decided_at IS NOT NULL)));
@@ -12421,6 +13313,7 @@ ALTER TABLE public.deliverability_test_provider ADD CONSTRAINT deliverability_te
 ALTER TABLE public.deliverability_test_provider ADD CONSTRAINT deliverability_test_provider_tabs_check CHECK ((tabs >= 0));
 ALTER TABLE public.demand_forecast ADD CONSTRAINT demand_forecast_basis_check CHECK ((basis = 'estimate'::text));
 ALTER TABLE public.demand_search ADD CONSTRAINT demand_search_source_check CHECK ((source = ANY (ARRAY['route_brief'::text, 'fixture'::text])));
+ALTER TABLE public.demo_shadow_trace ADD CONSTRAINT demo_shadow_trace_step_check CHECK ((step = ANY (ARRAY['handoff'::text, 'reconcile'::text, 'model_question'::text, 'decision'::text, 'escalation'::text, 'journal'::text, 'ceo_notice'::text, 'window_clock'::text, 'invoice_number'::text])));
 ALTER TABLE public.department_objective ADD CONSTRAINT department_objective_status_check CHECK ((status = ANY (ARRAY['active'::text, 'superseded'::text, 'achieved'::text, 'dropped'::text])));
 ALTER TABLE public.dept_knowledge_alias ADD CONSTRAINT dept_knowledge_alias_alias_kind_check CHECK ((alias_kind = ANY (ARRAY['dept'::text, 'module'::text])));
 ALTER TABLE public.duty_pause ADD CONSTRAINT duty_pause_paused_by_check CHECK ((length(btrim(paused_by)) > 0));
@@ -12432,10 +13325,37 @@ ALTER TABLE public.email_open_token ADD CONSTRAINT email_open_token_token_check 
 ALTER TABLE public.email_platform_domain ADD CONSTRAINT email_platform_domain_domain_check CHECK (((domain = lower(btrim(domain))) AND (domain ~~ '%.%'::text)));
 ALTER TABLE public.email_platform_domain ADD CONSTRAINT email_platform_domain_kind_check CHECK ((kind = ANY (ARRAY['directory'::text, 'marketplace'::text, 'job_board'::text, 'publisher'::text, 'hosting'::text, 'site_builder'::text, 'template_vendor'::text, 'web_agency'::text, 'placeholder'::text, 'disposable'::text, 'typo'::text])));
 ALTER TABLE public.employee_kpi ADD CONSTRAINT employee_kpi_class_check CHECK (((kpi_class IS NULL) OR (kpi_class = ANY (ARRAY['activity'::text, 'leading_indicator'::text, 'quality_metric'::text, 'conversion'::text, 'revenue'::text, 'cost'::text, 'risk'::text]))));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_acceptance_check CHECK ((length(btrim(acceptance)) >= 20));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_check CHECK (((status <> 'done'::text) OR ((done_at IS NOT NULL) AND (length(btrim(COALESCE(result, ''::text))) >= 12))));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_check1 CHECK (((status <> 'wont_do'::text) OR (length(btrim(COALESCE(result, ''::text))) >= 12)));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_kind_check CHECK ((kind = ANY (ARRAY['capability'::text, 'glockapps_retest'::text])));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'claimed'::text, 'done'::text, 'wont_do'::text])));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_tool_check CHECK (((tool IS NULL) OR (tool ~ '^[a-z][a-z0-9_]{2,60}$'::text)));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_what_check CHECK ((length(btrim(what)) >= 20));
+ALTER TABLE public.engineer_session_request ADD CONSTRAINT engineer_session_request_world_check CHECK ((world = ANY (ARRAY['real'::text, 'demo'::text])));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_audience_known CHECK ((audience = ANY (ARRAY['customer'::text, 'supplier'::text, 'visitor'::text, 'press'::text, 'counsel'::text, 'regulator'::text])));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_channel_known CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'site_chat'::text, 'portal'::text])));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_closed_has_its_reason CHECK (((state <> 'closed'::text) OR ((closed_at IS NOT NULL) AND (btrim(COALESCE(closed_reason, ''::text)) <> ''::text))));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_decided_has_its_reason CHECK (((state <> ALL (ARRAY['decided'::text, 'founder_by_law'::text])) OR ((btrim(COALESCE(ceo_reason, ''::text)) <> ''::text) AND (decided_at IS NOT NULL))));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_founder_only_by_law CHECK (((state <> 'founder_by_law'::text) OR (btrim(COALESCE(founder_reason, ''::text)) <> ''::text)));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_has_a_promise CHECK ((btrim(promised) <> ''::text));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_has_a_requester CHECK ((btrim(requester) <> ''::text));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_kind_known CHECK ((kind = ANY (ARRAY['person'::text, 'escalation'::text, 'press'::text, 'legal'::text, 'regulator'::text, 'held_payment'::text])));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_lang_known CHECK ((lang = ANY (ARRAY['en'::text, 'ar'::text])));
+ALTER TABLE public.escalation_clock ADD CONSTRAINT escalation_clock_state_known CHECK ((state = ANY (ARRAY['open'::text, 'decided'::text, 'founder_by_law'::text, 'closed'::text])));
 ALTER TABLE public.event_assessment ADD CONSTRAINT event_assessment_severity_check CHECK ((severity = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text])));
+ALTER TABLE public.event_subscription ADD CONSTRAINT event_subscription_delivery_is_known CHECK ((delivery = ANY (ARRAY['digest'::text, 'handover'::text, 'none'::text])));
+ALTER TABLE public.event_subscription ADD CONSTRAINT event_subscription_handover_names_its_kind CHECK (((delivery <> 'handover'::text) OR (NULLIF(btrim(action_class), ''::text) IS NOT NULL)));
+ALTER TABLE public.event_subscription ADD CONSTRAINT event_subscription_says_why CHECK ((NULLIF(btrim(reason), ''::text) IS NOT NULL));
 ALTER TABLE public.evolution_proposal ADD CONSTRAINT evolution_proposal_change_class_check CHECK ((change_class = ANY (ARRAY['knowledge'::text, 'process'::text, 'code'::text, 'policy'::text, 'model_routing'::text, 'org'::text, 'prompting'::text])));
 ALTER TABLE public.evolution_proposal ADD CONSTRAINT evolution_proposal_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'implemented'::text])));
 ALTER TABLE public.evolution_proposal ADD CONSTRAINT evolution_proposal_trigger_kind_check CHECK ((trigger_kind = ANY (ARRAY['repeated_failure'::text, 'metric_off_target'::text, 'cost_anomaly'::text, 'manual'::text, 'audit_gap'::text, 'review_rejection'::text, 'prompt_unmeasured'::text])));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_attached_kind_check CHECK ((attached_kind = ANY (ARRAY['bank_statement_line'::text, 'expense_entry'::text])));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_awaits_check CHECK ((awaits = ANY (ARRAY['bank_statement'::text, 'receipt'::text])));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_check CHECK (((state = 'awaiting'::text) = (attached_at IS NULL)));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_check1 CHECK (((state = 'attached'::text) = ((attached_kind IS NOT NULL) AND (attached_ref IS NOT NULL))));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_reason_check CHECK ((btrim(reason) <> ''::text));
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_state_check CHECK ((state = ANY (ARRAY['awaiting'::text, 'attached'::text])));
 ALTER TABLE public.expense_entries ADD CONSTRAINT expense_entries_amount_money_ck CHECK (((amount >= (0)::numeric) AND (amount = round(amount, 2))));
 ALTER TABLE public.expense_entries ADD CONSTRAINT expense_entries_doc_kind_ck CHECK (((doc_kind IS NULL) OR (doc_kind = ANY (ARRAY['vendor_document'::text, 'email_print'::text, 'founder_statement'::text]))));
 ALTER TABLE public.expense_entries ADD CONSTRAINT expense_entries_founder_statement_ck CHECK (((doc_kind IS DISTINCT FROM 'founder_statement'::text) OR ((source = 'founder_reported'::text) AND (COALESCE(btrim(doc_note), ''::text) <> ''::text))));
@@ -12449,9 +13369,12 @@ ALTER TABLE public.field_definition ADD CONSTRAINT fd_trade_specific_has_trade C
 ALTER TABLE public.field_definition ADD CONSTRAINT field_definition_review_status_check CHECK ((review_status = ANY (ARRAY['approved'::text, 'question_for_founder'::text])));
 ALTER TABLE public.field_definition ADD CONSTRAINT field_definition_scope_check CHECK ((scope = ANY (ARRAY['shared'::text, 'trade_specific'::text, 'trade_subset'::text])));
 ALTER TABLE public.file_scan ADD CONSTRAINT file_scan_verdict_check CHECK ((verdict = ANY (ARRAY['clean'::text, 'malicious'::text, 'suspicious'::text, 'unknown'::text, 'unavailable'::text])));
+ALTER TABLE public.founder_funding_commitment ADD CONSTRAINT founder_funding_commitment_aed_per_month_check CHECK ((aed_per_month >= (0)::numeric));
 ALTER TABLE public.founder_hold ADD CONSTRAINT founder_hold_until_when_check CHECK ((btrim(until_when) <> ''::text));
 ALTER TABLE public.founder_hold ADD CONSTRAINT founder_hold_what_is_held_check CHECK ((btrim(what_is_held) <> ''::text));
 ALTER TABLE public.founder_instruction ADD CONSTRAINT founder_instruction_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text, 'deferred_by_founder'::text, 'superseded'::text, 'refused'::text, 'standing'::text])));
+ALTER TABLE public.founder_network_link ADD CONSTRAINT founder_network_link_code_check CHECK ((code ~ '^f[0-9a-f]{9}$'::text));
+ALTER TABLE public.founder_network_link ADD CONSTRAINT founder_network_link_contact_check CHECK (((length(btrim(contact)) >= 1) AND (length(btrim(contact)) <= 120)));
 ALTER TABLE public.free_email_domain ADD CONSTRAINT free_email_domain_domain_check CHECK (((domain = lower(btrim(domain))) AND (domain ~ '^[a-z0-9.-]+[.][a-z]{2,}$'::text)));
 ALTER TABLE public.function_owner ADD CONSTRAINT function_owner_moves_elsewhere_ck CHECK (((moves_to IS NULL) OR (moves_to <> owner)));
 ALTER TABLE public.function_owner ADD CONSTRAINT function_owner_moves_to_ck CHECK (((moves_to IS NULL) = (moves_to_note IS NULL)));
@@ -12471,23 +13394,26 @@ ALTER TABLE public.governance_policy ADD CONSTRAINT governance_policy_enforcemen
 ALTER TABLE public.governance_sensitive ADD CONSTRAINT governance_sensitive_key_check CHECK ((btrim(key) <> ''::text));
 ALTER TABLE public.governance_sensitive ADD CONSTRAINT governance_sensitive_reason_check CHECK ((btrim(reason) <> ''::text));
 ALTER TABLE public.governance_sensitive ADD CONSTRAINT governance_sensitive_subject_check CHECK ((subject = ANY (ARRAY['agent'::text, 'kind'::text])));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_closure_criteria_check CHECK ((cardinality(closure_criteria) >= 1));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_escalation_conditions_check CHECK ((btrim(escalation_conditions) <> ''::text));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_evidence_check CHECK ((jsonb_typeof(evidence) = 'array'::text));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_purpose_check CHECK ((length(btrim(purpose)) >= 10));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_requested_action_check CHECK ((length(btrim(requested_action)) >= 10));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_return_status_check CHECK ((return_status = ANY (ARRAY['accepted'::text, 'rejected'::text, 'rejected_incomplete'::text, 'returned_for_correction'::text, 'closed'::text])));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_status_check CHECK ((status = ANY (ARRAY['open'::text, 'accepted'::text, 'rejected'::text, 'returned'::text, 'closed'::text])));
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_to_role_check CHECK ((btrim(to_role) <> ''::text));
+ALTER TABLE public.growth_limit_change ADD CONSTRAINT growth_limit_change_limit_key_check CHECK ((limit_key = 'ceo_invite_restarts_per_30d'::text));
+ALTER TABLE public.growth_limit_change ADD CONSTRAINT growth_limit_change_reason_check CHECK ((length(btrim(reason)) >= 20));
+ALTER TABLE public.growth_limit_change ADD CONSTRAINT growth_limit_change_set_by_check CHECK ((set_by = ANY (ARRAY['ceo'::text, 'seed'::text])));
+ALTER TABLE public.growth_limit_change ADD CONSTRAINT growth_limit_change_value_check CHECK (((value >= (0)::numeric) AND (value <= (1000)::numeric)));
+ALTER TABLE public.inbound_mail_queue ADD CONSTRAINT inbound_mail_queue_owner_seat_check CHECK ((owner_seat = ANY (ARRAY['accountant'::text, 'marketing'::text, 'customer_support'::text, 'sales_engineer'::text, 'ceo'::text])));
+ALTER TABLE public.inbound_mail_queue ADD CONSTRAINT inbound_mail_queue_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'reading'::text, 'done'::text, 'dead'::text])));
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'widget'::text, 'portal'::text, 'social'::text])));
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_message_ref_check CHECK ((btrim(message_ref) <> ''::text));
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_reading_check CHECK ((length(reading) <= 600));
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_sender_key_check CHECK ((sender_key ~ '^(customer|supplier|email|phone|visitor):.+'::text));
+ALTER TABLE public.injection_attempt ADD CONSTRAINT injection_attempt_surface_check CHECK ((btrim(surface) <> ''::text));
 ALTER TABLE public.inquiries ADD CONSTRAINT inquiries_lang_chk CHECK (((lang IS NULL) OR (lang = ANY (ARRAY['en'::text, 'ar'::text]))));
 ALTER TABLE public.inquiry_answer ADD CONSTRAINT inquiry_answer_scope_check CHECK ((scope = ANY (ARRAY['inquiry_shared'::text, 'trade_specific'::text, 'trade_subset'::text])));
 ALTER TABLE public.inquiry_answer ADD CONSTRAINT inquiry_answer_source_kind_check CHECK ((source_kind = ANY (ARRAY['customer'::text, 'document'::text, 'deterministic'::text, 'model'::text])));
 ALTER TABLE public.inquiry_answer_conflict ADD CONSTRAINT iac_resolution_is_explained CHECK (((resolved_at IS NULL) OR ((COALESCE(btrim(resolved_by), ''::text) <> ''::text) AND (COALESCE(btrim(resolution_reason), ''::text) <> ''::text))));
 ALTER TABLE public.inquiry_answer_conflict ADD CONSTRAINT inquiry_answer_conflict_blocking_scope_check CHECK ((blocking_scope = ANY (ARRAY['shared'::text, 'trade'::text])));
+ALTER TABLE public.inquiry_decision_reason ADD CONSTRAINT inquiry_decision_reason_lang_check CHECK ((lang = ANY (ARRAY['en'::text, 'ar'::text])));
 ALTER TABLE public.inquiry_gate_required ADD CONSTRAINT inquiry_gate_required_level_check CHECK ((level = ANY (ARRAY['group'::text, 'workstream'::text])));
 ALTER TABLE public.inquiry_matches ADD CONSTRAINT inquiry_matches_similarity_fraction CHECK (((similarity IS NULL) OR ((similarity >= (0)::numeric) AND (similarity <= (1)::numeric))));
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_confirmation_status_check CHECK ((confirmation_status = ANY (ARRAY['inferred'::text, 'confirmed'::text, 'rejected'::text])));
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_source_kind_check CHECK ((source_kind = ANY (ARRAY['customer_text'::text, 'structured_answer'::text, 'document_extraction'::text])));
+ALTER TABLE public.inquiry_revision ADD CONSTRAINT inquiry_revision_source_check CHECK ((source = ANY (ARRAY['portal_edit'::text, 'sales_engineer'::text])));
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_asked_check CHECK ((jsonb_typeof(asked) = 'object'::text));
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_budget_check CHECK (((budget IS NULL) OR (jsonb_typeof(budget) = 'object'::text)));
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_chosen_option_check CHECK (((chosen_option IS NULL) OR (jsonb_typeof(chosen_option) = 'object'::text)));
@@ -12508,11 +13434,13 @@ ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidat
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_evidence_source_check CHECK ((evidence_source = ANY (ARRAY['structured_answer'::text, 'customer_text'::text, 'scope_rule'::text, 'alias'::text, 'document_extraction'::text])));
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_score_basis_check CHECK ((score_basis = ANY (ARRAY['rule_weight_provisional'::text, 'calibrated_frequency'::text, 'measured_probability'::text])));
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'rejected'::text, 'inactive'::text])));
-ALTER TABLE public.inquiry_trade_candidate_evidence ADD CONSTRAINT inquiry_trade_candidate_evidence_score_basis_check CHECK ((score_basis = ANY (ARRAY['rule_weight_provisional'::text, 'calibrated_frequency'::text, 'measured_probability'::text])));
 ALTER TABLE public.inquiry_workstream_group ADD CONSTRAINT inquiry_workstream_group_rfq_mode_check CHECK ((rfq_mode = ANY (ARRAY['coordinated'::text, 'linked'::text])));
 ALTER TABLE public.intake_trade_taxonomy ADD CONSTRAINT intake_trade_taxonomy_trade_codes_check CHECK ((cardinality(trade_codes) > 0));
 ALTER TABLE public.internal_credential ADD CONSTRAINT internal_credential_context_check CHECK ((length(btrim(context)) > 2));
 ALTER TABLE public.internal_credential ADD CONSTRAINT internal_credential_scope_check CHECK ((array_length(scope, 1) >= 1));
+ALTER TABLE public.invite_brake_decision ADD CONSTRAINT invite_brake_decision_actor_check CHECK ((actor = ANY (ARRAY['judge'::text, 'sales_engineer'::text, 'ceo'::text])));
+ALTER TABLE public.invite_brake_decision ADD CONSTRAINT invite_brake_decision_decision_check CHECK ((decision = ANY (ARRAY['brake'::text, 'class_held'::text, 'restart'::text, 'restart_refused'::text, 'hold'::text])));
+ALTER TABLE public.invite_brake_decision ADD CONSTRAINT invite_brake_decision_reason_check CHECK ((length(btrim(reason)) >= 10));
 ALTER TABLE public.invite_placement_bar ADD CONSTRAINT invite_placement_bar_google_max_spam_pct_check CHECK (((google_max_spam_pct >= (0)::numeric) AND (google_max_spam_pct <= (100)::numeric)));
 ALTER TABLE public.invite_placement_bar ADD CONSTRAINT invite_placement_bar_google_min_delivered_pct_check CHECK (((google_min_delivered_pct >= (0)::numeric) AND (google_min_delivered_pct <= (100)::numeric)));
 ALTER TABLE public.invite_placement_bar ADD CONSTRAINT invite_placement_bar_id_check CHECK (id);
@@ -12526,6 +13454,8 @@ ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_
 ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_outlook_to_check CHECK ((outlook_to = 'management@quotesdone.com'::text)) NOT VALID;
 ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_token_check CHECK ((token ~ '^QD[0-9A-F]{10}$'::text));
 ALTER TABLE public.invite_placement_check ADD CONSTRAINT invite_placement_check_verdict_check CHECK ((verdict = ANY (ARRAY['pending'::text, 'inbox'::text, 'spam'::text, 'elsewhere'::text, 'not_found'::text, 'unread'::text, 'not_sent'::text])));
+ALTER TABLE public.invite_variant ADD CONSTRAINT invite_variant_status_check CHECK ((status = ANY (ARRAY['active'::text, 'retired'::text, 'winner'::text])));
+ALTER TABLE public.invite_variant ADD CONSTRAINT invite_variant_variant_key_check CHECK ((variant_key ~ '^[a-z]$'::text));
 ALTER TABLE public.it_access_known ADD CONSTRAINT it_access_known_accepted_by_check CHECK ((btrim(accepted_by) <> ''::text));
 ALTER TABLE public.it_access_known ADD CONSTRAINT it_access_known_reason_check CHECK ((btrim(reason) <> ''::text));
 ALTER TABLE public.it_change_acceptance ADD CONSTRAINT it_change_acceptance_accepted_by_check CHECK ((accepted_by = ANY (ARRAY['ceo'::text, 'founder'::text])));
@@ -12535,6 +13465,14 @@ ALTER TABLE public.it_change_revision ADD CONSTRAINT it_change_revision_verdict_
 ALTER TABLE public.it_change_source ADD CONSTRAINT it_change_source_match_on_check CHECK ((match_on = ANY (ARRAY['application_name'::text, 'session_user'::text])));
 ALTER TABLE public.it_change_source ADD CONSTRAINT it_change_source_meaning_check CHECK ((btrim(meaning) <> ''::text));
 ALTER TABLE public.it_change_source ADD CONSTRAINT it_change_source_pattern_check CHECK ((btrim(pattern) <> ''::text));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_affected_cases_check CHECK ((cardinality(affected_cases) <= 200));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_affected_count_check CHECK ((affected_count >= 0));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_check CHECK (((status <> 'verified'::text) OR ((verified_at IS NOT NULL) AND (deployed_at IS NOT NULL) AND (COALESCE(btrim(verified_observed), ''::text) <> ''::text))));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_check1 CHECK (((status <> 'wont_fix'::text) OR (COALESCE(btrim(wont_fix_reason), ''::text) <> ''::text)));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_class_key_check CHECK ((class_key ~ '^[a-z0-9_.:-]{3,160}$'::text));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_occurrences_check CHECK ((occurrences >= 1));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_severity_check CHECK ((severity = ANY (ARRAY['P1'::text, 'P2'::text, 'P3'::text])));
+ALTER TABLE public.it_code_defect ADD CONSTRAINT it_code_defect_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'claimed'::text, 'fixing'::text, 'in_review'::text, 'merged'::text, 'deployed'::text, 'verified'::text, 'wont_fix'::text])));
 ALTER TABLE public.it_cost_watch_week ADD CONSTRAINT it_cost_watch_week_basis_check CHECK ((basis = ANY (ARRAY['usage_api'::text, 'ai_cost_log'::text, 'journals'::text, 'unavailable'::text])));
 ALTER TABLE public.it_cost_watch_week ADD CONSTRAINT it_cost_watch_week_period_days_check CHECK ((period_days > 0));
 ALTER TABLE public.it_cost_watch_week ADD CONSTRAINT it_cost_watch_week_provider_check CHECK ((provider = ANY (ARRAY['supabase'::text, 'vercel'::text, 'resend'::text, 'twilio'::text, 'openrouter'::text])));
@@ -12571,9 +13509,19 @@ ALTER TABLE public.it_postmaster_reading ADD CONSTRAINT it_postmaster_reading_sp
 ALTER TABLE public.it_postmaster_reading ADD CONSTRAINT it_postmaster_reading_spam_ratio_check CHECK (((spam_ratio >= (0)::numeric) AND (spam_ratio <= (1)::numeric)));
 ALTER TABLE public.it_postmaster_reading ADD CONSTRAINT it_postmaster_reading_spam_upper_check CHECK (((spam_upper >= (0)::numeric) AND (spam_upper <= (1)::numeric)));
 ALTER TABLE public.it_postmaster_reading ADD CONSTRAINT it_postmaster_reading_spf_ratio_check CHECK (((spf_ratio >= (0)::numeric) AND (spf_ratio <= (1)::numeric)));
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_idempotency_fact_check CHECK ((length(btrim(idempotency_fact)) >= 40));
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_job_key_check CHECK ((job_key ~ '^[a-z_]+$'::text));
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_max_per_day_check CHECK (((max_per_day >= 1) AND (max_per_day <= 6)));
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_owner_file_check CHECK ((owner_file ~ '^scripts/sql/[a-z0-9_]+\.sql$'::text));
+ALTER TABLE public.it_rerunnable_job ADD CONSTRAINT it_rerunnable_job_routine_check CHECK ((routine ~ '^fn_[a-z0-9_]+$'::text));
 ALTER TABLE public.it_restore_drill_table ADD CONSTRAINT it_restore_drill_table_key_column_check CHECK ((key_column ~ '^[a-z_][a-z0-9_]*$'::text));
 ALTER TABLE public.it_restore_drill_table ADD CONSTRAINT it_restore_drill_table_note_check CHECK ((btrim(note) <> ''::text));
 ALTER TABLE public.it_restore_drill_table ADD CONSTRAINT it_restore_drill_table_table_name_check CHECK ((table_name ~ '^[a-z_][a-z0-9_]*$'::text));
+ALTER TABLE public.it_route_failover ADD CONSTRAINT it_route_failover_check CHECK ((until <= (started_at + '01:00:00'::interval)));
+ALTER TABLE public.it_route_plan_b ADD CONSTRAINT it_route_plan_b_eval_before_active CHECK (((NOT active) OR (pending_eval IS NULL) OR ((eval_passed_at IS NOT NULL) AND (COALESCE(btrim(eval_ref), ''::text) <> ''::text))));
+ALTER TABLE public.it_route_plan_b ADD CONSTRAINT it_route_plan_b_plan_b_model_check CHECK ((plan_b_model ~ '^[a-z0-9._-]+/[a-z0-9._:-]+$'::text));
+ALTER TABLE public.it_route_plan_b ADD CONSTRAINT it_route_plan_b_recorded_by_check CHECK ((recorded_by = ANY (ARRAY['it_engineer'::text, 'ceo'::text])));
+ALTER TABLE public.it_route_plan_b ADD CONSTRAINT it_route_plan_b_why_check CHECK ((length(btrim(why)) >= 30));
 ALTER TABLE public.it_safe_fix_family ADD CONSTRAINT it_safe_fix_family_check CHECK (((NOT active) OR (approval_ruling IS NOT NULL) OR (ceo_approved_at IS NOT NULL)));
 ALTER TABLE public.it_safe_fix_family ADD CONSTRAINT it_safe_fix_family_family_check CHECK ((family ~ '^[a-z_]+$'::text));
 ALTER TABLE public.it_safe_fix_family ADD CONSTRAINT it_safe_fix_family_guardrail_check CHECK ((length(btrim(guardrail)) >= 30));
@@ -12618,6 +13566,7 @@ ALTER TABLE public.leads ADD CONSTRAINT leads_locale_chk CHECK ((locale = ANY (A
 ALTER TABLE public.leads ADD CONSTRAINT leads_registration_amount_aed_check CHECK (((registration_amount_aed IS NULL) OR (registration_amount_aed >= (0)::numeric)));
 ALTER TABLE public.leads ADD CONSTRAINT leads_registration_fee_due_money_ck CHECK (((registration_fee_due >= (0)::numeric) AND (registration_fee_due = round(registration_fee_due, 2))));
 ALTER TABLE public.leads ADD CONSTRAINT leads_registration_status_check CHECK (((registration_status IS NULL) OR (registration_status = ANY (ARRAY['exempt'::text, 'paid'::text, 'not_due'::text, 'due'::text]))));
+ALTER TABLE public.leads ADD CONSTRAINT leads_trading_name_len CHECK (((trading_name IS NULL) OR (char_length(trading_name) <= 160)));
 ALTER TABLE public.leads ADD CONSTRAINT leads_whatsapp_opt_known CHECK (((whatsapp_opt IS NULL) OR (whatsapp_opt = ANY (ARRAY['same'::text, 'other'::text, 'none'::text]))));
 ALTER TABLE public.leads ADD CONSTRAINT leads_whatsapp_phone_is_verified CHECK (((whatsapp_phone IS NULL) OR (whatsapp_verified_at IS NOT NULL)));
 ALTER TABLE public.licence_renewal_ask ADD CONSTRAINT licence_renewal_ask_band_check CHECK ((band = ANY (ARRAY['t_minus_30'::text, 't_minus_14'::text, 't_minus_7'::text, 'expired'::text])));
@@ -12634,7 +13583,7 @@ ALTER TABLE public.llm_route_health ADD CONSTRAINT llm_route_health_cooldown_sec
 ALTER TABLE public.llm_route_health ADD CONSTRAINT llm_route_health_failure_threshold_check CHECK ((failure_threshold >= 1));
 ALTER TABLE public.mailbox_reply_decision ADD CONSTRAINT mailbox_reply_decision_hard_rule_check CHECK (((hard_rule IS NULL) OR (hard_rule = ANY (ARRAY['bounce'::text, 'founder_inbox'::text, 'own_domain'::text, 'machine_sender'::text, 'auto_submitted'::text, 'list_mail'::text, 'replies_to_mail_sent_by_hand'::text, 'person_in_thread'::text, 'daily_cap'::text]))));
 ALTER TABLE public.mailbox_reply_decision ADD CONSTRAINT mailbox_reply_decision_method_check CHECK ((method = ANY (ARRAY['model'::text, 'code'::text, 'no_model'::text])));
-ALTER TABLE public.mailbox_reply_decision ADD CONSTRAINT mailbox_reply_decision_reading_check CHECK ((reading = ANY (ARRAY['supplier_registration'::text, 'supplier_account_question'::text, 'customer'::text, 'vendor_our_account'::text, 'automated_notice'::text, 'bounce'::text, 'founder_correspondence'::text, 'spam_or_irrelevant'::text, 'unclear'::text])));
+ALTER TABLE public.mailbox_reply_decision ADD CONSTRAINT mailbox_reply_decision_reading_check CHECK ((reading = ANY (ARRAY['supplier_registration'::text, 'supplier_account_question'::text, 'customer'::text, 'vendor_our_account'::text, 'automated_notice'::text, 'bounce'::text, 'founder_correspondence'::text, 'spam_or_irrelevant'::text, 'unclear'::text, 'legal_or_press'::text])));
 ALTER TABLE public.market_intel ADD CONSTRAINT market_intel_impact_check CHECK ((impact = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text])));
 ALTER TABLE public.market_intel ADD CONSTRAINT market_intel_kind_check CHECK ((kind = ANY (ARRAY['competitor'::text, 'trend'::text, 'expansion'::text, 'regulatory'::text, 'other'::text])));
 ALTER TABLE public.market_intel ADD CONSTRAINT market_intel_status_check CHECK ((status = ANY (ARRAY['open'::text, 'reviewed'::text, 'actioned'::text, 'dismissed'::text])));
@@ -12687,7 +13636,7 @@ ALTER TABLE public.marketing_blog_topic ADD CONSTRAINT marketing_blog_topic_stat
 ALTER TABLE public.marketing_blog_topic ADD CONSTRAINT marketing_blog_topic_title_check CHECK ((btrim(title) <> ''::text));
 ALTER TABLE public.marketing_calendar_resend_decision ADD CONSTRAINT marketing_calendar_resend_decision_decision_check CHECK ((decision = ANY (ARRAY['due'::text, 'quiet_period'::text, 'already_sent'::text, 'already_approved'::text, 'finished'::text])));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_approval_is_whole CHECK ((((approved_by IS NULL) = (approved_at IS NULL)) AND ((approved_at IS NULL) = (approved_hash IS NULL)) AND ((approved_at IS NULL) = (approved_message_id IS NULL))));
-ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_approved_by_check CHECK ((approved_by = 'founder'::text));
+ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_approved_by_check CHECK ((approved_by = ANY (ARRAY['founder'::text, 'ceo'::text])));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_approved_hash_check CHECK ((approved_hash ~ '^[0-9a-f]{64}$'::text));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_approved_what_the_calendar_showed CHECK (((approved_hash IS NULL) OR (approved_hash = calendar_hash)));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_calendar_hash_check CHECK ((calendar_hash ~ '^[0-9a-f]{64}$'::text));
@@ -12697,6 +13646,9 @@ ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_demo_bot
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_month_check CHECK ((month = (date_trunc('month'::text, (month)::timestamp with time zone))::date));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_spend_policy_check CHECK ((spend_policy = 'organic_only'::text));
 ALTER TABLE public.marketing_campaign ADD CONSTRAINT marketing_campaign_theme_check CHECK ((btrim(theme) <> ''::text));
+ALTER TABLE public.marketing_ceo_decision ADD CONSTRAINT marketing_ceo_decision_decision_check CHECK ((decision = ANY (ARRAY['accept'::text, 'approve'::text, 'switch_on'::text, 'switch_off'::text, 'publish'::text, 'hold'::text])));
+ALTER TABLE public.marketing_ceo_decision ADD CONSTRAINT marketing_ceo_decision_reason_check CHECK ((length(btrim(reason)) >= 20));
+ALTER TABLE public.marketing_ceo_decision ADD CONSTRAINT marketing_ceo_decision_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['month_plan'::text, 'calendar'::text, 'marketing_golive'::text, 'article'::text])));
 ALTER TABLE public.marketing_connection_check ADD CONSTRAINT marketing_connection_check_check_key_check CHECK ((check_key ~ '^[a-z]+(\.[a-z_]+)+$'::text));
 ALTER TABLE public.marketing_connection_check ADD CONSTRAINT marketing_connection_check_failure_names_the_need CHECK ((ok OR (btrim(COALESCE(needs, ''::text)) <> ''::text)));
 ALTER TABLE public.marketing_connection_check ADD CONSTRAINT marketing_connection_check_platform_check CHECK ((platform = ANY (ARRAY['postiz'::text, 'meta'::text, 'linkedin'::text])));
@@ -12825,6 +13777,10 @@ ALTER TABLE public.marketing_scorecard_report ADD CONSTRAINT marketing_scorecard
 ALTER TABLE public.marketing_scorecard_report ADD CONSTRAINT marketing_scorecard_report_month_check CHECK ((month ~ '^\d{4}-(0[1-9]|1[0-2])$'::text));
 ALTER TABLE public.marketing_scorecard_report ADD CONSTRAINT marketing_scorecard_report_owner_seat_check CHECK ((owner_seat = 'marketing'::text));
 ALTER TABLE public.marketing_scorecard_report ADD CONSTRAINT marketing_scorecard_report_period_key_check CHECK ((period_key ~ '^\d{4}-(W\d{2}|\d{2}-end)$'::text));
+ALTER TABLE public.marketing_search_day ADD CONSTRAINT marketing_search_day_check CHECK (((dim = 'total'::text) = (key = ''::text)));
+ALTER TABLE public.marketing_search_day ADD CONSTRAINT marketing_search_day_clicks_check CHECK ((clicks >= 0));
+ALTER TABLE public.marketing_search_day ADD CONSTRAINT marketing_search_day_dim_check CHECK ((dim = ANY (ARRAY['total'::text, 'query'::text, 'page'::text])));
+ALTER TABLE public.marketing_search_day ADD CONSTRAINT marketing_search_day_impressions_check CHECK ((impressions >= 0));
 ALTER TABLE public.marketing_step_release ADD CONSTRAINT marketing_step_release_why_check CHECK ((length(btrim(why)) >= 10));
 ALTER TABLE public.marketing_trend ADD CONSTRAINT marketing_trend_check CHECK (((relevant IS DISTINCT FROM true) OR (COALESCE(btrim(why_it_matters), ''::text) <> ''::text)));
 ALTER TABLE public.marketing_trend_source ADD CONSTRAINT marketing_trend_source_feed_url_check CHECK ((feed_url ~ '^https://'::text));
@@ -12873,7 +13829,6 @@ ALTER TABLE public.org_action_executor ADD CONSTRAINT org_action_executor_risk_t
 ALTER TABLE public.org_action_executor ADD CONSTRAINT org_action_executor_unattended_by_risk CHECK (((NOT COALESCE(unattended_ok, false)) OR (COALESCE(reversible, false) AND (risk_tier <> 'high'::text) AND ((risk_tier = 'low'::text) OR (COALESCE(NULLIF(required_authority, ''::text), ''::text) <> ''::text)))));
 ALTER TABLE public.org_agents ADD CONSTRAINT org_agents_routing_tier_check CHECK (((routing_tier IS NULL) OR (routing_tier = ANY (ARRAY['director'::text, 'analyst_controller'::text, 'operations_specialist'::text, 'reviewer_auditor'::text]))));
 ALTER TABLE public.org_authority ADD CONSTRAINT org_authority_max_tier_check CHECK ((max_tier = ANY (ARRAY['advisory'::text, 'gated'::text, 'supervised'::text, 'autonomous'::text])));
-ALTER TABLE public.org_objectives ADD CONSTRAINT org_objectives_status_check CHECK ((status = ANY (ARRAY['open'::text, 'in_progress'::text, 'blocked'::text, 'done'::text, 'cancelled'::text])));
 ALTER TABLE public.org_onboarding ADD CONSTRAINT org_onboarding_status_check CHECK ((status = ANY (ARRAY['onboarding'::text, 'probation'::text, 'certified'::text, 'recert_due'::text])));
 ALTER TABLE public.org_reporting_edge ADD CONSTRAINT org_reporting_edge_not_self CHECK ((child_role_id <> parent_role_id));
 ALTER TABLE public.org_role ADD CONSTRAINT org_role_authority_ck CHECK ((authority_level = ANY (ARRAY['advisory'::text, 'execute_low'::text, 'execute_medium'::text, 'execute_high'::text, 'stop_authority'::text])));
@@ -12896,7 +13851,6 @@ ALTER TABLE public.org_task_question_reading ADD CONSTRAINT org_task_question_re
 ALTER TABLE public.org_task_question_reading ADD CONSTRAINT org_task_question_reading_status_check CHECK ((status = ANY (ARRAY['reasoned'::text, 'needs_reasoning'::text])));
 ALTER TABLE public.org_tasks ADD CONSTRAINT org_tasks_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'assigned'::text, 'in_progress'::text, 'blocked'::text, 'done'::text, 'failed'::text, 'escalated'::text, 'cancelled'::text])));
 ALTER TABLE public.org_tasks ADD CONSTRAINT org_tasks_tier_check CHECK ((tier = ANY (ARRAY['advisory'::text, 'gated'::text, 'supervised'::text, 'autonomous'::text])));
-ALTER TABLE public.org_workflow_ownership ADD CONSTRAINT org_workflow_ownership_reviewer_is_independent_ck CHECK (((independent_reviewer IS NULL) OR (independent_reviewer <> accountable_role_id)));
 ALTER TABLE public.originator_close_record ADD CONSTRAINT originator_close_record_rule_check CHECK ((btrim(rule) <> ''::text));
 ALTER TABLE public.os_interface ADD CONSTRAINT os_interface_direction_check CHECK ((direction = ANY (ARRAY['input'::text, 'output'::text])));
 ALTER TABLE public.os_interface ADD CONSTRAINT os_interface_planned_dated CHECK (((NOT COALESCE(planned, false)) OR (planned_until IS NOT NULL)));
@@ -12932,8 +13886,10 @@ ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_decide
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_finding_check CHECK ((finding = ANY (ARRAY['customer_upheld'::text, 'supplier_upheld'::text, 'shared'::text, 'no_fault'::text])));
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_outcome_check CHECK ((outcome = ANY (ARRAY['customer_upheld'::text, 'supplier_upheld'::text, 'shared'::text, 'no_fault'::text])));
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_raised_by_check CHECK ((raised_by = ANY (ARRAY['customer'::text, 'supplier'::text])));
+ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_remedy_check CHECK (((remedy IS NULL) OR (remedy = ANY (ARRAY['none'::text, 'refund_reveal_fee'::text, 'next_reveal_free'::text]))));
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_stage_check CHECK ((stage = ANY (ARRAY['evidence'::text, 'review'::text, 'ceo_decision'::text, 'decided'::text])));
 ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_statement_check CHECK ((btrim(statement) <> ''::text));
+ALTER TABLE public.post_reveal_dispute ADD CONSTRAINT post_reveal_dispute_supplier_action_check CHECK (((supplier_action IS NULL) OR (supplier_action = ANY (ARRAY['none'::text, 'warning'::text, 'pause_matching'::text]))));
 ALTER TABLE public.price_benchmark ADD CONSTRAINT price_benchmark_band_ordered CHECK (((low IS NULL) OR (high IS NULL) OR (high >= low)));
 ALTER TABLE public.price_benchmark ADD CONSTRAINT price_benchmark_basis_kind_check CHECK ((basis_kind = ANY (ARRAY['per_unit'::text, 'job'::text, 'none'::text])));
 ALTER TABLE public.price_benchmark ADD CONSTRAINT price_benchmark_confidence_check CHECK ((confidence = ANY (ARRAY['published'::text, 'machine_extracted'::text, 'none'::text])));
@@ -12983,7 +13939,7 @@ ALTER TABLE public.quotes ADD CONSTRAINT quotes_quote_amount_scale_ck CHECK ((qu
 ALTER TABLE public.quotes ADD CONSTRAINT quotes_review_notes_shape CHECK (fn_quote_review_notes_are_valid(review_notes));
 ALTER TABLE public.quotes ADD CONSTRAINT quotes_supplier_trn_shape CHECK (((supplier_trn IS NULL) OR (supplier_trn ~ '^100[0-9]{12}$'::text)));
 ALTER TABLE public.quotes ADD CONSTRAINT quotes_vat_amount_money_ck CHECK (((vat_amount >= (0)::numeric) AND (vat_amount = round(vat_amount, 2))));
-ALTER TABLE public.quotes ADD CONSTRAINT quotes_vat_treatment_known CHECK (((vat_treatment IS NULL) OR (vat_treatment = ANY (ARRAY['exclusive'::text, 'inclusive'::text, 'not_registered'::text, 'not_stated'::text, 'confirmed_on_portal'::text]))));
+ALTER TABLE public.quotes ADD CONSTRAINT quotes_vat_treatment_known CHECK (((vat_treatment IS NULL) OR (vat_treatment = ANY (ARRAY['exclusive'::text, 'inclusive'::text, 'not_registered'::text, 'zero_rated'::text, 'exempt'::text, 'not_stated'::text, 'confirmed_on_portal'::text]))));
 ALTER TABLE public.reasoning_held_question ADD CONSTRAINT reasoning_held_question_plan_check CHECK (((jsonb_typeof(plan) = 'object'::text) AND (length((plan)::text) <= 60000)));
 ALTER TABLE public.reasoning_held_question ADD CONSTRAINT reasoning_held_question_question_check CHECK (((btrim(question) <> ''::text) AND (length(question) <= 8000)));
 ALTER TABLE public.reasoning_held_question ADD CONSTRAINT reasoning_held_question_reason_check CHECK ((btrim(reason) <> ''::text));
@@ -13011,16 +13967,24 @@ ALTER TABLE public.refund_ladder_evidence ADD CONSTRAINT refund_ladder_evidence_
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_amount_fils_check CHECK (((amount_fils IS NULL) OR (amount_fils > 0)));
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_amount_source_check CHECK (((amount_source IS NULL) OR (amount_source = ANY (ARRAY['in_platform_request'::text, 'webhook_event'::text, 'stripe_api'::text, 'manual'::text, 'unknown'::text]))));
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_currency_check CHECK ((currency = 'AED'::text));
-ALTER TABLE public.refunds ADD CONSTRAINT refunds_reason_code_check CHECK ((reason_code = ANY (ARRAY['supplier_unresponsive'::text, 'supplier_withdrew'::text, 'duplicate_charge'::text, 'customer_cancelled_in_window'::text, 'service_not_delivered'::text, 'fraud_or_dispute'::text, 'goodwill'::text, 'other'::text])));
+ALTER TABLE public.refunds ADD CONSTRAINT refunds_reason_code_check CHECK ((reason_code = ANY (ARRAY['supplier_unresponsive'::text, 'supplier_withdrew'::text, 'duplicate_charge'::text, 'customer_cancelled_in_window'::text, 'service_not_delivered'::text, 'fraud_or_dispute'::text, 'goodwill'::text, 'other'::text, 'overcharge_return'::text])));
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_settled_needs_amount CHECK (((status <> 'succeeded'::text) OR (amount_fils IS NOT NULL) OR (reconciliation_note IS NOT NULL)));
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_status_check CHECK ((status = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'processing'::text, 'succeeded'::text, 'failed'::text, 'cancelled'::text])));
 ALTER TABLE public.rehearsal_spend_reservation ADD CONSTRAINT rehearsal_spend_reservation_reserved_usd_check CHECK ((reserved_usd > (0)::numeric));
 ALTER TABLE public.rehearsal_window ADD CONSTRAINT rehearsal_window_at_most_two_hours CHECK ((expires_at <= (started_at + '02:01:00'::interval))) NOT VALID;
 ALTER TABLE public.rehearsal_window ADD CONSTRAINT rehearsal_window_cap_is_small CHECK (((cap_usd > (0)::numeric) AND (cap_usd <= (15)::numeric))) NOT VALID;
+ALTER TABLE public.request_reveal_outcome ADD CONSTRAINT request_reveal_outcome_state_check CHECK ((state = ANY (ARRAY['reveal_open'::text, 'ended'::text, 'reopened'::text])));
+ALTER TABLE public.resilience_detached_kick ADD CONSTRAINT resilience_detached_kick_name_check CHECK ((name ~ '^[A-Za-z]{1,40}$'::text));
 ALTER TABLE public.resilience_step ADD CONSTRAINT resilience_step_budget_ms_check CHECK ((budget_ms > 0));
 ALTER TABLE public.resilience_step ADD CONSTRAINT resilience_step_every_check CHECK ((every > '00:00:00'::interval));
 ALTER TABLE public.resilience_step ADD CONSTRAINT resilience_step_place_check CHECK ((place = ANY (ARRAY['plan'::text, 'last'::text])));
 ALTER TABLE public.resource_pool ADD CONSTRAINT resource_pool_kind_check CHECK ((kind = ANY (ARRAY['budget'::text, 'capacity'::text, 'rate_limit'::text, 'quota'::text, 'headcount'::text, 'storage'::text])));
+ALTER TABLE public.reveal_bill_to ADD CONSTRAINT reveal_bill_to_company_check CHECK (((length(btrim(company)) >= 2) AND (length(btrim(company)) <= 120)));
+ALTER TABLE public.reveal_bill_to ADD CONSTRAINT reveal_bill_to_po_ref_check CHECK (((po_ref IS NULL) OR (length(po_ref) <= 60)));
+ALTER TABLE public.reveal_bill_to ADD CONSTRAINT reveal_bill_to_trn_check CHECK (((trn IS NULL) OR (trn ~ '^[0-9]{15}$'::text)));
+ALTER TABLE public.reveal_contact_statement ADD CONSTRAINT reveal_contact_statement_channel_check CHECK ((channel = ANY (ARRAY['followup_page'::text, 'whatsapp'::text, 'widget'::text, 'portal'::text, 'email'::text])));
+ALTER TABLE public.reveal_contact_statement ADD CONSTRAINT reveal_contact_statement_said_check CHECK ((said = ANY (ARRAY['yes'::text, 'no'::text, 'not_yet'::text])));
+ALTER TABLE public.reveal_contact_statement ADD CONSTRAINT reveal_contact_statement_words_check CHECK (((words IS NULL) OR (length(words) <= 2000)));
 ALTER TABLE public.review_chain ADD CONSTRAINT review_chain_no_self_approval_ck CHECK (((reviewer_agent IS NULL) OR (author_agent IS NULL) OR (reviewer_agent <> author_agent))) NOT VALID;
 ALTER TABLE public.review_pool ADD CONSTRAINT review_pool_note_check CHECK ((btrim(note) <> ''::text));
 ALTER TABLE public.review_route ADD CONSTRAINT review_route_decision_type_check CHECK ((decision_type ~ '^[a-z_]+$'::text));
@@ -13036,10 +14000,13 @@ ALTER TABLE public.reviews ADD CONSTRAINT reviews_r_quality_check CHECK (((r_qua
 ALTER TABLE public.reviews ADD CONSTRAINT reviews_rating_check CHECK (((rating >= 1) AND (rating <= 5)));
 ALTER TABLE public.reviews ADD CONSTRAINT reviews_rating_range CHECK (((rating >= 1) AND (rating <= 5))) NOT VALID;
 ALTER TABLE public.reviews ADD CONSTRAINT reviews_reason_required CHECK (((comment IS NULL) OR (length(btrim(comment)) >= 10)));
+ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_answered_by_ck CHECK (((answered_by IS NULL) OR (answered_by = ANY (ARRAY['customer'::text, 'supplier'::text, 'sales_engineer'::text]))));
+ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_asked_by_ck CHECK ((asked_by = ANY (ARRAY['supplier'::text, 'customer'::text])));
+ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_customer_question_ck CHECK (((asked_by <> 'customer'::text) OR ((kind = 'question'::text) AND (quote_id IS NOT NULL) AND (question_as_written IS NOT NULL))));
 ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_held_keeps_its_text_ck CHECK (((english_held_at IS NULL) OR (answer_as_written IS NOT NULL)));
 ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_kind_check CHECK ((kind = ANY (ARRAY['question'::text, 'note'::text])));
 ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_shape_ck CHECK ((((kind = 'question'::text) AND (supplier_id IS NOT NULL) AND (question IS NOT NULL)) OR ((kind = 'note'::text) AND (supplier_id IS NULL) AND (answered_at IS NOT NULL) AND ((answer IS NOT NULL) OR ((english_held_at IS NOT NULL) AND (answer_as_written IS NOT NULL))))));
-ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_source_check CHECK ((source = ANY (ARRAY['portal'::text, 'rfq_flag'::text, 'rfq_note'::text, 'missing_specs'::text])));
+ALTER TABLE public.rfq_clarification ADD CONSTRAINT rfq_clarification_source_check CHECK ((source = ANY (ARRAY['portal'::text, 'rfq_flag'::text, 'rfq_note'::text, 'missing_specs'::text, 'email'::text, 'whatsapp'::text])));
 ALTER TABLE public.routine_judgement ADD CONSTRAINT routine_judgement_kind_check CHECK ((kind = ANY (ARRAY['quote_spec_match'::text, 'repeat_request'::text, 'supplier_trade_words'::text, 'unknown_sender_mail'::text])));
 ALTER TABLE public.routine_judgement ADD CONSTRAINT routine_judgement_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'done'::text, 'failed'::text, 'superseded'::text])));
 ALTER TABLE public.routine_judgement ADD CONSTRAINT routine_judgement_subject_key_check CHECK ((btrim(subject_key) <> ''::text));
@@ -13050,6 +14017,11 @@ ALTER TABLE public.sales_knowledge_gap ADD CONSTRAINT sales_knowledge_gap_kind_c
 ALTER TABLE public.sales_knowledge_gap ADD CONSTRAINT sales_knowledge_gap_status_check CHECK ((status = ANY (ARRAY['open'::text, 'knowledge_added'::text, 'not_a_gap'::text])));
 ALTER TABLE public.screening_entry ADD CONSTRAINT screening_entry_entry_type_check CHECK ((entry_type = ANY (ARRAY['individual'::text, 'entity'::text])));
 ALTER TABLE public.screening_run ADD CONSTRAINT screening_run_status_check CHECK ((status = ANY (ARRAY['ok'::text, 'failed'::text, 'unparseable'::text])));
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_a_gap_says_why CHECK ((available OR ((length(btrim(COALESCE(cannot_because, ''::text))) >= 20) AND (who_can IS NOT NULL))));
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_does_check CHECK ((length(btrim(does)) >= 20));
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_seat_check CHECK ((seat = ANY (ARRAY['ceo'::text, 'sales_engineer'::text, 'customer_support'::text, 'marketing'::text, 'accountant'::text, 'it_engineer'::text])));
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_tool_check CHECK ((tool ~ '^[a-z][a-z0-9_]{2,60}$'::text));
+ALTER TABLE public.seat_capability ADD CONSTRAINT seat_capability_who_can_check CHECK (((who_can IS NULL) OR (who_can = ANY (ARRAY['ceo'::text, 'sales_engineer'::text, 'customer_support'::text, 'marketing'::text, 'accountant'::text, 'it_engineer'::text, 'engineer_session'::text, 'nobody'::text]))));
 ALTER TABLE public.seat_case_memory ADD CONSTRAINT seat_case_memory_seat_check CHECK ((seat = ANY (ARRAY['ceo'::text, 'customer_support'::text, 'sales_engineer'::text, 'accountant'::text, 'it_engineer'::text, 'marketing'::text])));
 ALTER TABLE public.seat_deliberation ADD CONSTRAINT seat_deliberation_check CHECK ((author_seat <> reviewer_seat));
 ALTER TABLE public.seat_deliberation ADD CONSTRAINT seat_deliberation_check1 CHECK ((round <= max_rounds));
@@ -13072,12 +14044,15 @@ ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_every_check CHECK ((every 
 ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_owner_file_check CHECK ((owner_file ~ '^scripts/sql/[a-z0-9_]+\.sql$'::text));
 ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_routine_check CHECK ((routine ~ '^fn_[a-z0-9_]+$'::text));
 ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_what_check CHECK ((btrim(what) <> ''::text));
-ALTER TABLE public.seat_exam_asked ADD CONSTRAINT seat_exam_asked_graded_by_check CHECK ((graded_by = ANY (ARRAY['code'::text, 'claude'::text])));
+ALTER TABLE public.seat_duty_result ADD CONSTRAINT seat_duty_result_direction_check CHECK ((direction = ANY (ARRAY['at_most'::text, 'at_least'::text])));
+ALTER TABLE public.seat_duty_result ADD CONSTRAINT seat_duty_result_measure_check CHECK ((length(btrim(measure)) >= 10));
+ALTER TABLE public.seat_exam_asked ADD CONSTRAINT seat_exam_asked_graded_by_check CHECK ((graded_by = ANY (ARRAY['code'::text, 'claude'::text, 'model'::text])));
 ALTER TABLE public.seat_exam_fix ADD CONSTRAINT seat_exam_fix_check CHECK (((status = 'closed'::text) = ((closed_at IS NOT NULL) AND (closed_by_asked_id IS NOT NULL) AND (fix_ref IS NOT NULL))));
 ALTER TABLE public.seat_exam_fix ADD CONSTRAINT seat_exam_fix_kind_check CHECK ((kind = ANY (ARRAY['knowledge_ingest'::text, 'prompt'::text])));
 ALTER TABLE public.seat_exam_fix ADD CONSTRAINT seat_exam_fix_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text])));
 ALTER TABLE public.seat_exam_item ADD CONSTRAINT seat_exam_item_expected_entry_ids_check CHECK ((cardinality(expected_entry_ids) > 0));
 ALTER TABLE public.seat_exam_item ADD CONSTRAINT seat_exam_item_expected_facts_check CHECK ((cardinality(expected_facts) > 0));
+ALTER TABLE public.seat_exam_run ADD CONSTRAINT seat_exam_run_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text, 'capped'::text, 'failed'::text])));
 ALTER TABLE public.seat_handoff_kind ADD CONSTRAINT seat_handoff_kind_handler_check CHECK ((handler ~ '^fn_[a-z0-9_]+$'::text));
 ALTER TABLE public.seat_handoff_kind ADD CONSTRAINT seat_handoff_kind_meaning_check CHECK ((btrim(meaning) <> ''::text));
 ALTER TABLE public.seat_handoff_kind ADD CONSTRAINT seat_handoff_kind_owner_file_check CHECK ((owner_file ~ '^scripts/sql/[a-z0-9_]+\.sql$'::text));
@@ -13097,7 +14072,17 @@ ALTER TABLE public.seat_knowledge_refresh ADD CONSTRAINT seat_knowledge_refresh_
 ALTER TABLE public.seat_knowledge_stale ADD CONSTRAINT seat_knowledge_stale_quarter_check CHECK ((quarter = (date_trunc('quarter'::text, (quarter)::timestamp with time zone))::date));
 ALTER TABLE public.seat_knowledge_stale ADD CONSTRAINT seat_knowledge_stale_reasons_check CHECK (((cardinality(reasons) > 0) AND (reasons <@ ARRAY['no_source'::text, 'review_overdue'::text, 'source_old'::text])));
 ALTER TABLE public.seat_lesson_cluster ADD CONSTRAINT seat_lesson_cluster_case_ids_check CHECK ((cardinality(case_ids) >= 3));
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_check CHECK (((state <> 'closed'::text) OR ((closed_at IS NOT NULL) AND (outcome IS NOT NULL))));
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_feasibility_check CHECK ((feasibility = ANY (ARRAY['can'::text, 'partly'::text, 'cannot'::text])));
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_risk_check CHECK ((risk = ANY (ARRAY['on_track'::text, 'at_risk'::text, 'blocked'::text])));
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_state_check CHECK ((state = ANY (ARRAY['awaiting_plan'::text, 'awaiting_ceo'::text, 'in_progress'::text, 'awaiting_status'::text, 'awaiting_response'::text, 'awaiting_retro'::text, 'awaiting_next'::text, 'closed'::text])));
+ALTER TABLE public.seat_order_thread ADD CONSTRAINT seat_order_thread_world_check CHECK ((world = ANY (ARRAY['real'::text, 'demo'::text])));
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_kind_check CHECK ((kind = ANY (ARRAY['plan'::text, 'ceo_answer'::text, 'checkin'::text, 'status'::text, 'ceo_response'::text, 'retro'::text, 'ceo_next'::text, 'engineer'::text, 'note'::text])));
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_round_check CHECK (((round >= 1) AND (round <= 99)));
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_status_check CHECK ((status = ANY (ARRAY['asked'::text, 'recorded'::text, 'refused'::text, 'deferred'::text, 'lapsed'::text])));
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_world_check CHECK ((world = ANY (ARRAY['real'::text, 'demo'::text])));
 ALTER TABLE public.seat_playbook ADD CONSTRAINT seat_playbook_seat_check CHECK ((seat = ANY (ARRAY['ceo'::text, 'customer_support'::text, 'sales_engineer'::text, 'accountant'::text, 'it_engineer'::text, 'marketing'::text])));
+ALTER TABLE public.seat_pool_digest ADD CONSTRAINT seat_pool_digest_scope_check CHECK ((scope = ANY (ARRAY['real'::text, 'demo'::text])));
 ALTER TABLE public.seat_self_review ADD CONSTRAINT seat_self_review_trend_check CHECK ((trend = ANY (ARRAY['first'::text, 'up'::text, 'flat'::text, 'down'::text, 'no_exam'::text])));
 ALTER TABLE public.seat_senior_exam ADD CONSTRAINT seat_senior_exam_check CHECK (((passed >= 0) AND (passed <= items)));
 ALTER TABLE public.seat_senior_exam ADD CONSTRAINT seat_senior_exam_items_check CHECK ((items > 0));
@@ -13139,6 +14124,10 @@ ALTER TABLE public.strategy_risks ADD CONSTRAINT strategy_risks_likelihood_check
 ALTER TABLE public.strategy_risks ADD CONSTRAINT strategy_risks_status_check CHECK ((status = ANY (ARRAY['open'::text, 'mitigating'::text, 'accepted'::text, 'closed'::text])));
 ALTER TABLE public.stripe_payout ADD CONSTRAINT stripe_payout_amount_fils_money_ck CHECK ((amount_fils >= 0));
 ALTER TABLE public.stripe_setting_reading ADD CONSTRAINT stripe_setting_reading_value_check CHECK ((value = ANY (ARRAY['on'::text, 'off'::text])));
+ALTER TABLE public.subject_link ADD CONSTRAINT subject_link_src_check CHECK ((src = ANY (ARRAY['event'::text, 'handoff'::text, 'judgement'::text])));
+ALTER TABLE public.supplier_account_closure ADD CONSTRAINT supplier_account_closure_channel_check CHECK ((channel = ANY (ARRAY['portal'::text, 'email'::text, 'whatsapp'::text])));
+ALTER TABLE public.supplier_account_closure ADD CONSTRAINT supplier_account_closure_quotes_check CHECK ((quotes = ANY (ARRAY['withdraw'::text, 'keep'::text])));
+ALTER TABLE public.supplier_account_closure ADD CONSTRAINT supplier_account_closure_state_check CHECK ((state = ANY (ARRAY['proposed'::text, 'closed'::text, 'reopened'::text, 'cancelled'::text])));
 ALTER TABLE public.supplier_availability ADD CONSTRAINT supplier_availability_busy_names_its_date CHECK (((state = 'busy'::text) = (busy_until IS NOT NULL)));
 ALTER TABLE public.supplier_availability ADD CONSTRAINT supplier_availability_state_check CHECK ((state = ANY (ARRAY['available'::text, 'busy'::text, 'paused'::text])));
 ALTER TABLE public.supplier_beneficial_owner ADD CONSTRAINT supplier_beneficial_owner_full_name_check CHECK ((btrim(full_name) <> ''::text));
@@ -13152,6 +14141,11 @@ ALTER TABLE public.supplier_collaboration ADD CONSTRAINT supplier_collaboration_
 ALTER TABLE public.supplier_collaboration ADD CONSTRAINT supplier_collaboration_total_ignored_check CHECK ((total_ignored >= 0));
 ALTER TABLE public.supplier_collaboration_event ADD CONSTRAINT supplier_collaboration_event_actor_check CHECK ((actor = ANY (ARRAY['sales_engineer'::text, 'founder'::text])));
 ALTER TABLE public.supplier_collaboration_event ADD CONSTRAINT supplier_collaboration_event_kind_check CHECK ((kind = ANY (ARRAY['ignored_hold'::text, 'cooperated'::text, 'warning_sent'::text, 'matching_hold'::text, 'hold_lifted'::text])));
+ALTER TABLE public.supplier_coverage_target ADD CONSTRAINT supplier_coverage_target_source_check CHECK ((length(btrim(source)) >= 20));
+ALTER TABLE public.supplier_coverage_target ADD CONSTRAINT supplier_coverage_target_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'retired'::text])));
+ALTER TABLE public.supplier_coverage_target ADD CONSTRAINT supplier_coverage_target_target_suppliers_check CHECK (((target_suppliers > 0) AND (target_suppliers <= 1000)));
+ALTER TABLE public.supplier_customer_silence ADD CONSTRAINT supplier_customer_silence_channel_check CHECK ((channel = ANY (ARRAY['portal'::text, 'email'::text, 'whatsapp'::text])));
+ALTER TABLE public.supplier_demand_signal ADD CONSTRAINT supplier_demand_signal_channel_check CHECK ((channel = ANY (ARRAY['portal'::text, 'email'::text, 'whatsapp'::text])));
 ALTER TABLE public.supplier_document_cache ADD CONSTRAINT supplier_document_cache_kind_check CHECK ((kind = ANY (ARRAY['inquiry'::text, 'quotation'::text])));
 ALTER TABLE public.supplier_document_cache ADD CONSTRAINT supplier_document_cache_lang_check CHECK ((lang = ANY (ARRAY['en'::text, 'ar'::text])));
 ALTER TABLE public.supplier_due_checkouts ADD CONSTRAINT supplier_due_checkouts_amount_aed_check CHECK ((amount_aed > (0)::numeric));
@@ -13160,16 +14154,27 @@ ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_am
 ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_entered_by_check CHECK ((entered_by = ANY (ARRAY['accountant'::text, 'service'::text])));
 ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_reference_check CHECK ((btrim(reference) <> ''::text));
 ALTER TABLE public.supplier_lead_intake ADD CONSTRAINT supplier_lead_intake_intent_check CHECK ((intent = ANY (ARRAY['register'::text, 'question'::text, 'document'::text, 'decline'::text, 'bounce'::text, 'other'::text])));
+ALTER TABLE public.supplier_member ADD CONSTRAINT supplier_member_email_lower_ck CHECK (((email = lower(btrim(email))) AND (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)));
+ALTER TABLE public.supplier_member ADD CONSTRAINT supplier_member_role_check CHECK ((role = ANY (ARRAY['estimator'::text, 'viewer'::text])));
+ALTER TABLE public.supplier_member ADD CONSTRAINT supplier_member_status_check CHECK ((status = ANY (ARRAY['invited'::text, 'active'::text, 'screening'::text, 'removed'::text, 'became_owner'::text])));
 ALTER TABLE public.supplier_onboarding ADD CONSTRAINT supplier_onboarding_stage_check CHECK ((stage = ANY (ARRAY['invited'::text, 'clicked'::text, 'registering'::text, 'action_required'::text, 'approved'::text, 'matched'::text, 'quoting'::text, 'closed'::text])));
 ALTER TABLE public.supplier_own_word_reading ADD CONSTRAINT supplier_own_word_reading_check CHECK (((status = 'reasoned'::text) OR (service_key IS NULL)));
 ALTER TABLE public.supplier_own_word_reading ADD CONSTRAINT supplier_own_word_reading_status_check CHECK ((status = ANY (ARRAY['reasoned'::text, 'needs_reasoning'::text])));
 ALTER TABLE public.supplier_own_word_reading ADD CONSTRAINT supplier_own_word_reading_word_check CHECK (((btrim(word) <> ''::text) AND (length(word) <= 200)));
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_channel_check CHECK ((channel = ANY (ARRAY['portal'::text, 'email'::text, 'whatsapp'::text])));
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_decision_check CHECK ((decision = ANY (ARRAY['transfer'::text, 'ask'::text, 'refuse'::text])));
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_state_check CHECK ((state = ANY (ARRAY['open'::text, 'waiting_claimant'::text, 'approved_waiting'::text, 'transferred'::text, 'refused'::text, 'objected'::text])));
 ALTER TABLE public.supplier_performance ADD CONSTRAINT supplier_performance_score_check CHECK (((score IS NULL) OR ((score >= (0)::numeric) AND (score <= (1)::numeric))));
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_line_headings_check CHECK ((cardinality(line_headings) <= 100));
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_name_check CHECK (((char_length(name) >= 2) AND (char_length(name) <= 80)));
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_never_a_price CHECK ((NOT fn_text_states_a_price(concat_ws(' | '::text, name, array_to_string(line_headings, ' | '::text), terms, warranty, validity, inclusions, exclusions, payment_terms))));
+ALTER TABLE public.supplier_referral ADD CONSTRAINT supplier_referral_check CHECK ((referrer_lead_id <> referred_lead_id));
+ALTER TABLE public.supplier_referral_code ADD CONSTRAINT supplier_referral_code_code_check CHECK ((code ~ '^[A-Za-z0-9._-]{6,40}$'::text));
 ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_intent_check CHECK ((intent = ANY (ARRAY['subsidiary'::text, 'later'::text, 'interested'::text])));
 ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_state_check CHECK ((state = ANY (ARRAY['due'::text, 'sent'::text, 'dropped'::text])));
+ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_touch_check CHECK (((touch >= 1) AND (touch <= 3)));
+ALTER TABLE public.supplier_reply_same_day ADD CONSTRAINT supplier_reply_same_day_kind_check CHECK ((kind = ANY (ARRAY['interested'::text, 'question'::text])));
+ALTER TABLE public.supplier_reply_same_day ADD CONSTRAINT supplier_reply_same_day_state_check CHECK ((state = ANY (ARRAY['owed'::text, 'answered'::text, 'escalated'::text, 'not_owed'::text])));
 ALTER TABLE public.supplier_scorecard ADD CONSTRAINT supplier_scorecard_month_check CHECK ((month = (date_trunc('month'::text, (month)::timestamp with time zone))::date));
 ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_match_kind_check CHECK ((match_kind = ANY (ARRAY['exact'::text, 'token_overlap'::text])));
 ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_status_check CHECK ((status = ANY (ARRAY['open'::text, 'confirmed'::text, 'false_positive'::text])));
@@ -13179,16 +14184,22 @@ ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_que
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_options_check CHECK ((jsonb_typeof(options) = 'array'::text));
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_prompt_en_check CHECK ((length(btrim(prompt_en)) > 0));
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_status_check CHECK ((status = ANY (ARRAY['open'::text, 'later'::text, 'answered'::text, 'skipped'::text, 'expired'::text])));
-ALTER TABLE public.supplier_strike_event ADD CONSTRAINT supplier_strike_event_kind_check CHECK ((kind = ANY (ARRAY['strike'::text, 'cleared'::text])));
+ALTER TABLE public.supplier_strike_event ADD CONSTRAINT supplier_strike_event_kind_check CHECK ((kind = ANY (ARRAY['strike'::text, 'cleared'::text, 'not_counted'::text, 'withdrawn'::text])));
+ALTER TABLE public.supplier_strike_warning_retry ADD CONSTRAINT supplier_strike_warning_retry_step_check CHECK ((step = ANY (ARRAY['whatsapp'::text, 'other_address'::text, 'task'::text])));
+ALTER TABLE public.supplier_trade_correction ADD CONSTRAINT supplier_trade_correction_check CHECK (((cardinality(remove_trades) + cardinality(remove_services)) > 0));
+ALTER TABLE public.supplier_trade_correction ADD CONSTRAINT supplier_trade_correction_source_check CHECK ((source = ANY (ARRAY['not_for_me'::text, 'email'::text, 'whatsapp'::text, 'portal'::text, 'weekly_review'::text])));
+ALTER TABLE public.supplier_trade_correction ADD CONSTRAINT supplier_trade_correction_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'applied'::text, 'declined'::text, 'expired'::text, 'failed'::text])));
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_bytes_check CHECK ((bytes >= 0));
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_chars_check CHECK (((chars IS NULL) OR (chars >= 0)));
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_duration_ms_check CHECK (((duration_ms IS NULL) OR (duration_ms >= 0)));
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_lang_check CHECK (((lang IS NULL) OR (lang = ANY (ARRAY['en'::text, 'ar'::text]))));
 ALTER TABLE public.supplier_voice_note ADD CONSTRAINT supplier_voice_note_outcome_check CHECK ((outcome = ANY (ARRAY['pending'::text, 'flag_off'::text, 'rate_limited'::text, 'refused'::text, 'transcribed'::text, 'empty'::text, 'failed'::text])));
 ALTER TABLE public.supplier_whatsapp_consent_ask ADD CONSTRAINT supplier_whatsapp_consent_ask_phone_check CHECK ((phone ~ '^\+[0-9]{8,15}$'::text));
+ALTER TABLE public.supplier_whatsapp_offer_declined ADD CONSTRAINT supplier_whatsapp_offer_declined_answer_read_by_check CHECK ((btrim(answer_read_by) <> ''::text));
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_evidence_check CHECK ((btrim(evidence) <> ''::text));
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_phone_check CHECK ((phone ~ '^\+[0-9]{8,15}$'::text));
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_source_check CHECK ((source = ANY (ARRAY['wa_button'::text, 'wa_consent_reply'::text, 'email_consent_reply'::text, 'call_consent_reply'::text])));
+ALTER TABLE public.supplier_whatsapp_optin_pending ADD CONSTRAINT supplier_whatsapp_optin_pending_answer_read_by_check CHECK ((btrim(answer_read_by) <> ''::text));
 ALTER TABLE public.supply_gap ADD CONSTRAINT supply_gap_status_check CHECK ((status = ANY (ARRAY['open'::text, 'deciding'::text, 'recruit'::text, 'deferred'::text, 'closed'::text])));
 ALTER TABLE public.supply_recruitment_brief ADD CONSTRAINT supply_recruitment_brief_priority_check CHECK ((priority = ANY (ARRAY['P1'::text, 'P2'::text, 'P3'::text])));
 ALTER TABLE public.supply_recruitment_brief ADD CONSTRAINT supply_recruitment_brief_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text])));
@@ -13221,12 +14232,17 @@ ALTER TABLE public.support_ceo_report ADD CONSTRAINT support_ceo_report_severity
 ALTER TABLE public.support_ceo_report ADD CONSTRAINT support_ceo_report_status_ck CHECK ((status = ANY (ARRAY['sent'::text, 'accepted'::text, 'completed'::text, 'failed'::text, 'blocked'::text])));
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_email_check CHECK (((email IS NULL) OR (email = lower(btrim(email)))));
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_party_kind_check CHECK ((party_kind = ANY (ARRAY['customer'::text, 'supplier'::text, 'unknown'::text])));
+ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_phone_prefix_check CHECK (((phone_prefix IS NULL) OR (phone_prefix ~ '^[0-9]{1,6}$'::text)));
 ALTER TABLE public.support_customer_profile ADD CONSTRAINT support_customer_profile_phone_tail_check CHECK (((phone_tail IS NULL) OR (phone_tail ~ '^[0-9]{9}$'::text)));
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_attached_ck CHECK (((NOT attached) OR ((lead_id IS NOT NULL) AND (classified_as <> 'unknown'::text))));
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_by_ck CHECK ((classified_by = ANY (ARRAY['caption'::text, 'filename'::text, 'declared'::text, 'model'::text, 'human'::text])));
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_channel_ck CHECK ((channel = ANY (ARRAY['email'::text, 'portal'::text])));
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_class_ck CHECK ((classified_as = ANY (ARRAY['licence'::text, 'profile'::text, 'signed_terms'::text, 'unknown'::text])));
 ALTER TABLE public.support_document_intake ADD CONSTRAINT support_document_intake_conf_ck CHECK ((confidence = ANY (ARRAY['high'::text, 'low'::text])));
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_audience_check CHECK ((audience = ANY (ARRAY['customer'::text, 'supplier'::text, 'visitor'::text])));
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_case_key_check CHECK (((length(btrim(case_key)) >= 3) AND (length(btrim(case_key)) <= 200)));
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_channel_check CHECK ((channel = ANY (ARRAY['widget'::text, 'whatsapp'::text, 'email'::text, 'portal'::text])));
+ALTER TABLE public.support_fault_report ADD CONSTRAINT support_fault_report_lang_check CHECK ((lang = ANY (ARRAY['en'::text, 'ar'::text])));
 ALTER TABLE public.support_identity_challenge ADD CONSTRAINT support_identity_challenge_attempts_ck CHECK (((attempts >= 0) AND (attempts <= 5)));
 ALTER TABLE public.support_identity_challenge ADD CONSTRAINT support_identity_challenge_hash_ck CHECK ((code_hash ~ '^[0-9a-f]{64}$'::text));
 ALTER TABLE public.support_identity_challenge ADD CONSTRAINT support_identity_challenge_outcome_ck CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['verified'::text, 'expired'::text, 'exhausted'::text, 'abandoned'::text]))));
@@ -13271,8 +14287,6 @@ ALTER TABLE public.taxonomy_trade ADD CONSTRAINT taxonomy_trade_umbrella_is_anot
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_check CHECK ((a_code < b_code));
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_reason_ar_check CHECK ((reason_ar ~ '[ء-ي]'::text));
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_reason_en_check CHECK ((char_length(reason_en) >= 10));
-ALTER TABLE public.taxonomy_trade_code ADD CONSTRAINT taxonomy_trade_code_code_check CHECK ((code ~ '^[0-9]{4,10}$'::text));
-ALTER TABLE public.taxonomy_trade_code ADD CONSTRAINT taxonomy_trade_code_scheme_check CHECK ((scheme = ANY (ARRAY['isic4'::text, 'uae_activity'::text, 'unspsc'::text])));
 ALTER TABLE public.taxonomy_trade_group ADD CONSTRAINT taxonomy_trade_group_code_check CHECK ((code ~ '^[a-z][a-z0-9_]*$'::text));
 ALTER TABLE public.taxonomy_trade_group ADD CONSTRAINT taxonomy_trade_group_label_ar_check CHECK ((label_ar ~ '[ء-ي]'::text));
 ALTER TABLE public.taxonomy_trade_group ADD CONSTRAINT taxonomy_trade_group_label_en_check CHECK ((btrim(label_en) <> ''::text));
@@ -13294,6 +14308,7 @@ ALTER TABLE public.trade_opening_rule ADD CONSTRAINT trade_opening_rule_set_by_c
 ALTER TABLE public.trade_opening_rule ADD CONSTRAINT trade_opening_rule_target_quotes_check CHECK ((target_quotes = 3));
 ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_blocking_check CHECK ((to_jsonb(blocking) <@ jsonb_path_query_array(specs, '$[*]."code"'::jsonpath)));
 ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_pack_order_check CHECK ((pack_order >= 0));
+ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_photos_to_ask_check CHECK (((jsonb_typeof(photos_to_ask) = 'array'::text) AND (jsonb_array_length(photos_to_ask) <= 6) AND ((jsonb_array_length(photos_to_ask) = 0) OR (site_visit_required_when IS NOT NULL))));
 ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_site_visit_check CHECK (((site_visit_required_when IS NULL) OR (btrim(site_visit_required_when) <> ''::text)));
 ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_spec_guide_check CHECK ((jsonb_typeof(spec_guide) = 'array'::text));
 ALTER TABLE public.trade_spec_checklist ADD CONSTRAINT trade_spec_checklist_specs_check CHECK (((jsonb_typeof(specs) = 'array'::text) AND (jsonb_array_length(specs) > 0)));
@@ -13315,7 +14330,7 @@ ALTER TABLE public.wa_turn ADD CONSTRAINT wa_turn_direction_check CHECK ((direct
 ALTER TABLE public.wa_turn ADD CONSTRAINT wa_turn_transcript_source_check CHECK ((transcript_source = ANY (ARRAY['twilio'::text, 'model'::text, 'none'::text])));
 ALTER TABLE public.web_search_day ADD CONSTRAINT web_search_day_cap_check CHECK ((cap > 0));
 ALTER TABLE public.web_search_day ADD CONSTRAINT web_search_day_used_check CHECK ((used >= 0));
-ALTER TABLE public.writer_seat ADD CONSTRAINT writer_seat_kind_check CHECK ((kind = ANY (ARRAY['agent_runs_label'::text, 'cron_job'::text])));
+ALTER TABLE public.writer_seat ADD CONSTRAINT writer_seat_kind_check CHECK ((kind = ANY (ARRAY['agent_runs_label'::text, 'cron_job'::text, 'vercel_cron'::text])));
 ALTER TABLE public.accountant_month_scan ADD CONSTRAINT accountant_month_scan_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES org_role(role_id);
 ALTER TABLE public.accountant_subscription_paid_from_change ADD CONSTRAINT accountant_subscription_paid_from_change_vendor_fkey FOREIGN KEY (vendor) REFERENCES accountant_owner_ruled_subscription(vendor);
 ALTER TABLE public.action_execution ADD CONSTRAINT action_execution_workflow_step_run_id_fkey FOREIGN KEY (workflow_step_run_id) REFERENCES workflow_step_run(id);
@@ -13334,7 +14349,6 @@ ALTER TABLE public.bank_reference_code ADD CONSTRAINT bank_reference_code_gl_acc
 ALTER TABLE public.bank_statement_line ADD CONSTRAINT bank_statement_line_source_ref_fkey FOREIGN KEY (source_ref) REFERENCES bank_statement_intake(source_ref);
 ALTER TABLE public.board_opinion ADD CONSTRAINT board_opinion_advisor_key_fkey FOREIGN KEY (advisor_key) REFERENCES board_advisor(advisor_key);
 ALTER TABLE public.boq_fixture ADD CONSTRAINT boq_fixture_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE;
-ALTER TABLE public.boq_fixture_run ADD CONSTRAINT boq_fixture_run_fixture_id_fkey FOREIGN KEY (fixture_id) REFERENCES boq_fixture(id) ON DELETE CASCADE;
 ALTER TABLE public.budget_lines ADD CONSTRAINT budget_lines_account_code_fkey FOREIGN KEY (account_code) REFERENCES gl_accounts(code);
 ALTER TABLE public.budget_lines ADD CONSTRAINT budget_lines_budget_id_fkey FOREIGN KEY (budget_id) REFERENCES budgets(id) ON DELETE CASCADE;
 ALTER TABLE public.catalog_category_domain ADD CONSTRAINT catalog_category_domain_catalog_slug_fkey FOREIGN KEY (catalog_slug) REFERENCES catalog_supplier_categories(slug);
@@ -13342,7 +14356,6 @@ ALTER TABLE public.catalog_category_domain ADD CONSTRAINT catalog_category_domai
 ALTER TABLE public.catalog_subcategories ADD CONSTRAINT catalog_subcategories_domain_slug_fkey FOREIGN KEY (domain_slug) REFERENCES catalog_domains(slug) ON DELETE CASCADE;
 ALTER TABLE public.category_agent_map ADD CONSTRAINT category_agent_map_agent_slug_fkey FOREIGN KEY (agent_slug) REFERENCES category_agents(slug) ON DELETE SET NULL;
 ALTER TABLE public.category_agent_map ADD CONSTRAINT category_agent_map_catalog_slug_fkey FOREIGN KEY (catalog_slug) REFERENCES catalog_supplier_categories(slug) ON DELETE CASCADE;
-ALTER TABLE public.category_keyword ADD CONSTRAINT category_keyword_slug_fkey FOREIGN KEY (slug) REFERENCES catalog_supplier_categories(slug) ON DELETE CASCADE;
 ALTER TABLE public.category_route_map ADD CONSTRAINT category_route_map_catalog_num_fkey FOREIGN KEY (catalog_num) REFERENCES kb_operational_route(catalog_num) ON DELETE CASCADE;
 ALTER TABLE public.ceo_approval ADD CONSTRAINT ceo_approval_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES ceo_identity(identity);
 ALTER TABLE public.ceo_approval ADD CONSTRAINT ceo_approval_superseded_by_fkey FOREIGN KEY (superseded_by) REFERENCES ceo_approval(decision_id);
@@ -13364,6 +14377,7 @@ ALTER TABLE public.ceo_experiment_verdict ADD CONSTRAINT ceo_experiment_verdict_
 ALTER TABLE public.ceo_improvement ADD CONSTRAINT ceo_improvement_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.ceo_month_close ADD CONSTRAINT ceo_month_close_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.ceo_plan_action ADD CONSTRAINT ceo_plan_action_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
+ALTER TABLE public.ceo_plan_bet ADD CONSTRAINT ceo_plan_bet_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES ceo_plan_week(id) ON DELETE CASCADE;
 ALTER TABLE public.ceo_seat_audit ADD CONSTRAINT ceo_seat_audit_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.ceo_seat_directive ADD CONSTRAINT ceo_seat_directive_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.ceo_seat_month_target ADD CONSTRAINT ceo_seat_month_target_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
@@ -13372,6 +14386,11 @@ ALTER TABLE public.ceo_task ADD CONSTRAINT ceo_task_command_id_fkey FOREIGN KEY 
 ALTER TABLE public.ceo_task ADD CONSTRAINT ceo_task_state_fkey FOREIGN KEY (state) REFERENCES ceo_task_state(state);
 ALTER TABLE public.charge_audit ADD CONSTRAINT charge_audit_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id);
 ALTER TABLE public.chat_threads ADD CONSTRAINT chat_threads_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id);
+ALTER TABLE public.company_calendar ADD CONSTRAINT company_calendar_owner_seat_fkey FOREIGN KEY (owner_seat) REFERENCES org_role(role_id);
+ALTER TABLE public.company_calendar_brief ADD CONSTRAINT company_calendar_brief_calendar_id_fkey FOREIGN KEY (calendar_id) REFERENCES company_calendar(id);
+ALTER TABLE public.company_calendar_brief ADD CONSTRAINT company_calendar_brief_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_calendar_id_fkey FOREIGN KEY (calendar_id) REFERENCES company_calendar(id);
+ALTER TABLE public.company_calendar_plan ADD CONSTRAINT company_calendar_plan_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.company_charter ADD CONSTRAINT company_charter_superseded_by_fkey FOREIGN KEY (superseded_by) REFERENCES company_charter(id);
 ALTER TABLE public.company_goals ADD CONSTRAINT company_goals_owner_dept_fkey FOREIGN KEY (owner_dept) REFERENCES org_departments(dept_key);
 ALTER TABLE public.company_review_ask ADD CONSTRAINT company_review_ask_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE;
@@ -13390,6 +14409,11 @@ ALTER TABLE public.customer_followup ADD CONSTRAINT customer_followup_transactio
 ALTER TABLE public.customer_layout ADD CONSTRAINT customer_layout_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id);
 ALTER TABLE public.customer_phone_otps ADD CONSTRAINT customer_phone_otps_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE;
 ALTER TABLE public.customer_preference ADD CONSTRAINT customer_preference_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id);
+ALTER TABLE public.customer_referral ADD CONSTRAINT customer_referral_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id);
+ALTER TABLE public.customer_referral ADD CONSTRAINT customer_referral_referrer_customer_id_fkey FOREIGN KEY (referrer_customer_id) REFERENCES customers(id);
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT;
+ALTER TABLE public.customer_screening_hit ADD CONSTRAINT customer_screening_hit_run_id_fkey FOREIGN KEY (run_id) REFERENCES screening_run(id) ON DELETE SET NULL;
+ALTER TABLE public.customer_supplier_letter ADD CONSTRAINT customer_supplier_letter_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
 ALTER TABLE public.customer_trade_waitlist ADD CONSTRAINT customer_trade_waitlist_trade_fkey FOREIGN KEY (trade) REFERENCES taxonomy_trade(code) ON DELETE CASCADE;
 ALTER TABLE public.customers ADD CONSTRAINT customers_merged_into_fkey FOREIGN KEY (merged_into) REFERENCES customers(id);
 ALTER TABLE public.decision_record ADD CONSTRAINT decision_record_serves_goal_fkey FOREIGN KEY (serves_goal) REFERENCES company_goals(key);
@@ -13414,6 +14438,8 @@ ALTER TABLE public.event_assessment ADD CONSTRAINT event_assessment_event_id_fke
 ALTER TABLE public.event_assessment ADD CONSTRAINT event_assessment_os_key_fkey FOREIGN KEY (os_key) REFERENCES operating_system(os_key);
 ALTER TABLE public.event_delivery ADD CONSTRAINT event_delivery_event_id_fkey FOREIGN KEY (event_id) REFERENCES company_event(id) ON DELETE CASCADE;
 ALTER TABLE public.event_rollup ADD CONSTRAINT event_rollup_root_event_id_fkey FOREIGN KEY (root_event_id) REFERENCES company_event(id) ON DELETE SET NULL;
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_expense_entry_id_fkey FOREIGN KEY (expense_entry_id) REFERENCES expense_entries(id) ON DELETE CASCADE;
+ALTER TABLE public.expense_awaiting_document ADD CONSTRAINT expense_awaiting_document_founder_instruction_id_fkey FOREIGN KEY (founder_instruction_id) REFERENCES founder_instruction(id);
 ALTER TABLE public.expense_bank_match ADD CONSTRAINT expense_bank_match_bank_line_id_fkey FOREIGN KEY (bank_line_id) REFERENCES bank_statement_line(id) ON DELETE CASCADE;
 ALTER TABLE public.expense_bank_match ADD CONSTRAINT expense_bank_match_expense_entry_id_fkey FOREIGN KEY (expense_entry_id) REFERENCES expense_entries(id) ON DELETE CASCADE;
 ALTER TABLE public.expense_vendor_billing_mailbox ADD CONSTRAINT expense_vendor_billing_mailbox_mailbox_fkey FOREIGN KEY (mailbox) REFERENCES expense_billing_mailbox(mailbox);
@@ -13424,6 +14450,7 @@ ALTER TABLE public.field_definition_reference ADD CONSTRAINT field_definition_re
 ALTER TABLE public.field_definition_reference ADD CONSTRAINT field_definition_reference_referencing_trade_key_fkey FOREIGN KEY (referencing_trade_key) REFERENCES mep_trade(trade_key);
 ALTER TABLE public.field_definition_trade ADD CONSTRAINT field_definition_trade_field_id_fkey FOREIGN KEY (field_id) REFERENCES field_definition(field_id) ON DELETE CASCADE;
 ALTER TABLE public.field_definition_trade ADD CONSTRAINT field_definition_trade_trade_key_fkey FOREIGN KEY (trade_key) REFERENCES mep_trade(trade_key) ON DELETE CASCADE;
+ALTER TABLE public.founder_funding_commitment ADD CONSTRAINT founder_funding_commitment_founder_instruction_id_fkey FOREIGN KEY (founder_instruction_id) REFERENCES founder_instruction(id);
 ALTER TABLE public.gl_account_funnel_stage ADD CONSTRAINT gl_account_funnel_stage_account_code_fkey FOREIGN KEY (account_code) REFERENCES gl_accounts(code);
 ALTER TABLE public.gl_accounts ADD CONSTRAINT gl_accounts_parent_code_fkey FOREIGN KEY (parent_code) REFERENCES gl_accounts(code);
 ALTER TABLE public.gl_expense_map ADD CONSTRAINT gl_expense_map_account_code_fkey FOREIGN KEY (account_code) REFERENCES gl_accounts(code);
@@ -13433,12 +14460,6 @@ ALTER TABLE public.gl_journal_lines ADD CONSTRAINT gl_journal_lines_journal_id_f
 ALTER TABLE public.gl_prior_period_adjustment ADD CONSTRAINT gl_prior_period_adjustment_journal_id_fkey FOREIGN KEY (journal_id) REFERENCES gl_journal(id);
 ALTER TABLE public.gl_prior_period_adjustment ADD CONSTRAINT gl_prior_period_adjustment_statement_line_id_fkey FOREIGN KEY (statement_line_id) REFERENCES bank_statement_line(id);
 ALTER TABLE public.goal_period ADD CONSTRAINT goal_period_goal_key_fkey FOREIGN KEY (goal_key) REFERENCES company_goals(key) ON DELETE CASCADE;
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_accepted_by_fkey FOREIGN KEY (accepted_by) REFERENCES org_agents(agent_key);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_accountable_owner_fkey FOREIGN KEY (accountable_owner) REFERENCES org_agents(agent_key);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_action_id_fkey FOREIGN KEY (action_id) REFERENCES agent_actions(id) ON DELETE CASCADE;
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES org_agents(agent_key);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_from_dept_fkey FOREIGN KEY (from_dept) REFERENCES org_departments(dept_key);
-ALTER TABLE public.handoff_contract ADD CONSTRAINT handoff_contract_to_dept_fkey FOREIGN KEY (to_dept) REFERENCES org_departments(dept_key);
 ALTER TABLE public.idea ADD CONSTRAINT idea_serves_goal_fkey FOREIGN KEY (serves_goal) REFERENCES company_goals(key);
 ALTER TABLE public.inbound_messages ADD CONSTRAINT inbound_messages_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.inquiries ADD CONSTRAINT inquiries_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers(id);
@@ -13451,29 +14472,23 @@ ALTER TABLE public.inquiry_answer ADD CONSTRAINT inquiry_answer_group_id_fkey FO
 ALTER TABLE public.inquiry_answer ADD CONSTRAINT inquiry_answer_superseded_by_fkey FOREIGN KEY (superseded_by) REFERENCES inquiry_answer(id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE public.inquiry_answer_conflict ADD CONSTRAINT inquiry_answer_conflict_field_id_fkey FOREIGN KEY (field_id) REFERENCES field_definition(field_id);
 ALTER TABLE public.inquiry_answer_conflict ADD CONSTRAINT inquiry_answer_conflict_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
-ALTER TABLE public.inquiry_answer_conflict_value ADD CONSTRAINT inquiry_answer_conflict_value_conflict_id_fkey FOREIGN KEY (conflict_id) REFERENCES inquiry_answer_conflict(id) ON DELETE CASCADE;
-ALTER TABLE public.inquiry_answer_corroboration ADD CONSTRAINT inquiry_answer_corroboration_answer_id_fkey FOREIGN KEY (answer_id) REFERENCES inquiry_answer(id) ON DELETE CASCADE;
-ALTER TABLE public.inquiry_answer_document ADD CONSTRAINT inquiry_answer_document_answer_id_fkey FOREIGN KEY (answer_id) REFERENCES inquiry_answer(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_answer_scope ADD CONSTRAINT inquiry_answer_scope_answer_id_fkey FOREIGN KEY (answer_id) REFERENCES inquiry_answer(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_answer_scope ADD CONSTRAINT inquiry_answer_scope_workstream_id_fkey FOREIGN KEY (workstream_id) REFERENCES inquiry_workstream(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_conversation_summary ADD CONSTRAINT inquiry_conversation_summary_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id);
+ALTER TABLE public.inquiry_decision_reason ADD CONSTRAINT inquiry_decision_reason_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id);
 ALTER TABLE public.inquiry_gate ADD CONSTRAINT inquiry_gate_gate_key_fkey FOREIGN KEY (gate_key) REFERENCES inquiry_gate_required(gate_key);
 ALTER TABLE public.inquiry_gate ADD CONSTRAINT inquiry_gate_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_gate ADD CONSTRAINT inquiry_gate_workstream_id_fkey FOREIGN KEY (workstream_id) REFERENCES inquiry_workstream(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_matches ADD CONSTRAINT inquiry_matches_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_matches ADD CONSTRAINT inquiry_matches_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id);
 ALTER TABLE public.inquiry_requirement ADD CONSTRAINT inquiry_requirement_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_disposition_fkey FOREIGN KEY (disposition) REFERENCES scope_disposition_kind(disposition);
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_scope_component_fkey FOREIGN KEY (scope_component) REFERENCES scope_component(component);
-ALTER TABLE public.inquiry_scope_disposition ADD CONSTRAINT inquiry_scope_disposition_trade_key_fkey FOREIGN KEY (trade_key) REFERENCES mep_trade(trade_key);
+ALTER TABLE public.inquiry_revision ADD CONSTRAINT inquiry_revision_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_intake_id_fkey FOREIGN KEY (intake_id) REFERENCES inquiry_intake(id) ON DELETE SET NULL;
 ALTER TABLE public.inquiry_state ADD CONSTRAINT inquiry_state_source_key_fkey FOREIGN KEY (source_key) REFERENCES inquiry_state(conv_key) ON DELETE SET NULL;
 ALTER TABLE public.inquiry_supplier_brief ADD CONSTRAINT inquiry_supplier_brief_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_trade_key_fkey FOREIGN KEY (trade_key) REFERENCES mep_trade(trade_key);
 ALTER TABLE public.inquiry_trade_candidate ADD CONSTRAINT inquiry_trade_candidate_workstream_id_fkey FOREIGN KEY (workstream_id) REFERENCES inquiry_workstream(id);
-ALTER TABLE public.inquiry_trade_candidate_evidence ADD CONSTRAINT inquiry_trade_candidate_evidence_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES inquiry_trade_candidate(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_trade_clarification ADD CONSTRAINT inquiry_trade_clarification_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_workstream ADD CONSTRAINT inquiry_workstream_group_id_fkey FOREIGN KEY (group_id) REFERENCES inquiry_workstream_group(id) ON DELETE CASCADE;
 ALTER TABLE public.inquiry_workstream ADD CONSTRAINT inquiry_workstream_trade_key_fkey FOREIGN KEY (trade_key) REFERENCES mep_trade(trade_key);
@@ -13482,11 +14497,13 @@ ALTER TABLE public.inquiry_workstream_requirement ADD CONSTRAINT inquiry_workstr
 ALTER TABLE public.institutional_memory ADD CONSTRAINT institutional_memory_os_key_fkey FOREIGN KEY (os_key) REFERENCES operating_system(os_key);
 ALTER TABLE public.inv_items ADD CONSTRAINT inv_items_cogs_account_fkey FOREIGN KEY (cogs_account) REFERENCES gl_accounts(code);
 ALTER TABLE public.inv_items ADD CONSTRAINT inv_items_inventory_account_fkey FOREIGN KEY (inventory_account) REFERENCES gl_accounts(code);
+ALTER TABLE public.invite_variant_assignment ADD CONSTRAINT invite_variant_assignment_variant_key_fkey FOREIGN KEY (variant_key) REFERENCES invite_variant(variant_key);
 ALTER TABLE public.it_credential_rotation ADD CONSTRAINT it_credential_rotation_new_id_fkey FOREIGN KEY (new_id) REFERENCES internal_credential(id);
 ALTER TABLE public.it_credential_rotation ADD CONSTRAINT it_credential_rotation_old_id_fkey FOREIGN KEY (old_id) REFERENCES internal_credential(id);
 ALTER TABLE public.it_duty_schedule ADD CONSTRAINT it_duty_schedule_owner_seat_fk FOREIGN KEY (owner_seat) REFERENCES org_agents(agent_key);
 ALTER TABLE public.it_incident ADD CONSTRAINT it_incident_handoff_id_fkey FOREIGN KEY (handoff_id) REFERENCES agent_actions(id);
 ALTER TABLE public.it_incident ADD CONSTRAINT it_incident_playbook_class_fkey FOREIGN KEY (playbook_class) REFERENCES it_playbook(failure_class);
+ALTER TABLE public.it_incident ADD CONSTRAINT it_incident_same_cause_as_fkey FOREIGN KEY (same_cause_as) REFERENCES it_incident(id);
 ALTER TABLE public.it_model_consumer ADD CONSTRAINT it_model_consumer_owner_seat_fkey FOREIGN KEY (owner_seat) REFERENCES org_role(role_id);
 ALTER TABLE public.it_safe_fix_run ADD CONSTRAINT it_safe_fix_run_family_fkey FOREIGN KEY (family) REFERENCES it_safe_fix_family(family);
 ALTER TABLE public.kb_operational_alias ADD CONSTRAINT kb_operational_alias_catalog_num_fkey FOREIGN KEY (catalog_num) REFERENCES kb_operational_route(catalog_num) ON DELETE CASCADE;
@@ -13551,9 +14568,6 @@ ALTER TABLE public.org_role_identity ADD CONSTRAINT org_role_identity_agent_key_
 ALTER TABLE public.org_task_kind_handler ADD CONSTRAINT org_task_kind_handler_owner_seat_fkey FOREIGN KEY (owner_seat) REFERENCES org_role(role_id);
 ALTER TABLE public.org_tasks ADD CONSTRAINT org_tasks_assigned_agent_fkey FOREIGN KEY (assigned_agent) REFERENCES org_agents(agent_key);
 ALTER TABLE public.org_tasks ADD CONSTRAINT org_tasks_objective_id_fkey FOREIGN KEY (objective_id) REFERENCES department_objective(id) ON DELETE SET NULL;
-ALTER TABLE public.org_workflow_ownership ADD CONSTRAINT org_workflow_ownership_accountable_role_id_fkey FOREIGN KEY (accountable_role_id) REFERENCES org_role(role_id);
-ALTER TABLE public.org_workflow_step ADD CONSTRAINT org_workflow_step_accountable_role_id_fkey FOREIGN KEY (accountable_role_id) REFERENCES org_role(role_id);
-ALTER TABLE public.org_workflow_step ADD CONSTRAINT org_workflow_step_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES org_workflow_ownership(workflow_id) ON DELETE CASCADE;
 ALTER TABLE public.originator_close_record ADD CONSTRAINT originator_close_record_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.os_department ADD CONSTRAINT os_department_os_key_fkey FOREIGN KEY (os_key) REFERENCES operating_system(os_key);
 ALTER TABLE public.os_interface ADD CONSTRAINT os_interface_os_key_fkey FOREIGN KEY (os_key) REFERENCES operating_system(os_key);
@@ -13582,6 +14596,7 @@ ALTER TABLE public.questions ADD CONSTRAINT questions_inquiry_id_fkey FOREIGN KE
 ALTER TABLE public.questions ADD CONSTRAINT questions_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.quote_aspect_reading ADD CONSTRAINT quote_aspect_reading_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE;
 ALTER TABLE public.quote_committed_items ADD CONSTRAINT quote_committed_items_review_id_fkey FOREIGN KEY (review_id) REFERENCES quote_reviews(id) ON DELETE CASCADE;
+ALTER TABLE public.quote_figure_confirmation ADD CONSTRAINT quote_figure_confirmation_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.quote_quality_hold ADD CONSTRAINT quote_quality_hold_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE public.quote_review_messages ADD CONSTRAINT quote_review_messages_review_id_fkey FOREIGN KEY (review_id) REFERENCES quote_reviews(id) ON DELETE CASCADE;
 ALTER TABLE public.quote_review_request ADD CONSTRAINT quote_review_request_answered_message_id_fkey FOREIGN KEY (answered_message_id) REFERENCES quote_review_messages(id) ON DELETE SET NULL;
@@ -13599,8 +14614,12 @@ ALTER TABLE public.refunds ADD CONSTRAINT refunds_refund_decision_id_fkey FOREIG
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_topup_of_fkey FOREIGN KEY (topup_of) REFERENCES refunds(id);
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE SET NULL;
 ALTER TABLE public.regulations ADD CONSTRAINT regulations_supersedes_id_fkey FOREIGN KEY (supersedes_id) REFERENCES regulations(id);
+ALTER TABLE public.request_reveal_outcome ADD CONSTRAINT request_reveal_outcome_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
+ALTER TABLE public.request_reveal_outcome ADD CONSTRAINT request_reveal_outcome_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE;
 ALTER TABLE public.resilience_step ADD CONSTRAINT resilience_step_owner_seat_fk FOREIGN KEY (owner_seat) REFERENCES org_agents(agent_key);
 ALTER TABLE public.resource_pool ADD CONSTRAINT resource_pool_os_key_fkey FOREIGN KEY (os_key) REFERENCES operating_system(os_key);
+ALTER TABLE public.reveal_bill_to ADD CONSTRAINT reveal_bill_to_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE;
+ALTER TABLE public.reveal_contact_statement ADD CONSTRAINT reveal_contact_statement_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE;
 ALTER TABLE public.reveal_invoices ADD CONSTRAINT reveal_invoices_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE;
 ALTER TABLE public.review_pool ADD CONSTRAINT review_pool_model_id_fkey FOREIGN KEY (model_id) REFERENCES model_registry(model_id);
 ALTER TABLE public.review_route ADD CONSTRAINT review_route_owner_seat_fkey FOREIGN KEY (owner_seat) REFERENCES org_role(role_id);
@@ -13619,6 +14638,7 @@ ALTER TABLE public.screening_entry ADD CONSTRAINT screening_entry_run_id_fkey FO
 ALTER TABLE public.seat_deliberation_turn ADD CONSTRAINT seat_deliberation_turn_deliberation_id_fkey FOREIGN KEY (deliberation_id) REFERENCES seat_deliberation(id) ON DELETE CASCADE;
 ALTER TABLE public.seat_deliberation_turn ADD CONSTRAINT seat_deliberation_turn_reviews_turn_id_fkey FOREIGN KEY (reviews_turn_id) REFERENCES seat_deliberation_turn(id);
 ALTER TABLE public.seat_duty ADD CONSTRAINT seat_duty_owner_seat_fkey FOREIGN KEY (owner_seat) REFERENCES org_role(role_id);
+ALTER TABLE public.seat_duty_result ADD CONSTRAINT seat_duty_result_duty_fkey FOREIGN KEY (duty) REFERENCES seat_duty(duty);
 ALTER TABLE public.seat_duty_skip ADD CONSTRAINT seat_duty_skip_duty_fkey FOREIGN KEY (duty) REFERENCES seat_duty(duty) ON DELETE CASCADE;
 ALTER TABLE public.seat_exam_asked ADD CONSTRAINT seat_exam_asked_fix_id_fkey FOREIGN KEY (fix_id) REFERENCES seat_exam_fix(id);
 ALTER TABLE public.seat_exam_item ADD CONSTRAINT seat_exam_item_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
@@ -13626,6 +14646,7 @@ ALTER TABLE public.seat_knowledge_exam ADD CONSTRAINT seat_knowledge_exam_seat_f
 ALTER TABLE public.seat_knowledge_refresh ADD CONSTRAINT seat_knowledge_refresh_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.seat_knowledge_stale ADD CONSTRAINT seat_knowledge_stale_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.seat_lesson_cluster ADD CONSTRAINT seat_lesson_cluster_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES reasoning_knowledge_candidate(id);
+ALTER TABLE public.seat_order_turn ADD CONSTRAINT seat_order_turn_handoff_id_fkey FOREIGN KEY (handoff_id) REFERENCES seat_order_thread(handoff_id) ON DELETE CASCADE;
 ALTER TABLE public.seat_self_review ADD CONSTRAINT seat_self_review_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.seat_senior_contribution ADD CONSTRAINT seat_senior_contribution_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
 ALTER TABLE public.seat_senior_exam ADD CONSTRAINT seat_senior_exam_seat_fkey FOREIGN KEY (seat) REFERENCES org_role(role_id);
@@ -13641,7 +14662,7 @@ ALTER TABLE public.spec_alternative_offer ADD CONSTRAINT spec_alternative_offer_
 ALTER TABLE public.stalled_inquiry_rescue ADD CONSTRAINT stalled_inquiry_rescue_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE;
 ALTER TABLE public.stripe_dispute ADD CONSTRAINT stripe_dispute_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions(id);
 ALTER TABLE public.stripe_payout ADD CONSTRAINT stripe_payout_bank_line_fk FOREIGN KEY (bank_line_id) REFERENCES bank_statement_line(id);
-ALTER TABLE public.subcategory_agent_map ADD CONSTRAINT subcategory_agent_map_sub_slug_fkey FOREIGN KEY (sub_slug) REFERENCES catalog_subcategories(slug) ON DELETE CASCADE;
+ALTER TABLE public.supplier_account_closure ADD CONSTRAINT supplier_account_closure_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_availability ADD CONSTRAINT supplier_availability_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_beneficial_owner ADD CONSTRAINT supplier_beneficial_owner_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_capabilities ADD CONSTRAINT supplier_capabilities_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
@@ -13649,27 +14670,41 @@ ALTER TABLE public.supplier_capability_reading ADD CONSTRAINT supplier_capabilit
 ALTER TABLE public.supplier_catalog ADD CONSTRAINT supplier_catalog_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_collaboration ADD CONSTRAINT supplier_collaboration_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_collaboration_event ADD CONSTRAINT supplier_collaboration_event_founder_instruction_id_fkey FOREIGN KEY (founder_instruction_id) REFERENCES founder_instruction(id);
+ALTER TABLE public.supplier_contact_removal_notice ADD CONSTRAINT supplier_contact_removal_notice_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_due_checkouts ADD CONSTRAINT supplier_due_checkouts_due_id_fkey FOREIGN KEY (due_id) REFERENCES supplier_dues(id);
 ALTER TABLE public.supplier_due_payments ADD CONSTRAINT supplier_due_payments_due_id_fkey FOREIGN KEY (due_id) REFERENCES supplier_dues(id);
 ALTER TABLE public.supplier_lead_intake ADD CONSTRAINT supplier_lead_intake_inbound_id_fkey FOREIGN KEY (inbound_id) REFERENCES inbound_messages(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_lead_intake ADD CONSTRAINT supplier_lead_intake_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
+ALTER TABLE public.supplier_loss_reason ADD CONSTRAINT supplier_loss_reason_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id);
+ALTER TABLE public.supplier_member ADD CONSTRAINT supplier_member_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_onboarding ADD CONSTRAINT supplier_onboarding_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_opportunity_score ADD CONSTRAINT supplier_opportunity_score_inquiry_id_fkey FOREIGN KEY (inquiry_id) REFERENCES inquiries(id);
 ALTER TABLE public.supplier_opportunity_score ADD CONSTRAINT supplier_opportunity_score_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_own_word_reading ADD CONSTRAINT supplier_own_word_reading_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
+ALTER TABLE public.supplier_ownership_claim ADD CONSTRAINT supplier_ownership_claim_member_id_fkey FOREIGN KEY (member_id) REFERENCES supplier_member(id);
+ALTER TABLE public.supplier_ownership_transfer ADD CONSTRAINT supplier_ownership_transfer_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_performance ADD CONSTRAINT supplier_performance_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_product ADD CONSTRAINT supplier_product_catalog_id_fkey FOREIGN KEY (catalog_id) REFERENCES supplier_catalog(id);
 ALTER TABLE public.supplier_product ADD CONSTRAINT supplier_product_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_product_variant ADD CONSTRAINT supplier_product_variant_product_id_fkey FOREIGN KEY (product_id) REFERENCES supplier_product(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_public_name ADD CONSTRAINT supplier_public_name_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_quote_template ADD CONSTRAINT supplier_quote_template_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_referral ADD CONSTRAINT supplier_referral_referred_lead_id_fkey FOREIGN KEY (referred_lead_id) REFERENCES leads(id);
+ALTER TABLE public.supplier_referral ADD CONSTRAINT supplier_referral_referrer_lead_id_fkey FOREIGN KEY (referrer_lead_id) REFERENCES leads(id);
+ALTER TABLE public.supplier_referral_code ADD CONSTRAINT supplier_referral_code_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
 ALTER TABLE public.supplier_reply_followup ADD CONSTRAINT supplier_reply_followup_inbound_message_id_fkey FOREIGN KEY (inbound_message_id) REFERENCES inbound_messages(id);
 ALTER TABLE public.supplier_scorecard ADD CONSTRAINT supplier_scorecard_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_member_id_fkey FOREIGN KEY (member_id) REFERENCES supplier_member(id);
 ALTER TABLE public.supplier_screening_hit ADD CONSTRAINT supplier_screening_hit_run_id_fkey FOREIGN KEY (run_id) REFERENCES screening_run(id) ON DELETE SET NULL;
 ALTER TABLE public.supplier_service_question ADD CONSTRAINT supplier_service_question_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_strike_event ADD CONSTRAINT supplier_strike_event_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_strike_warning_retry ADD CONSTRAINT supplier_strike_warning_retry_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id);
+ALTER TABLE public.supplier_trade_correction ADD CONSTRAINT supplier_trade_correction_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_whatsapp_offer_declined ADD CONSTRAINT supplier_whatsapp_offer_declined_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supplier_whatsapp_optin ADD CONSTRAINT supplier_whatsapp_optin_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE public.supplier_whatsapp_optin_pending ADD CONSTRAINT supplier_whatsapp_optin_pending_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.supply_gap ADD CONSTRAINT supply_gap_brief_id_fkey FOREIGN KEY (brief_id) REFERENCES supply_recruitment_brief(id);
 ALTER TABLE public.support_case ADD CONSTRAINT support_case_category_fkey FOREIGN KEY (category) REFERENCES support_category(category);
 ALTER TABLE public.support_case ADD CONSTRAINT support_case_customer_profile_id_fkey FOREIGN KEY (customer_profile_id) REFERENCES support_customer_profile(id);
@@ -13700,7 +14735,6 @@ ALTER TABLE public.taxonomy_trade ADD CONSTRAINT taxonomy_trade_group_code_fkey 
 ALTER TABLE public.taxonomy_trade ADD CONSTRAINT taxonomy_trade_umbrella_code_fkey FOREIGN KEY (umbrella_code) REFERENCES taxonomy_trade(code) ON UPDATE CASCADE;
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_a_code_fkey FOREIGN KEY (a_code) REFERENCES taxonomy_trade(code);
 ALTER TABLE public.taxonomy_trade_adjacent ADD CONSTRAINT taxonomy_trade_adjacent_b_code_fkey FOREIGN KEY (b_code) REFERENCES taxonomy_trade(code);
-ALTER TABLE public.taxonomy_trade_code ADD CONSTRAINT taxonomy_trade_code_trade_code_fkey FOREIGN KEY (trade_code) REFERENCES taxonomy_trade(code) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE public.taxonomy_trade_proposal ADD CONSTRAINT taxonomy_trade_proposal_mapped_to_fkey FOREIGN KEY (mapped_to) REFERENCES taxonomy_trade(code);
 ALTER TABLE public.taxonomy_trade_proposal ADD CONSTRAINT taxonomy_trade_proposal_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE public.taxonomy_trade_service ADD CONSTRAINT taxonomy_trade_service_trade_code_fkey FOREIGN KEY (trade_code) REFERENCES taxonomy_trade(code) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -13726,6 +14760,7 @@ CREATE INDEX accountant_knowledge_emb_hnsw ON public.accountant_knowledge USING 
 CREATE INDEX accountant_knowledge_epi_idx ON public.accountant_knowledge USING btree (epistemic_status);
 CREATE INDEX accountant_knowledge_search_idx ON public.accountant_knowledge USING gin (search);
 CREATE INDEX accountant_knowledge_type_idx ON public.accountant_knowledge USING btree (record_type);
+CREATE INDEX accountant_reveal_payment_check_open_idx ON public.accountant_reveal_payment_check USING btree (opened_at) WHERE (resolved_at IS NULL);
 CREATE INDEX accountant_reveal_reconcile_item_open_idx ON public.accountant_reveal_reconcile_item USING btree (outcome) WHERE (resolved_at IS NULL);
 CREATE INDEX accountant_reveal_reconcile_run_reported_idx ON public.accountant_reveal_reconcile_run USING btree (reported_at DESC);
 CREATE INDEX accountant_weekly_report_undelivered_idx ON public.accountant_weekly_report USING btree (week_start DESC) WHERE (delivered_at IS NULL);
@@ -13761,7 +14796,6 @@ CREATE INDEX ai_cost_log_e2e_run_tag_idx ON public.ai_cost_log USING btree (e2e_
 CREATE UNIQUE INDEX ai_cost_log_generation_id_uidx ON public.ai_cost_log USING btree (generation_id) WHERE (generation_id IS NOT NULL);
 CREATE INDEX ai_cost_log_prompt_hash_idx ON public.ai_cost_log USING btree (prompt_hash, occurred_at) WHERE (prompt_hash IS NOT NULL);
 CREATE UNIQUE INDEX ai_trainer_snap_day ON public.ai_trainer_snapshots USING btree (snapshot_date);
-CREATE INDEX ai_usage_email_time_idx ON public.ai_usage USING btree (email, created_at);
 CREATE UNIQUE INDEX ap_bills_vendor_billno_uidx ON public.ap_bills USING btree (vendor_id, bill_no) WHERE ((bill_no IS NOT NULL) AND (status <> 'void'::text));
 CREATE INDEX arabic_outbound_hold_held_idx ON public.arabic_outbound_hold USING btree (created_at) WHERE (status = 'held'::text);
 CREATE UNIQUE INDEX artifact_review_bytes ON public.artifact_review USING btree (subject_type, subject_id, artifact_sha256, revision);
@@ -13771,12 +14805,10 @@ CREATE INDEX assistant_logs_e2e_run_tag_idx ON public.assistant_logs USING btree
 CREATE UNIQUE INDEX backup_prune_log_open_uidx ON public.backup_prune_log USING btree (day) WHERE ((mode = 'delete'::text) AND (storage_deleted_at IS NULL) AND (cancelled_at IS NULL));
 CREATE UNIQUE INDEX backup_prune_log_pass_uidx ON public.backup_prune_log USING btree (decided_for, day, mode);
 CREATE INDEX bank_statement_line_match_idx ON public.bank_statement_line USING btree (account, amount_aed, value_date);
-CREATE INDEX boq_fixture_run_recent_idx ON public.boq_fixture_run USING btree (fixture_id, ran_at DESC);
 CREATE UNIQUE INDEX brand_assets_filename_key ON public.brand_assets USING btree (filename);
 CREATE INDEX cad_read_jobs_customer ON public.cad_read_jobs USING btree (customer_id, created_at DESC);
+CREATE UNIQUE INDEX cad_read_jobs_one_open_pages_job ON public.cad_read_jobs USING btree (source_path) WHERE ((why = 'pages_need_time'::text) AND (status = ANY (ARRAY['queued'::text, 'running'::text])));
 CREATE INDEX cad_read_jobs_open ON public.cad_read_jobs USING btree (created_at) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]));
-CREATE INDEX category_keyword_slug_idx ON public.category_keyword USING btree (slug);
-CREATE UNIQUE INDEX category_keyword_uidx ON public.category_keyword USING btree (slug, pattern);
 CREATE INDEX ce_type_idx ON public.company_event USING btree (event_type, occurred_at DESC);
 CREATE INDEX ceo_approval_subject_idx ON public.ceo_approval USING btree (subject_kind, subject_id);
 CREATE INDEX ceo_command_state_idx ON public.ceo_command USING btree (state, received_at DESC);
@@ -13794,6 +14826,7 @@ CREATE UNIQUE INDEX ceo_invite_trade_priority_one_live ON public.ceo_invite_trad
 CREATE INDEX ceo_knowledge_emb_hnsw ON public.ceo_knowledge USING hnsw (embedding_gte vector_cosine_ops);
 CREATE INDEX ceo_knowledge_kind_idx ON public.ceo_knowledge USING btree (record_kind, domain);
 CREATE INDEX ceo_knowledge_search_idx ON public.ceo_knowledge USING gin (search);
+CREATE INDEX ceo_plan_bet_open ON public.ceo_plan_bet USING btree (status) WHERE (status = 'filed'::text);
 CREATE INDEX ceo_task_open_idx ON public.ceo_task USING btree (state, created_at) WHERE (state = ANY (ARRAY['open'::text, 'working'::text, 'blocked'::text]));
 CREATE INDEX channel_directive_actor_idx ON public.channel_directive USING btree (actor_type, actor_id, created_at DESC);
 CREATE UNIQUE INDEX company_charter_one_active ON public.company_charter USING btree (active) WHERE active;
@@ -13802,6 +14835,7 @@ CREATE INDEX company_review_ask_by_customer ON public.company_review_ask USING b
 CREATE UNIQUE INDEX company_review_ask_one_per_job ON public.company_review_ask USING btree (transaction_id);
 CREATE INDEX competitor_scan_latest ON public.competitor_scan USING btree (competitor_id, page_kind, requested_at DESC);
 CREATE INDEX complaint_tickets_open_idx ON public.complaint_tickets USING btree (respond_due) WHERE (status <> 'final_response'::text);
+CREATE UNIQUE INDEX complaint_tickets_source_key ON public.complaint_tickets USING btree (source_key) WHERE (source_key IS NOT NULL);
 CREATE INDEX content_drafts_status_idx ON public.content_drafts USING btree (status, id DESC);
 CREATE INDEX control_mode_active_idx ON public.control_mode_session USING btree (actor_email, expires_at DESC) WHERE (closed_at IS NULL);
 CREATE INDEX control_mode_audit_idx ON public.control_mode_audit USING btree (at DESC, actor_email);
@@ -13811,6 +14845,8 @@ CREATE INDEX cpo_cust_idx ON public.customer_phone_otps USING btree (customer_id
 CREATE INDEX customer_calls_customer_idx ON public.customer_calls USING btree (customer_id, started_at DESC);
 CREATE INDEX customer_calls_inquiry_idx ON public.customer_calls USING btree (inquiry_id);
 CREATE UNIQUE INDEX customer_kpi_snap_day ON public.customer_kpi_snapshots USING btree (snapshot_date);
+CREATE INDEX customer_referral_referrer_idx ON public.customer_referral USING btree (referrer_customer_id) WHERE (referrer_customer_id IS NOT NULL);
+CREATE INDEX customer_screening_hit_open_idx ON public.customer_screening_hit USING btree (customer_id) WHERE (status = 'open'::text);
 CREATE UNIQUE INDEX customer_support_data_request_one_open ON public.customer_support_data_request USING btree (lower(email), kind) WHERE (status = 'open'::text);
 CREATE UNIQUE INDEX customer_support_data_request_pdpl ON public.customer_support_data_request USING btree (pdpl_request_id) WHERE (pdpl_request_id IS NOT NULL);
 CREATE INDEX customer_support_voice_owed_due ON public.customer_support_voice_owed USING btree (created_at) WHERE (written_at IS NULL);
@@ -13820,7 +14856,12 @@ CREATE INDEX dead_letter_open_idx ON public.dead_letter USING btree (source, cre
 CREATE INDEX decision_review_request_open_idx ON public.decision_review_request USING btree (owner_seat) WHERE (status = 'open'::text);
 CREATE INDEX deliverability_test_recorded_idx ON public.deliverability_test USING btree (tested_at DESC) WHERE (class_rates IS NOT NULL);
 CREATE INDEX demand_search_at_idx ON public.demand_search USING btree (searched_at);
+CREATE INDEX demo_shadow_trace_inquiry_idx ON public.demo_shadow_trace USING btree (inquiry_id) WHERE (inquiry_id IS NOT NULL);
+CREATE INDEX demo_shadow_trace_keep_idx ON public.demo_shadow_trace USING btree (keep_until);
+CREATE INDEX demo_shadow_trace_quote_idx ON public.demo_shadow_trace USING btree (quote_id) WHERE (quote_id IS NOT NULL);
+CREATE INDEX demo_shadow_trace_tx_idx ON public.demo_shadow_trace USING btree (transaction_id) WHERE (transaction_id IS NOT NULL);
 CREATE INDEX department_objective_goal_idx ON public.department_objective USING btree (goal_key);
+CREATE INDEX doc_backups_entity_entity_id_idx ON public.doc_backups USING btree (entity, entity_id);
 CREATE INDEX doc_backups_gen_kind_ref_idx ON public.doc_backups USING btree (gen_kind, gen_ref);
 CREATE INDEX doc_reviews_status_idx ON public.doc_reviews USING btree (status, created_at DESC);
 CREATE UNIQUE INDEX document_kpi_snap_day ON public.document_kpi_snapshots USING btree (snapshot_date);
@@ -13840,9 +14881,14 @@ CREATE INDEX email_open_token_lead_idx ON public.email_open_token USING btree (l
 CREATE INDEX email_verifications_lookup_idx ON public.email_verifications USING btree (email, purpose, used_at, created_at DESC);
 CREATE INDEX employee_kpi_history_agent_idx ON public.employee_kpi_history USING btree (agent_key, measured_on DESC);
 CREATE UNIQUE INDEX employee_kpi_history_one_per_day ON public.employee_kpi_history USING btree (kpi_id, measured_on);
+CREATE INDEX engineer_session_request_queue ON public.engineer_session_request USING btree (status, created_at) WHERE (status = ANY (ARRAY['queued'::text, 'claimed'::text]));
+CREATE INDEX escalation_clock_due_idx ON public.escalation_clock USING btree (status_due_at) WHERE (state <> 'closed'::text);
+CREATE UNIQUE INDEX escalation_clock_one_live_per_subject ON public.escalation_clock USING btree (source_table, source_id) WHERE (state <> 'closed'::text);
 CREATE INDEX event_delivery_agent_idx ON public.event_delivery USING btree (agent_key, delivered_at DESC);
+CREATE UNIQUE INDEX event_subscription_one_owner ON public.event_subscription USING btree (event_type) WHERE owns;
 CREATE UNIQUE INDEX evolution_proposal_dedupe_idx ON public.evolution_proposal USING btree (trigger_kind, subject, change_class) WHERE (status = 'proposed'::text);
 CREATE INDEX exec_reports_officer ON public.exec_reports USING btree (officer, created_at DESC);
+CREATE INDEX expense_awaiting_document_open_idx ON public.expense_awaiting_document USING btree (awaits) WHERE (state = 'awaiting'::text);
 CREATE UNIQUE INDEX expense_entries_openrouter_day_uidx ON public.expense_entries USING btree (charged_on) WHERE (source = 'accountant:openrouter_daily'::text);
 CREATE INDEX expenses_next_due_idx ON public.expenses USING btree (next_due) WHERE active;
 CREATE UNIQUE INDEX feedback_one_per_case_kind ON public.feedback USING btree (case_id, kind) WHERE ((case_id IS NOT NULL) AND (kind IS NOT NULL));
@@ -13855,13 +14901,11 @@ CREATE INDEX founder_alerts_dedupe_idx ON public.founder_alerts USING btree (ded
 CREATE INDEX founder_directive_received_idx ON public.founder_directive USING btree (received_at DESC);
 CREATE INDEX founder_instruction_open_idx ON public.founder_instruction USING btree (said_at) WHERE (status = 'open'::text);
 CREATE INDEX founder_mail_policy_history_kind_valid_from ON public.founder_mail_policy_history USING btree (kind, valid_from DESC);
+CREATE UNIQUE INDEX gl_journal_one_entry_per_reveal_money_event ON public.gl_journal USING btree (source, source_ref) WHERE ((source = ANY (ARRAY['reveal_fee'::text, 'refund_paid'::text, 'dispute_withdrawn'::text, 'dispute_won'::text, 'dispute_fee'::text, 'dispute_fee_returned'::text])) AND (status <> 'void'::text));
 CREATE UNIQUE INDEX gl_journal_one_live_entry_per_bank_or_fee_line ON public.gl_journal USING btree (source, source_ref) WHERE ((source = ANY (ARRAY['owner_capital'::text, 'bank_interest'::text, 'bank_charge'::text, 'stripe_fee_bt'::text, 'stripe_fee_bt_test'::text])) AND (source_ref IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'posted'::text])));
 CREATE INDEX gl_prior_period_adjustment_posted_on ON public.gl_prior_period_adjustment USING btree (posted_on);
 CREATE INDEX graph_edges_dst ON public.graph_edges USING btree (dst_kind, dst_ref, rel);
 CREATE INDEX graph_edges_rel ON public.graph_edges USING btree (rel);
-CREATE UNIQUE INDEX handoff_contract_live_idem_idx ON public.handoff_contract USING btree (idempotency_key) WHERE (status = ANY (ARRAY['open'::text, 'accepted'::text, 'returned'::text]));
-CREATE INDEX handoff_contract_owner_idx ON public.handoff_contract USING btree (accountable_owner, status);
-CREATE INDEX handoff_contract_to_idx ON public.handoff_contract USING btree (to_dept, status, deadline);
 CREATE INDEX idx_agent_knowledge_key ON public.agent_knowledge USING btree (agent_key);
 CREATE INDEX idx_agent_memory_key ON public.agent_memory USING btree (agent_key, created_at DESC);
 CREATE INDEX idx_ap_bills_status ON public.ap_bills USING btree (status);
@@ -13902,8 +14946,6 @@ CREATE INDEX idx_leads_approval ON public.leads USING btree (approval_status);
 CREATE INDEX idx_leads_claimedby ON public.leads USING btree (lower(claimed_by));
 CREATE INDEX idx_leads_embedding_gte ON public.leads USING hnsw (embedding_gte vector_cosine_ops);
 CREATE INDEX idx_leads_invite_trades ON public.leads USING gin (invite_trades);
-CREATE INDEX idx_marketing_library_category ON public.marketing_library USING btree (category);
-CREATE INDEX idx_marketing_library_tsv ON public.marketing_library USING gin (tsv);
 CREATE INDEX idx_messages_customer_id ON public.messages USING btree (customer_id);
 CREATE INDEX idx_messages_supplier_id ON public.messages USING btree (supplier_id);
 CREATE INDEX idx_msg_inquiry ON public.messages USING btree (inquiry_id);
@@ -13948,7 +14990,15 @@ CREATE INDEX idx_user_roles_role ON public.user_roles USING btree (role);
 CREATE INDEX im_category_idx ON public.institutional_memory USING btree (category_slug);
 CREATE INDEX im_kind_idx ON public.institutional_memory USING btree (kind, occurred_at DESC);
 CREATE INDEX im_subject_idx ON public.institutional_memory USING btree (subject_type, subject_id);
+CREATE INDEX inbound_mail_queue_done ON public.inbound_mail_queue USING btree (finished_at) WHERE (status = 'done'::text);
+CREATE INDEX inbound_mail_queue_message_id ON public.inbound_mail_queue USING btree (message_id) WHERE (message_id IS NOT NULL);
+CREATE INDEX inbound_mail_queue_open ON public.inbound_mail_queue USING btree (next_attempt_at, id) WHERE (status = ANY (ARRAY['queued'::text, 'reading'::text]));
+CREATE UNIQUE INDEX inbound_mail_queue_provider_email_id_key ON public.inbound_mail_queue USING btree (provider_email_id);
+CREATE INDEX inbound_mail_queue_thread ON public.inbound_mail_queue USING btree (thread_key, id) WHERE (status = ANY (ARRAY['queued'::text, 'reading'::text]));
 CREATE UNIQUE INDEX inbound_messages_provider_email_id_key ON public.inbound_messages USING btree (provider_email_id) WHERE (provider_email_id IS NOT NULL);
+CREATE INDEX injection_attempt_customer ON public.injection_attempt USING btree (customer_id) WHERE (customer_id IS NOT NULL);
+CREATE INDEX injection_attempt_lead ON public.injection_attempt USING btree (lead_id) WHERE (lead_id IS NOT NULL);
+CREATE INDEX injection_attempt_sender_at ON public.injection_attempt USING btree (sender_key, at DESC);
 CREATE INDEX inquiries_project ON public.inquiries USING btree (project_id);
 CREATE INDEX inquiries_repeat_of_idx ON public.inquiries USING btree (repeat_of) WHERE (repeat_of IS NOT NULL);
 CREATE UNIQUE INDEX inquiries_rfq_no_key ON public.inquiries USING btree (rfq_no);
@@ -13961,7 +15011,6 @@ CREATE INDEX inquiry_intake_customer_idx ON public.inquiry_intake USING btree (c
 CREATE INDEX inquiry_intake_email_idx ON public.inquiry_intake USING btree (email);
 CREATE UNIQUE INDEX inquiry_intake_one_open_repeat ON public.inquiry_intake USING btree (customer_id, ((brief ->> 'repeat_of'::text))) WHERE ((status = 'ready'::text) AND (brief ? 'repeat_of'::text));
 CREATE INDEX inquiry_intake_status_idx ON public.inquiry_intake USING btree (status);
-CREATE INDEX inquiry_scope_disposition_group_idx ON public.inquiry_scope_disposition USING btree (group_id, trade_key, scope_component);
 CREATE INDEX inquiry_state_audit_group_idx ON public.inquiry_state_audit USING btree (group_id, at DESC);
 CREATE INDEX inquiry_state_intake_idx ON public.inquiry_state USING btree (intake_id) WHERE (intake_id IS NOT NULL);
 CREATE INDEX inquiry_state_party_recent_idx ON public.inquiry_state USING btree (party_key, updated_at DESC);
@@ -13970,13 +15019,18 @@ CREATE UNIQUE INDEX inquiry_trade_clarification_open_uidx ON public.inquiry_trad
 CREATE INDEX internal_credential_audit_at ON public.internal_credential_audit USING btree (at DESC);
 CREATE INDEX internal_credential_ctx_active ON public.internal_credential USING btree (context) WHERE active;
 CREATE UNIQUE INDEX internal_credential_hash_uq ON public.internal_credential USING btree (secret_hash);
+CREATE INDEX invite_brake_decision_actor_at ON public.invite_brake_decision USING btree (actor, decision, decided_at DESC);
 CREATE UNIQUE INDEX invite_brake_one_open ON public.invite_brake USING btree ((true)) WHERE (resumed_at IS NULL);
+CREATE INDEX invite_variant_assignment_variant ON public.invite_variant_assignment USING btree (variant_key);
+CREATE INDEX it_code_defect_queue_idx ON public.it_code_defect USING btree (severity, opened_at) WHERE (status = ANY (ARRAY['queued'::text, 'claimed'::text]));
 CREATE INDEX it_engineer_finding_open_idx ON public.it_engineer_finding USING btree (closed_at, blast) WHERE (closed_at IS NULL);
 CREATE INDEX it_engineer_knowledge_emb_hnsw ON public.it_engineer_knowledge USING hnsw (embedding_gte vector_cosine_ops);
 CREATE INDEX it_engineer_knowledge_epi_idx ON public.it_engineer_knowledge USING btree (epistemic_status);
 CREATE INDEX it_engineer_knowledge_search_idx ON public.it_engineer_knowledge USING gin (search);
 CREATE INDEX it_engineer_knowledge_type_idx ON public.it_engineer_knowledge USING btree (record_type);
+CREATE INDEX it_incident_cause_root_idx ON public.it_incident USING btree (cause_key, id DESC) WHERE (same_cause_as IS NULL);
 CREATE UNIQUE INDEX it_integration_external_cause_one_open ON public.it_integration_external_cause USING btree (integration) WHERE (closed_at IS NULL);
+CREATE UNIQUE INDEX it_route_failover_one_live_idx ON public.it_route_failover USING btree (task_class) WHERE (restored_at IS NULL);
 CREATE INDEX it_safe_fix_run_family_issue_idx ON public.it_safe_fix_run USING btree (family, issue_key, occurrence_started_at);
 CREATE INDEX it_watch_finding_open_idx ON public.it_watch_finding USING btree (severity, last_seen_at DESC) WHERE (status = 'open'::text);
 CREATE INDEX it_watch_tick_ran_at_idx ON public.it_watch_tick USING btree (ran_at DESC);
@@ -14099,6 +15153,7 @@ CREATE INDEX marketing_asset_review_sha ON public.marketing_asset_review USING b
 CREATE INDEX marketing_blog_topic_key ON public.marketing_blog_topic USING btree (topic_key, picked_at DESC);
 CREATE UNIQUE INDEX marketing_blog_topic_one_open ON public.marketing_blog_topic USING btree ((true)) WHERE (status = 'picked'::text);
 CREATE INDEX marketing_calendar_resend_decision_campaign ON public.marketing_calendar_resend_decision USING btree (campaign_id, id DESC);
+CREATE INDEX marketing_ceo_decision_subject ON public.marketing_ceo_decision USING btree (subject_kind, subject_ref, decided_at DESC);
 CREATE INDEX marketing_first_touch_post ON public.marketing_first_touch USING btree (post_id) WHERE (post_id IS NOT NULL);
 CREATE UNIQUE INDEX marketing_founder_request_one_per_message ON public.marketing_founder_request USING btree (message_id) WHERE ((message_id IS NOT NULL) AND (message_id <> ''::text));
 CREATE INDEX marketing_gap_recruitment_plan_trade_idx ON public.marketing_gap_recruitment_plan USING btree (trade, rank);
@@ -14128,7 +15183,7 @@ CREATE INDEX notifications_provider_message_id_idx ON public.notifications USING
 CREATE UNIQUE INDEX notifications_rating_request_uidx ON public.notifications USING btree (quote_id) WHERE ((type = 'rating_request'::text) AND (COALESCE(channel, 'email'::text) = 'email'::text));
 CREATE INDEX notifications_sending_claimed_at_idx ON public.notifications USING btree (claimed_at) WHERE (status = 'sending'::text);
 CREATE INDEX notifications_status_idx ON public.notifications USING btree (status, created_at);
-CREATE UNIQUE INDEX notifications_supplier_invite_once_uidx ON public.notifications USING btree (lower(btrim(to_email))) WHERE (type = 'supplier_invite'::text);
+CREATE UNIQUE INDEX notifications_supplier_invite_once_uidx ON public.notifications USING btree (lower(btrim(to_email))) WHERE ((type = 'supplier_invite'::text) AND ((status IS DISTINCT FROM 'cancelled'::text) OR (sent_at IS NOT NULL)));
 CREATE INDEX openrouter_meter_read_at_idx ON public.openrouter_meter USING btree (read_at DESC);
 CREATE INDEX ops_knowledge_category ON public.ops_knowledge USING btree (category_key) WHERE (category_key IS NOT NULL);
 CREATE INDEX ops_knowledge_dept_idx ON public.ops_knowledge USING btree (dept_key, record_type);
@@ -14160,6 +15215,7 @@ CREATE UNIQUE INDEX outreach_lead_uq ON public.outreach USING btree (lead_id) WH
 CREATE INDEX outreach_status_idx ON public.outreach USING btree (status, id DESC);
 CREATE INDEX phone_code_live ON public.phone_code USING btree (phone, purpose, created_at DESC) WHERE (used_at IS NULL);
 CREATE INDEX po_orders_customer_idx ON public.po_orders USING btree (customer_id) WHERE (customer_id IS NOT NULL);
+CREATE INDEX pool_event_class_at_idx ON public.pool_event_class USING btree (occurred_at);
 CREATE UNIQUE INDEX post_reveal_dispute_one_open_per_transaction ON public.post_reveal_dispute USING btree (transaction_id) WHERE (stage <> 'decided'::text);
 CREATE INDEX price_benchmark_category_idx ON public.price_benchmark USING btree (category) WHERE (source_kind <> 'gap'::text);
 CREATE UNIQUE INDEX price_benchmark_natural_key ON public.price_benchmark USING btree (category, source_kind, source_ref, unit, COALESCE(item, ''::text), COALESCE(low, ('-1'::integer)::numeric), COALESCE(high, ('-1'::integer)::numeric));
@@ -14191,7 +15247,8 @@ CREATE INDEX refund_event_quarantine_open_idx ON public.refund_event_quarantine 
 CREATE INDEX refund_ladder_evidence_tx_idx ON public.refund_ladder_evidence USING btree (transaction_id, step, id DESC);
 CREATE INDEX refunds_customer_idx ON public.refunds USING btree (customer_id);
 CREATE INDEX refunds_inquiry_idx ON public.refunds USING btree (inquiry_id);
-CREATE UNIQUE INDEX refunds_one_live_platform_refund_per_payment ON public.refunds USING btree (transaction_id) WHERE ((transaction_id IS NOT NULL) AND (topup_of IS NULL) AND (status <> ALL (ARRAY['failed'::text, 'rejected'::text, 'cancelled'::text])) AND (lower(COALESCE(requested_by, ''::text)) <> ALL (ARRAY['stripe_webhook'::text, 'stripe_dashboard'::text, 'stripe'::text])));
+CREATE UNIQUE INDEX refunds_one_live_overcharge_return_per_payment ON public.refunds USING btree (transaction_id) WHERE ((transaction_id IS NOT NULL) AND (reason_code = 'overcharge_return'::text) AND (status <> ALL (ARRAY['failed'::text, 'rejected'::text, 'cancelled'::text])));
+CREATE UNIQUE INDEX refunds_one_live_platform_refund_per_payment ON public.refunds USING btree (transaction_id) WHERE ((transaction_id IS NOT NULL) AND (topup_of IS NULL) AND (status <> ALL (ARRAY['failed'::text, 'rejected'::text, 'cancelled'::text])) AND (lower(COALESCE(requested_by, ''::text)) <> ALL (ARRAY['stripe_webhook'::text, 'stripe_dashboard'::text, 'stripe'::text])) AND (reason_code IS DISTINCT FROM 'overcharge_return'::text));
 CREATE INDEX refunds_status_idx ON public.refunds USING btree (status, created_at DESC);
 CREATE INDEX refunds_stripe_pi_idx ON public.refunds USING btree (stripe_payment_intent);
 CREATE INDEX refunds_transaction_idx ON public.refunds USING btree (transaction_id);
@@ -14199,11 +15256,16 @@ CREATE INDEX refunds_unreconciled_idx ON public.refunds USING btree (settled_at)
 CREATE INDEX regulations_cats ON public.regulations USING gin (categories);
 CREATE INDEX rehearsal_spend_reservation_tag_idx ON public.rehearsal_spend_reservation USING btree (e2e_run_tag, created_at);
 CREATE INDEX rehearsal_window_open_idx ON public.rehearsal_window USING btree (started_at, ended_at);
+CREATE INDEX request_reveal_outcome_inquiry_idx ON public.request_reveal_outcome USING btree (inquiry_id);
+CREATE INDEX reveal_contact_statement_tx_idx ON public.reveal_contact_statement USING btree (transaction_id, said_at DESC);
 CREATE INDEX reveal_invoices_bucket_path_idx ON public.reveal_invoices USING btree (bucket, path);
+CREATE UNIQUE INDEX reveal_invoices_invoice_no_key ON public.reveal_invoices USING btree (invoice_no) WHERE (invoice_no IS NOT NULL);
 CREATE INDEX review_chain_subject_idx ON public.review_chain USING btree (subject_type, subject_id, id);
 CREATE UNIQUE INDEX review_hold_one_open ON public.review_hold USING btree (task_class, COALESCE(fn, ''::text), counterpart_model) WHERE (closed_at IS NULL);
 CREATE UNIQUE INDEX reviews_one_per_job ON public.reviews USING btree (supplier_id, inquiry_id, customer_id);
+CREATE INDEX rfq_clarification_customer_open_idx ON public.rfq_clarification USING btree (reply_by) WHERE ((asked_by = 'customer'::text) AND (answered_at IS NULL));
 CREATE INDEX rfq_clarification_inquiry_idx ON public.rfq_clarification USING btree (inquiry_id, asked_at);
+CREATE INDEX rfq_clarification_open_question_idx ON public.rfq_clarification USING btree (asked_at) WHERE ((kind = 'question'::text) AND (answered_at IS NULL));
 CREATE INDEX rfq_clarification_supplier_idx ON public.rfq_clarification USING btree (supplier_id, asked_at) WHERE (supplier_id IS NOT NULL);
 CREATE INDEX rl_hits_k_at ON public.rl_hits USING btree (k, at);
 CREATE INDEX routine_change_log_object_at ON public.routine_change_log USING btree (object_identity, at DESC);
@@ -14239,6 +15301,10 @@ CREATE INDEX seat_knowledge_exam_item ON public.seat_knowledge_exam USING btree 
 CREATE INDEX seat_knowledge_exam_seat_graded ON public.seat_knowledge_exam USING btree (seat, graded_at);
 CREATE INDEX seat_knowledge_stale_open ON public.seat_knowledge_stale USING btree (seat, quarter) WHERE (resolved_at IS NULL);
 CREATE INDEX seat_knowledge_stale_unfiled ON public.seat_knowledge_stale USING btree (quarter, flagged_at, item_key) WHERE (held_id IS NULL);
+CREATE INDEX seat_order_thread_by_thread ON public.seat_order_thread USING btree (thread_id);
+CREATE INDEX seat_order_thread_open ON public.seat_order_thread USING btree (state, next_check_at) WHERE (state <> 'closed'::text);
+CREATE UNIQUE INDEX seat_order_turn_by_held ON public.seat_order_turn USING btree (held_id) WHERE (held_id IS NOT NULL);
+CREATE INDEX seat_order_turn_by_thread ON public.seat_order_turn USING btree (thread_id, id);
 CREATE INDEX security_advisor_baseline_new_idx ON public.security_advisor_baseline USING btree (in_baseline, cleared_at);
 CREATE UNIQUE INDEX security_events_fingerprint_uq ON public.security_events USING btree (fingerprint);
 CREATE INDEX security_events_idx ON public.security_events USING btree (created_at DESC);
@@ -14254,19 +15320,40 @@ CREATE INDEX spec_alternative_offer_open_idx ON public.spec_alternative_offer US
 CREATE UNIQUE INDEX spec_backlog_spec_ref_uidx ON public.spec_backlog USING btree (spec_ref) WHERE (spec_ref IS NOT NULL);
 CREATE INDEX spec_backlog_status_idx ON public.spec_backlog USING btree (status, priority);
 CREATE INDEX stalled_inquiry_rescue_open_idx ON public.stalled_inquiry_rescue USING btree (flagged_at) WHERE (cleared_at IS NULL);
-CREATE INDEX subcategory_agent_map_agent_idx ON public.subcategory_agent_map USING btree (agent_slug);
+CREATE INDEX subject_link_key_idx ON public.subject_link USING btree (key, src, src_id);
+CREATE INDEX supplier_account_closure_lead_idx ON public.supplier_account_closure USING btree (lead_id, proposed_at DESC);
 CREATE UNIQUE INDEX supplier_beneficial_owner_once ON public.supplier_beneficial_owner USING btree (lead_id, lower(btrim(full_name)));
 CREATE INDEX supplier_collaboration_event_by_lead ON public.supplier_collaboration_event USING btree (lead_id, created_at);
+CREATE UNIQUE INDEX supplier_coverage_target_live ON public.supplier_coverage_target USING btree (trade, emirate) WHERE (status <> 'retired'::text);
+CREATE INDEX supplier_demand_signal_created_idx ON public.supplier_demand_signal USING btree (created_at DESC);
 CREATE INDEX supplier_document_cache_supplier_time_idx ON public.supplier_document_cache USING btree (supplier_id, created_at);
 CREATE INDEX supplier_due_payments_due_id_idx ON public.supplier_due_payments USING btree (due_id, paid_on);
 CREATE UNIQUE INDEX supplier_dues_stripe_session_key ON public.supplier_dues USING btree (stripe_session_id) WHERE (stripe_session_id IS NOT NULL);
 CREATE UNIQUE INDEX supplier_kpi_snap_day ON public.supplier_kpi_snapshots USING btree (snapshot_date);
+CREATE INDEX supplier_member_lead_idx ON public.supplier_member USING btree (lead_id) WHERE (status = ANY (ARRAY['invited'::text, 'active'::text, 'screening'::text]));
+CREATE UNIQUE INDEX supplier_member_one_company_uq ON public.supplier_member USING btree (email) WHERE (status = ANY (ARRAY['invited'::text, 'active'::text, 'screening'::text]));
+CREATE UNIQUE INDEX supplier_ownership_claim_one_live_per_company ON public.supplier_ownership_claim USING btree (lead_id) WHERE (state = ANY (ARRAY['open'::text, 'waiting_claimant'::text, 'approved_waiting'::text]));
+CREATE INDEX supplier_ownership_claim_state_idx ON public.supplier_ownership_claim USING btree (state, effective_at);
+CREATE INDEX supplier_ownership_transfer_lead_idx ON public.supplier_ownership_transfer USING btree (lead_id, created_at DESC);
 CREATE INDEX supplier_public_name_norm ON public.supplier_public_name USING btree (norm);
+CREATE INDEX supplier_referral_referrer_idx ON public.supplier_referral USING btree (referrer_lead_id);
+CREATE INDEX supplier_reply_same_day_owed ON public.supplier_reply_same_day USING btree (due_by) WHERE (state = 'owed'::text);
 CREATE INDEX supplier_response_watch_open_idx ON public.supplier_response_watch USING btree (opened_at) WHERE ((first_response_at IS NULL) AND (closed_at IS NULL));
+CREATE INDEX supplier_screening_hit_member_idx ON public.supplier_screening_hit USING btree (member_id) WHERE (member_id IS NOT NULL);
+CREATE UNIQUE INDEX supplier_screening_hit_one_per_entry_and_person_uq ON public.supplier_screening_hit USING btree (lead_id, entry_source, entry_reference, field, member_id) NULLS NOT DISTINCT;
+CREATE INDEX supplier_screening_hit_open_idx ON public.supplier_screening_hit USING btree (lead_id) WHERE (status = 'open'::text);
 CREATE INDEX supplier_service_question_supplier ON public.supplier_service_question USING btree (supplier_id, status);
+CREATE UNIQUE INDEX supplier_strike_event_one_not_counted_per_request ON public.supplier_strike_event USING btree (lead_id, inquiry_id) WHERE (kind = 'not_counted'::text);
 CREATE UNIQUE INDEX supplier_strike_event_one_per_request ON public.supplier_strike_event USING btree (lead_id, inquiry_id) WHERE (kind = 'strike'::text);
+CREATE UNIQUE INDEX supplier_strike_event_one_withdrawal_per_request ON public.supplier_strike_event USING btree (lead_id, inquiry_id) WHERE (kind = 'withdrawn'::text);
+CREATE INDEX supplier_strike_warning_retry_lead_idx ON public.supplier_strike_warning_retry USING btree (lead_id, created_at DESC);
+CREATE UNIQUE INDEX supplier_trade_correction_one_open ON public.supplier_trade_correction USING btree (supplier_id) WHERE (status = 'proposed'::text);
 CREATE INDEX supplier_voice_note_supplier_recent ON public.supplier_voice_note USING btree (supplier_id, created_at DESC);
 CREATE INDEX supplier_whatsapp_consent_ask_phone_idx ON public.supplier_whatsapp_consent_ask USING btree (phone, asked_at DESC);
+CREATE INDEX supplier_whatsapp_offer_declined_lead_idx ON public.supplier_whatsapp_offer_declined USING btree (lead_id, declined_at DESC);
+CREATE INDEX supplier_whatsapp_optin_code_miss_phone_idx ON public.supplier_whatsapp_optin_code_miss USING btree (phone, at DESC);
+CREATE INDEX supplier_whatsapp_optin_pending_lead_idx ON public.supplier_whatsapp_optin_pending USING btree (lead_id, created_at DESC);
+CREATE INDEX supplier_whatsapp_optin_pending_open_idx ON public.supplier_whatsapp_optin_pending USING btree (code_sha) WHERE (closed_at IS NULL);
 CREATE INDEX supplier_whatsapp_optin_phone_idx ON public.supplier_whatsapp_optin USING btree (phone);
 CREATE INDEX support_case_category_opened_idx ON public.support_case USING btree (category, opened_at);
 CREATE INDEX support_case_profile_open_idx ON public.support_case USING btree (customer_profile_id) WHERE (state <> 'closed'::text);
@@ -14276,6 +15363,8 @@ CREATE INDEX support_customer_profile_email_idx ON public.support_customer_profi
 CREATE INDEX support_customer_profile_phone_idx ON public.support_customer_profile USING btree (phone_tail);
 CREATE INDEX support_document_intake_lead_idx ON public.support_document_intake USING btree (lead_id, received_at DESC);
 CREATE INDEX support_document_intake_unattached_idx ON public.support_document_intake USING btree (received_at DESC) WHERE (NOT attached);
+CREATE INDEX support_fault_report_issue_idx ON public.support_fault_report USING btree (issue_key) WHERE (told_at IS NULL);
+CREATE INDEX support_fault_report_lead_idx ON public.support_fault_report USING btree (lead_id) WHERE ((told_at IS NULL) AND (lead_id IS NOT NULL));
 CREATE INDEX support_identity_challenge_open_idx ON public.support_identity_challenge USING btree (sender_ref, created_at DESC) WHERE (consumed_at IS NULL);
 CREATE INDEX support_knowledge_emb_hnsw ON public.support_knowledge USING hnsw (embedding_gte vector_cosine_ops);
 CREATE INDEX support_knowledge_kind_idx ON public.support_knowledge USING btree (record_kind);
@@ -14311,5 +15400,4 @@ CREATE INDEX wa_inbound_seen_first_seen_idx ON public.wa_inbound_seen USING btre
 CREATE INDEX wa_messages_from_created_idx ON public.wa_messages USING btree (wa_from, created_at);
 CREATE INDEX wa_sender_quality_reading_read_at_idx ON public.wa_sender_quality_reading USING btree (read_at DESC);
 CREATE INDEX wa_turn_conv ON public.wa_turn USING btree (conversation_id, at DESC);
-CREATE INDEX yello_email_idx ON public.yello_staging USING btree (email);
 
