@@ -1,6 +1,6 @@
 # Retired checks
 
-Seventy-eight checks whose **subject was deleted**, kept for reading. Nothing runs them: the runner
+Seventy-nine checks whose **subject was deleted**, kept for reading. Nothing runs them: the runner
 (`scripts/checks/run.mjs`) only executes `*.test.mjs` / `*.test.ts`, no workflow names them, and no
 live file imports them. Moved here from `scripts/checks/` on 22 Sep 2026 (founder instruction 642) so
 that the folder of live gates holds only live gates; 3 more that had been retired in place since
@@ -100,3 +100,4 @@ The reason column is the file's own header, shortened.
 | `a_seat_is_never_reviewed_by_a_model_of_its_own_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: the gateway routes a review through fn_ai_route_review_for and a seat is never reviewed by a model of its own vendor family. |
 | `every_review_has_a_reviewer_of_another_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: every reviewer pair holds a model outside the author's vendor family, so think() can cross-check every high-stakes answer. |
 | `no_review_class_can_route_to_its_authors_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: no review class (model_policy.reviews_class) can route to its author's vendor family. |
+| `the_registry_prices_are_the_catalogue_s_prices.RETIRED.mjs` | RETIRED 1 December 2026 — its subject was deleted: the daily sync of the model registry from OpenRouter's catalogue (fn_model_catalogue_sync, dropped when the OpenRouter account was cancelled, founder ledger 1745). Anthropic's prices are entered in model_rate by hand from its price table. |

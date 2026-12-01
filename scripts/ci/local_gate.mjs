@@ -137,7 +137,6 @@ const STEPS = [
   ['fn-owner', 'parity', 'every deployed function has exactly one owner', 'node scripts/checks/every_deployed_function_has_an_owner.mjs', { prod: true }],
   ['duty-clock', 'parity', 'complaints, short quotes, reveals and support replies each run on a clock', 'node --test scripts/checks/every_duty_has_an_owner_and_a_clock.test.mjs', { prod: true }],
   ['model-matrix', 'parity', 'every model class has a seat and a route in the founder\'s matrix', 'node --test scripts/checks/every_model_class_is_on_the_founders_matrix.test.mjs', { prod: true, env: { MATRIX_REQUIRE_LIVE: '1' } }],
-  ['registry-sync', 'parity', 'the model catalogue sync is fresh and its rule holds', 'node --test scripts/checks/the_registry_prices_are_the_catalogue_s_prices.test.mjs', { prod: true, env: { REGISTRY_SYNC_REQUIRE_LIVE: '1' } }],
   ['manifest', 'parity', 'one canonical file per routine, and it is what is deployed', 'node scripts/checks/canonical_routine_manifest.mjs --all', { prod: true, env: { QD_REQUIRE_GIT_HISTORY: '1' } }],
   ['deploy-parity', 'parity (daily)', 'every deployed edge function runs what main says', 'node scripts/verify_deploy_parity.mjs --all', { prod: true, daily: true }],
   ['export', 'parity', 'the schema export matches the committed schema', 'node scripts/checks/export_from_either_source_is_identical.mjs', { prod: true }],
