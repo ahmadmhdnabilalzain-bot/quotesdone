@@ -199,7 +199,7 @@ try {
   const box = p2.locator('#qd-intake-input'); await box.waitFor({ state: 'visible', timeout: 20000 });
   const answers = ['We need 40 aluminium windows supplied and installed for a private villa in Dubai Marina. Sizes 1200 x 1500 mm, double glazed, powder coated white.',
     'Installation is required, including removal of the old windows. We need a 2 year warranty covering materials and workmanship.',
-    'Materials: thermal break aluminium frames, double glazed 6-12-6 glass, powder coated RAL 9016. Delivery needed by 30 November 2026.',
+    `Materials: thermal break aluminium frames, double glazed 6-12-6 glass, powder coated RAL 9016. Delivery needed by ${new Date(Date.now() + 75 * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
     'Ground and first floor, direct vehicle access, no crane needed. Budget is open.', 'Please proceed with these details.', 'Yes, that is correct.'];
   let status = null, turns = 0; const deadline = Date.now() + 5 * 60 * 1000;
   const ask = async (act) => { const [r] = await Promise.all([p2.waitForResponse((x) => x.url().includes('/functions/v1/inquiry_intake'), { timeout: 90000 }).catch(() => null), act()]); turns++; const j = r ? await r.json().catch(() => ({})) : {}; status = j.status ?? status; };
