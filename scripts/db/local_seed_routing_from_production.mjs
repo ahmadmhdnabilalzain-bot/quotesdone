@@ -2,7 +2,8 @@
 // THE ROUTING AND POLICY TABLES, COPIED FROM PRODUCTION INTO THE LOCAL DATABASE (it_engineer, 1 Dec 2026).
 // The matrix check (scripts/checks/every_model_class_is_on_the_founders_matrix.test.mjs) replays the pending model files on the local database and
 // then reads the model routing tables; the mirror carries no rows, so on a database built from nothing it found no class and no route and failed
-// on every case. These eleven tables are reference data (a few hundred rows in all, no customer data, no secret): the model registry and its
+// on every case. These twelve tables are reference data (a few hundred rows in all, no customer data, no secret): the failure classes a tripped breaker
+// names (llm_route_health.opened_class is a foreign key to them; without the rows the breaker-trip tests failed 1 Dec 2026), the model registry and its
 // prices, each class's route, the fallback chains, the seats' catch-alls, the review pool, the route health, the handoff kinds and the decision policy.
 // READ-ONLY on production (one SELECT per table, through scripts/lib/db.mjs and the management token); every write goes to the local cluster.
 //   node scripts/db/local_pg16.mjs start && node scripts/db/local_seed_routing_from_production.mjs
@@ -13,7 +14,7 @@ import { sql } from '../lib/db.mjs';
 const DIR = process.env.QD_LOCAL_PG_DIR || '/tmp/pg-qd';
 const PORT = process.env.QD_LOCAL_PG_PORT || '55433';
 const BIN = process.env.QD_PG_BIN || '/usr/lib/postgresql/16/bin';
-const TABLES = ['model_fallback_chain', 'it_model_consumer', 'seat_handoff_kind', 'fn_task_class', 'model_registry', 'model_rate', 'model_policy',
+const TABLES = ['llm_failure_class', 'model_fallback_chain', 'it_model_consumer', 'seat_handoff_kind', 'fn_task_class', 'model_registry', 'model_rate', 'model_policy',
   'model_policy_by_identity', 'review_pool', 'llm_route_health', 'decision_policy'];
 const psql = (input) => spawnSync(join(BIN, 'psql'), ['-X', '-q', '-v', 'ON_ERROR_STOP=0', '-h', DIR, '-p', PORT, '-U', 'postgres', '-d', 'postgres'], { input, encoding: 'utf8' });
 const esc = (x) => String(x).replace(/'/g, "''");

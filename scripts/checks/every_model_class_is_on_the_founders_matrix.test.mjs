@@ -46,11 +46,20 @@ const touchesPolicy = (n) => /update\s+public\.model_policy|insert\s+into\s+publ
 function prPolicyFiles() {
   return branchAddedFiles({ cwd: REPO }).map((f) => f.replace(/^scripts\/sql\//, '')).filter((n) => n !== PROBE && existsSync(join(SQL, n)) && touchesPolicy(n));
 }
+// A PENDING PROBE IS NOT A CHANGE (it_engineer, 1 Dec 2026). A pending note that opens "A PROBE" belongs to a file that is
+// never applied: it plants its own fixture rows (the_it_engineer_repairs_a_registration_and_learns_probe.sql inserts
+// model_policy rows for document_extraction) and ends in its OWN `raise exception 'CHK<<...>>'`. Replayed ahead of the matrix
+// probe it raised first, so this check read ITS verdict (an IT-engineer defect report, 12 of 14 tests red since the
+// parity job was switched on) instead of the matrix's. Only a file a merge or an eval-gated apply could put on production
+// is replayed. The same "A PROBE" opening is what a_busy_or_paused_supplier_is_skipped_... and the other probe checks assert.
+const noteOf = (n) => join(SQL, 'pending', n.replace(/\.sql$/, '.txt'));
+const isPendingProbe = (n) => existsSync(noteOf(n)) && /^A PROBE\b/.test(readFileSync(noteOf(n), 'utf8'));
 // pending change files that touch model_policy: what this PR, or a later eval-gated apply, puts on production
 function pendingPolicyFiles() {
   return readdirSync(join(SQL, 'pending'))
     .map((n) => n.replace(/\.txt$/, '.sql'))
     .filter((n) => n !== PROBE && existsSync(join(SQL, n)))
+    .filter((n) => !isPendingProbe(n))
     .filter(touchesPolicy)
     .sort();
 }
@@ -76,6 +85,13 @@ const probe = () => readFileSync(join(SQL, PROBE), 'utf8');
 test('a management token is present where the matrix must be verified',
   { skip: process.env.MATRIX_REQUIRE_LIVE !== '1' && 'no MATRIX_REQUIRE_LIVE: the parity job verifies it' }, () => {
   assert.ok(token(), 'SUPABASE_ACCESS_TOKEN is missing: the matrix was NOT verified');
+});
+
+// Prevented by this test: the replay holds no pending probe. Break it once by deleting the isPendingProbe filter above:
+// the_it_engineer_repairs_a_registration_and_learns_probe.sql is replayed again and this fails naming it.
+test('the replay holds no file whose pending note says it is a probe', () => {
+  const probes = replayed().filter(isPendingProbe);
+  assert.deepEqual(probes, [], `a probe is never applied, so it must not be replayed as a change: ${probes.join(', ')}`);
 });
 
 test('every active model class has a seat and runs its route (pending model files replayed)', { skip: !token() }, async () => {
