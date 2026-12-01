@@ -1,3 +1,8 @@
+// RETIRED 1 December 2026 -- with its subject, not softened to green (founder ledger 1755: "cancel the reviewer function totally").
+// Subject: every reviewer pair holds a model outside the author's vendor family, so think() can cross-check every high-stakes answer. Every author is on Claude and OpenRouter is being cancelled, so no model of another vendor family exists;
+// ai_gateway/handle.ts sets INDEPENDENT_REVIEW = false and model_policy.reviews_class is emptied. Nothing runs this file.
+// It comes back, moved out and renamed *.test.mjs, only if independent review is restored.
+//
 // EVERY REVIEW HAS A REVIEWER OF ANOTHER FAMILY (ceo, 19 Oct 2026).
 //
 // think() cross-checks every high-stakes answer with a model of ANOTHER family (verify -> knowledge_validation, or the

@@ -60,17 +60,16 @@ Deno.test('a call that names no effort: the class effort reaches the provider an
   assertStringIncludes(r.because.at(-1)!, ' | effort sent: high');
 });
 
-Deno.test("a caller's low on a conversation class is sent as low; a low on a deciding class is raised to high", async () => {
-  const conv = await call('customer_communication', 'low');
-  assertEquals(conv.sentEffort, 'low');
-  assertStringIncludes(conv.because.at(-1)!, ' | effort sent: low');
-  const dec = await call('quote_comparison', 'low');
-  assertEquals(dec.sentEffort, 'high');
-  assertStringIncludes(dec.because.at(-1)!, ' | effort sent: high');
+Deno.test("ledger 1747 (1 Dec 2026): whatever effort a caller asks, on any class, the provider is sent high, and the row says so", async () => {
+  for (const [cls, asked] of [['customer_communication', 'low'], ['quote_comparison', 'low'], ['conversation_reply', 'medium'], ['intent_detection', 'low']] as const) {
+    const r = await call(cls, asked);
+    assertEquals(r.sentEffort, 'high', cls + ' asked ' + asked);
+    assertStringIncludes(r.because.at(-1)!, ' | effort sent: high');
+  }
 });
 
 Deno.test('a failed attempt carries the effort it was sent with', async () => {
   const r = await call('internal_judgement', 'medium', true);
-  assertEquals(r.sentEffort, 'medium');
-  assertEquals(r.because.length > 0 && r.because.every((b) => b.includes(' | effort sent: medium') || !b.includes('FAILED ATTEMPT')), true, JSON.stringify(r.because));
+  assertEquals(r.sentEffort, 'high');
+  assertEquals(r.because.length > 0 && r.because.every((b) => b.includes(' | effort sent: high') || !b.includes('FAILED ATTEMPT')), true, JSON.stringify(r.because));
 });

@@ -1,3 +1,8 @@
+// RETIRED 1 December 2026 -- with its subject, not softened to green (founder ledger 1755: "cancel the reviewer function totally").
+// Subject: a contested automated decision is reviewed by the seat that owns it, on a model of another family than the author. Every author is on Claude and OpenRouter is being cancelled, so no model of another vendor family exists;
+// ai_gateway/handle.ts sets INDEPENDENT_REVIEW = false and model_policy.reviews_class is emptied. Nothing runs this file.
+// It comes back, moved out and renamed *.test.mjs, only if independent review is restored.
+//
 // A CONTESTED AUTOMATED DECISION GOES TO THE SEAT THAT OWNS THE DECISION (ledger 1152, 19 Oct 2026, seat ceo).
 //
 // WHAT FAILS IF THE CAUSE RETURNS
@@ -21,10 +26,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { replaySql } from '../lib/safe_replay.mjs';
-import { functionSource } from '../lib/function_sources.mjs';
+import { replaySql } from '../../lib/safe_replay.mjs';
+import { functionSource } from '../../lib/function_sources.mjs';
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(REPO, p), 'utf8');
 const FILE = 'scripts/sql/a_contested_decision_is_reviewed_by_the_seat_that_owns_it_on_another_model_family.sql';
 const PROBE = FILE.replace(/\.sql$/, '_probe.sql');

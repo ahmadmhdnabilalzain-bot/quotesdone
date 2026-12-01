@@ -24,6 +24,7 @@ Where to paste:
 A session does not need these keys, because the deployed functions read them where they are:
 - **`public.app_secrets`:** 278 keys, including:
   - `openrouter_api_key`
+  - `anthropic_api_key` (1 Dec 2026: the Claude API credit key, read by `ai_gateway`; see [anthropic-direct.md](anthropic-direct.md))
   - `stripe_*`, `resend_*`, `twilio_*`, `dropbox_*`, `meta_*`
   - `vercel_token`, `github_token`
   - every `cred_fn_*` / `cred_cron_*`

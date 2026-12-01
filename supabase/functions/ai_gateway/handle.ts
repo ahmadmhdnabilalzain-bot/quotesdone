@@ -18,6 +18,7 @@ import { CACHE_MIN_CHARS, J, admin, embed, rpcSafe, sec, sha256, type Msg } from
 import { selfReportedConfidence } from './confidence.ts';
 import type { Body } from './body.ts';
 import { inferCaps, loadSupportedParams, supportedParams } from './payload.ts';
+import { NotExpressible, callAnthropic, directOk, noProviderResponse } from './anthropic_direct.ts';
 
 export async function handle(req: Request): Promise<Response> {
   const t0 = Date.now();
@@ -117,9 +118,15 @@ export async function handle(req: Request): Promise<Response> {
     // seat_deliberation_* class without counterpart_model is refused: independence cannot be proved.
     // (scripts/sql/a_seat_is_never_reviewed_by_a_model_of_its_own_family.sql)
     // One set of authors is one string everywhere (route, log tag, hold): trimmed, de-duplicated, sorted.
-    const counterpart = typeof body.counterpart_model === 'string' && body.counterpart_model.trim()
+    // INDEPENDENT REVIEW IS CANCELLED (founder, 1 Dec 2026, ledger 1755: "cancel the reviewer function totally"). Every author is on Claude and
+    // OpenRouter is being cancelled, so no model from another vendor family exists to review anything. With the switch false a request that
+    // names counterpart_model is routed like any other call (its class's own pair), nothing is refused for naming no author, and no hold is
+    // recorded. The verification calls themselves (identity_redaction_verify, drawing_boq_confirm, knowledge_validation ...) still run, on the
+    // class's own model. To restore the rule, set it true AND give the router a non-Claude reviewer again.
+    const INDEPENDENT_REVIEW = false as boolean;
+    const counterpart = INDEPENDENT_REVIEW && typeof body.counterpart_model === 'string' && body.counterpart_model.trim()
       ? [...new Set(body.counterpart_model.split(',').map((x) => x.trim()).filter(Boolean))].sort().join(',') || null : null;
-    if (!counterpart && /^seat_deliberation_/.test(String(body.task_class ?? ''))) {
+    if (INDEPENDENT_REVIEW && !counterpart && /^seat_deliberation_/.test(String(body.task_class ?? ''))) {
       return J({ ok: false, used_llm: false, outcome: 'review_needs_counterpart',
                  error: 'a seat_deliberation review must name counterpart_model, the model the author wrote on', cost_usd: 0 }, 400);
     }
@@ -153,7 +160,7 @@ export async function handle(req: Request): Promise<Response> {
     // independence cannot be proved, so it is refused before any model is chosen. With one, the route came from
     // fn_ai_route_review, and the counterpart is written into the log line the DB backstop reads
     // (trg_ai_cost_log_review_family). scripts/sql/every_review_class_is_judged_by_another_family_than_its_author.sql
-    if (!counterpart && route.task_class) {
+    if (INDEPENDENT_REVIEW && !counterpart && route.task_class) {
       const { data: rc } = await admin.from('model_policy').select('reviews_class').eq('task_class', route.task_class).maybeSingle();
       if (Array.isArray(rc?.reviews_class) && rc.reviews_class.length) {
         return J({ ok: false, used_llm: false, outcome: 'review_needs_counterpart',
@@ -390,8 +397,23 @@ export async function handle(req: Request): Promise<Response> {
     const ownWorkCall = !!e2eRunTag() || body.internal_duty === true;
 
     // ---- 7. THE CALL --------------------------------------------------------------------
-    const key = await sec('openrouter_api_key');
-    if (!key) return J({ ok: false, error: 'openrouter_api_key missing' }, 500);
+    const key = await sec('openrouter_api_key');   // optional since 1 Dec 2026: the founder is cancelling OpenRouter (ledger 1745)
+
+    // ANTHROPIC DIRECT (1 Dec 2026, ceo seat; anthropic_direct.ts). The founder's Claude Ultra plan carries USD 200 a month of
+    // Claude API credit and he asked for paid inference to use it. OFF unless app_secrets holds anthropic_api_key AND
+    // decision_policy 'anthropic_direct_enabled' is true, so a deploy of this code changes nothing by itself. When on, a
+    // Claude model is tried on Anthropic first and, on ANY failure (credit out, rate limit, 5xx, a request it cannot
+    // express), the SAME model goes to OpenRouter in the same attempt; the reason is written on the ledger row.
+    let directOn = false;
+    const anthropicKey = await sec('anthropic_api_key');
+    if (anthropicKey) {
+      try {
+        const { data: dp } = await admin.from('decision_policy').select('value').eq('key', 'anthropic_direct_enabled').maybeSingle();
+        directOn = dp?.value === true || dp?.value === 'true';
+      } catch (_e) { /* a missing policy row means off, never a failed call */ }
+    }
+    // NO PROVIDER AT ALL is the one configuration that cannot answer anything, and it is said once, plainly, before any work.
+    if (!key && !anthropicKey) return J({ ok: false, error: 'no provider key: app_secrets holds neither openrouter_api_key nor anthropic_api_key' }, 500);
 
     // One row, so switching prompt caching off is a policy change and not a deploy. It exists
     // because the decision is arithmetic over a hit rate that can move: below a 22% same-prefix
@@ -652,6 +674,7 @@ export async function handle(req: Request): Promise<Response> {
     // and rides on ai_cost_log.model_selected_because as ' | effort sent: <value>' (no new column).
     // prevented by: ai_gateway/the_effort_sent_to_the_provider_is_logged.test.ts
     let sentEffort = 'none';
+    let providerNote = '';   // which provider answered, and why Anthropic direct was skipped when it was (anthropic_direct.ts)
     let pi = 0;
     let emptyPaid = false, anyEmptyPaid = false;
     attempts: while (pi >= 0 && pi < plan.length) {
@@ -662,6 +685,7 @@ export async function handle(req: Request): Promise<Response> {
         const msLeft = deadlineAt - Date.now();
         if (msLeft < 4000) { deadlineHit = true; break; }
         const attemptStartedAt = Date.now();   // per-attempt clock, for the reliability ledger
+        providerNote = '';   // a note belongs to ONE attempt: an exception before the call must not carry the last attempt's
         const ac = new AbortController();
         // Vision and audio payloads are large and slow; 25s is right for chat and far too tight
         // for a three-page scanned licence. Give the modality paths room rather than logging a
@@ -721,7 +745,17 @@ export async function handle(req: Request): Promise<Response> {
 
           // THE 1-HOUR TIER IS ASKED FOR, NEVER REQUIRED (13 Oct 2026): if the route refuses the ttl field, the same
           // request goes once more on the default 5-minute tier, breakpoints kept (system_message.ts).
-          const r = await sendWithTtlFallback((msgs) => {
+          // ONE WALL (advisor review, 1 Dec 2026): an earlier draft gave the direct call 60% of the time left. A timeout armed that way stays
+          // armed after the call returns and would cut a good streamed reply mid-stream, which is exactly the Sonnet chat path at high effort.
+          // A slow Anthropic FAILURE is rarer than a slow SUCCESS, so the attempt's own wall is the only clock.
+          const direct = (directOn && directOk(m, caps, body.plugins))
+            ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
+          providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
+            : ' | Anthropic direct failed (' + direct.why + '), sent to OpenRouter';
+          // A REQUEST ANTHROPIC CANNOT BE ASKED (audio, a multi-turn tool loop ...) with nowhere else to send it is not a failure of THIS MODEL: it
+          // is thrown past recordAttempt so it can never count towards the model's breaker (advisor, 1 Dec 2026), and it is not retried.
+          if (!key && direct && !direct.ok && direct.refusal) { failStatus = 400; throw new NotExpressible(direct.why); }
+          const r = direct?.ok ? direct.res : !key ? noProviderResponse(m, direct) : await sendWithTtlFallback((msgs) => {
             payload.messages = msgs;
             return fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -740,7 +774,9 @@ export async function handle(req: Request): Promise<Response> {
               const startedAt = attemptStartedAt;
               const tapped = tapUsage(r.body, async (s) => {
                 // no usage chunk (abandoned or cut short): OpenRouter's own record of the generation prices it
-                const u = s.usage ?? (s.id ? await generationUsage(s.id, key) : null);
+                // An Anthropic stream has no OpenRouter generation record: asking for one only wastes up to 3 tries of 5 s. Its usage is
+                // the final chunk or unknown (an abandoned stream: unknown, never zero), as the row already says.
+                const u = s.usage ?? ((s.id && r.headers.get('x-qd-provider') !== 'anthropic') ? await generationUsage(s.id, key) : null);
                 const { cachedIn: sIn, cacheWrite: sWr } = cacheTokens(u);
                 // Only a real stream error is a failure (it may trip the breaker). A stream that ended or was
                 // abandoned without its usage chunk delivered its words: ok, with the tokens unknown (null).
@@ -749,7 +785,7 @@ export async function handle(req: Request): Promise<Response> {
                 await llmLog({
                   p_fn: fnName, p_dept: body.dept ?? null, p_agent: body.agent ?? null,
                   p_task_class: route.task_class ?? null, p_model: m,
-                  p_because: route.why + ' | streamed'
+                  p_because: route.why + ' | streamed' + providerNote
                              + (useCache ? ' | prompt cache on (' + cacheBlock.length + ' stable chars): ' + sIn + ' tokens read from cache, ' + sWr + ' written' : '')
                              + (s.cancelled ? ' | abandoned by the caller' : '')
                              + (u ? (s.usage ? '' : ' | NO USAGE CHUNK: priced from OpenRouter generation ' + s.id) : ' | NO USAGE CHUNK: tokens and cost unknown, not zero')
@@ -822,8 +858,10 @@ export async function handle(req: Request): Promise<Response> {
         } catch (e) {
           lastErr = String((e as Error)?.message || e).slice(0, 200);
           const ms = Date.now() - attemptStartedAt;
-          await recordAttempt(m, false, ms, lastErr);
-          if (ms >= ABORT_BILLED_AFTER_MS) await logFailedAttempt(m, null, null, lastErr, ms);
+          if (!(e instanceof NotExpressible)) {   // a refusal is no verdict on the model: nothing is recorded, nothing is billed
+            await recordAttempt(m, false, ms, lastErr);
+            if (ms >= ABORT_BILLED_AFTER_MS) await logFailedAttempt(m, null, null, lastErr, ms);
+          }
         } finally { clearTimeout(to); }
       }
       pi = nextAttempt(plan, pi, emptyPaid ? 'next' : failureKind(failStatus));
@@ -863,7 +901,7 @@ export async function handle(req: Request): Promise<Response> {
     await llmLog({
       p_fn: fnName, p_dept: body.dept ?? null, p_agent: body.agent ?? null,
       p_task_class: route.task_class ?? null, p_model: used,
-      p_because: route.why + (used !== model ? ' [fell back from ' + model + ']' : '') + ' | effort sent: ' + sentEffort
+      p_because: route.why + (used !== model ? ' [fell back from ' + model + ']' : '') + ' | effort sent: ' + sentEffort + providerNote
                  + (caps.length ? ' | caps: ' + caps.join('+') : '')
                  + (useCache ? ' | prompt cache on (' + cacheBlock.length + ' stable chars): '
                                + cachedIn + ' tokens read from cache, ' + cacheWrite + ' written' : '')

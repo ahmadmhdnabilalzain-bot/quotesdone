@@ -1,3 +1,8 @@
+// RETIRED 1 December 2026 -- with its subject, not softened to green (founder ledger 1755: "cancel the reviewer function totally").
+// Subject: the gateway routes a review through fn_ai_route_review_for and a seat is never reviewed by a model of its own vendor family. Every author is on Claude and OpenRouter is being cancelled, so no model of another vendor family exists;
+// ai_gateway/handle.ts sets INDEPENDENT_REVIEW = false and model_policy.reviews_class is emptied. Nothing runs this file.
+// It comes back, moved out and renamed *.test.mjs, only if independent review is restored.
+//
 // A SEAT IS NEVER REVIEWED BY A MODEL OF ITS OWN FAMILY (23 Sep 2026, it_engineer; founder_instruction 873).
 //
 // WHAT FAILS IF THE CAUSE RETURNS
@@ -21,11 +26,11 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { replaySql } from '../lib/safe_replay.mjs';
-import { seatWorkFixtures } from '../lib/seat_work_fixtures.mjs';
-import { functionSource } from '../lib/function_sources.mjs';
+import { replaySql } from '../../lib/safe_replay.mjs';
+import { seatWorkFixtures } from '../../lib/seat_work_fixtures.mjs';
+import { functionSource } from '../../lib/function_sources.mjs';
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(REPO, p), 'utf8');
 const FILE = 'scripts/sql/a_seat_is_never_reviewed_by_a_model_of_its_own_family.sql';
 // The founder's model matrix (founder_instruction 1056) moves the review classes and the pool. Replayed first when it is

@@ -37,6 +37,8 @@ declare
   n_gem int := 0;
   -- 13 Oct 2026, founder ruling 1219: every AI-written conversation reply (route 'chat')
   c_son  constant text := 'anthropic/claude-sonnet-5.5';
+  -- 1 Dec 2026, ledger 1748/1749: Haiku 5.5 is the primary of every class outside the chat, comparison and weekly-plan groups
+  c_hk   constant text := 'anthropic/claude-haiku-5.5';
   -- 10 Nov 2026, ruling 1571 (simple_tasks_leave_sonnet_and_every_reply_runs_on_the_model_its_task_needs.sql and its two gated
   -- parts): the T1 classes and the two simple classes fall back to Qwen 3.8 Flash; it reviews OpenAI authors (knowledge_validation)
   c_qw3  constant text := 'qwen/qwen3.8-flash';
@@ -64,74 +66,74 @@ begin
   -- ── 1. ONE ROUTE PER FUNCTION, EVERY SEAT ─────────────────────────────────────────────────────────
   for r in select * from (values
     -- sales_engineer
-    ('SE quote_compare',               null,                          'quote_compare',           null,               c_opus, c_lp),
-    ('SE quote_review',                null,                          'quote_review',            null,               c_opus, c_lp),
-    ('SE quote_extract',               null,                          'quote_extract',           null,               c_lp,   c_son),
-    ('SE supplier_trade_choice',       'supplier_trade_choice',       'supplier_doc_trades',     null,               c_lp,   c_son),
-    ('SE doc_extract',                 null,                          'doc_extract',             null,               c_lp,   c_son),
-    ('SE license_extract',             null,                          'license_extract',         null,               c_lp,   c_son),
-    ('SE extract_text',                null,                          'extract_text',            null,               c_lp,   c_son),
-    ('SE supplier_catalog_ingest',     null,                          'supplier_catalog_ingest', null,               c_lp,   c_son),
-    ('SE drawing_boq',                 null,                          'drawing_boq',             null,               c_lp,   c_son),
-    ('SE drawing_redact find',         null,                          'drawing_redact',          null,               c_lp,   c_son),
-    ('SE drawing_redact_verify',       null,                          'drawing_redact_verify',   null,               c_son,  c_lp),
-    ('SE drawing_boq_confirm',         'drawing_boq_confirm',         'drawing_boq',             null,               c_son,  c_lp),
-    ('SE inquiry_intake',              null,                          'inquiry_intake',          null,               c_lp,   c_son),   -- eval B (part 3)
-    ('SE inquiry_parse',               null,                          'inquiry_parse',           null,               c_lp,   c_son),
-    ('SE supplier_review',             null,                          'supplier_review',         null,               c_lp,   c_son),
-    ('SE inquiry_ai',                  null,                          'inquiry_ai',              null,               c_lp,   c_son),
-    ('SE project_consultant',          null,                          'project_consultant',      null,               c_lp,   c_son),
-    ('SE supplier_onboard',            null,                          'supplier_onboard',        null,               c_lp,   c_son),
-    ('SE customer_api',                null,                          'customer_api',            null,               c_lp,   c_son),   -- eval A (part 2)
-    ('SE messages_api',                null,                          'messages_api',            null,               c_lp,   c_son),
-    ('SE route_inquiry',               null,                          'route_inquiry',           null,               c_lp,   c_son),
+    ('SE quote_compare',               null,                          'quote_compare',           null,               c_son, c_opus),
+    ('SE quote_review',                null,                          'quote_review',            null,               c_son, c_opus),
+    ('SE quote_extract',               null,                          'quote_extract',           null,               c_hk,   c_son),
+    ('SE supplier_trade_choice',       'supplier_trade_choice',       'supplier_doc_trades',     null,               c_hk,   c_son),
+    ('SE doc_extract',                 null,                          'doc_extract',             null,               c_hk,   c_son),
+    ('SE license_extract',             null,                          'license_extract',         null,               c_hk,   c_son),
+    ('SE extract_text',                null,                          'extract_text',            null,               c_hk,   c_son),
+    ('SE supplier_catalog_ingest',     null,                          'supplier_catalog_ingest', null,               c_hk,   c_son),
+    ('SE drawing_boq',                 null,                          'drawing_boq',             null,               c_hk,   c_son),
+    ('SE drawing_redact find',         null,                          'drawing_redact',          null,               c_hk,   c_son),
+    ('SE drawing_redact_verify',       null,                          'drawing_redact_verify',   null,               c_hk,  c_son),
+    ('SE drawing_boq_confirm',         'drawing_boq_confirm',         'drawing_boq',             null,               c_hk,  c_son),
+    ('SE inquiry_intake',              null,                          'inquiry_intake',          null,               c_son,   c_opus),   -- eval B (part 3)
+    ('SE inquiry_parse',               null,                          'inquiry_parse',           null,               c_hk,   c_son),
+    ('SE supplier_review',             null,                          'supplier_review',         null,               c_hk,   c_son),
+    ('SE inquiry_ai',                  null,                          'inquiry_ai',              null,               c_hk,   c_son),
+    ('SE project_consultant',          null,                          'project_consultant',      null,               c_hk,   c_son),
+    ('SE supplier_onboard',            null,                          'supplier_onboard',        null,               c_hk,   c_son),
+    ('SE customer_api',                null,                          'customer_api',            null,               c_son,  c_opus),   -- eval A (part 2)
+    ('SE messages_api',                null,                          'messages_api',            null,               c_son,  c_opus),
+    ('SE route_inquiry',               null,                          'route_inquiry',           null,               c_hk,   c_son),
     ('SE transcribe',                  null,                          'transcribe',              null,               c_gem,  null),
-    ('SE portal assistant',            'customer_portal_assistant',   'site_assistant',          'sales_engineer',   c_lp,   c_son),
-    ('SE request-chat voice (1571)',   'voice_draft',                 'inquiry_intake',          'sales_engineer',   c_lp,   c_qw3),
-    ('SE reasoning',                   'sales_engineer_reasoning',    'sales_engineer',          'sales_engineer',   c_lp,   c_son),
-    ('SE think plan',                  'routine_employee_reasoning',  'sales_engineer',          'sales_engineer',   c_lp,   c_son),
-    ('SE think decide',                'internal_judgement',          'sales_engineer',          'sales_engineer',   c_lp,   c_son),
-    ('SE think customer',              'customer_communication',      'supplier_api',            'sales_engineer',   c_lp,   c_son),
-    ('SE think supplier',              'supplier_communication',      'supplier_api',            'sales_engineer',   c_lp,   c_son),
-    ('SE unmapped',                    null,                          'supplier_portal',         'sales_engineer',   c_lp,   c_son),
-    ('SE on a shared vision class',    'vision',                      'supplier_api',            'sales_engineer',   c_lp,   c_son),
+    ('SE portal assistant',            'customer_portal_assistant',   'site_assistant',          'sales_engineer',   c_son,   c_opus),
+    ('SE request-chat voice (1571)',   'voice_draft',                 'inquiry_intake',          'sales_engineer',   c_son,   c_hk),
+    ('SE reasoning',                   'sales_engineer_reasoning',    'sales_engineer',          'sales_engineer',   c_hk,   c_son),
+    ('SE think plan',                  'routine_employee_reasoning',  'sales_engineer',          'sales_engineer',   c_hk,   c_son),
+    ('SE think decide',                'internal_judgement',          'sales_engineer',          'sales_engineer',   c_hk,   c_son),
+    ('SE think customer',              'customer_communication',      'supplier_api',            'sales_engineer',   c_son,   c_opus),
+    ('SE think supplier',              'supplier_communication',      'supplier_api',            'sales_engineer',   c_son,   c_opus),
+    ('SE unmapped',                    null,                          'supplier_portal',         'sales_engineer',   c_hk,   c_son),
+    ('SE on a shared vision class',    'vision',                      'supplier_api',            'sales_engineer',   c_hk,   c_son),
     -- ceo
-    ('CEO judgement (hard)',           'ceo_judgement',               'ceo_agent',               null,               c_opus, c_lp),
-    ('CEO approval (hard)',            'ceo_approval_decision',       'ceo_agent',               'ceo',              c_opus, c_lp),
-    ('CEO strategy (hard)',            'ceo_strategic_planning',      'ceo_agent',               'ceo',              c_opus, c_lp),
-    ('CEO report (hard)',              'executive_report',            'ceo_agent',               'ceo',              c_opus, c_lp),
-    ('CEO think decide (hard)',        'internal_judgement',          'ceo_agent',               'ceo',              c_opus, c_lp),
-    ('CEO think plan (easy)',          'routine_employee_reasoning',  'ceo_agent',               'ceo',              c_lp,   c_son),
-    ('CEO think customer (easy)',      'customer_communication',      'ceo_agent',               'ceo',              c_lp,   c_son),
-    ('CEO unmapped (easy)',            null,                          'zz_probe_ceo_unmapped',   'ceo',              c_lp,   c_son),
-    ('CEO on a shared class (easy)',   'summarization',               'ceo_agent',               'ceo',              c_lp,   c_qw3),   -- T1 keeps its Qwen (1571)
-    ('CEO on a T2 class',              'customer_communication',      'ceo_agent',               'ceo',              c_lp,   c_son),
+    ('CEO judgement (hard)',           'ceo_judgement',               'ceo_agent',               null,               c_hk, c_son),
+    ('CEO approval (hard)',            'ceo_approval_decision',       'ceo_agent',               'ceo',              c_hk, c_son),
+    ('CEO strategy (hard)',            'ceo_strategic_planning',      'ceo_agent',               'ceo',              c_opus, c_son),
+    ('CEO report (hard)',              'executive_report',            'ceo_agent',               'ceo',              c_hk, c_son),
+    ('CEO think decide (hard)',        'internal_judgement',          'ceo_agent',               'ceo',              c_hk, c_son),
+    ('CEO think plan (easy)',          'routine_employee_reasoning',  'ceo_agent',               'ceo',              c_hk,   c_son),
+    ('CEO think customer (easy)',      'customer_communication',      'ceo_agent',               'ceo',              c_son,   c_opus),
+    ('CEO unmapped (easy)',            null,                          'zz_probe_ceo_unmapped',   'ceo',              c_hk,   c_son),
+    ('CEO on a shared class (easy)',   'summarization',               'ceo_agent',               'ceo',              c_hk,   c_son),   -- T1 keeps its Qwen (1571)
+    ('CEO on a T2 class',              'customer_communication',      'ceo_agent',               'ceo',              c_son,   c_opus),
     -- customer_support
-    ('CS wa_inbound',                  null,                          'wa_inbound',              null,               c_lp,   c_son),
-    ('every aiReply() reply (1571)',  'conversation_reply',          'wa_inbound',              'customer_support', c_lp,   c_son),
-    ('CS status reply (1571)',         'status_reply',                'wa_inbound',              'customer_support', c_lp,   c_qw3),
-    ('CS widget visitor',              'visitor_chat',                'site_assistant',          'customer_support', c_lp,   c_son),
-    ('CS email_triage',                null,                          'email_triage',            null,               c_lp,   c_qw3),
-    ('CS directive parse',             'json_extraction',             'founder_directive',       null,               c_lp,   c_qw3),
-    ('CS think decide',                'internal_judgement',          'wa_inbound',              'customer_support', c_lp,   c_son),
-    ('CS unmapped',                    null,                          'zz_probe_cs_unmapped',    'customer_support', c_lp,   c_son),
+    ('CS wa_inbound',                  null,                          'wa_inbound',              null,               c_son,   c_opus),
+    ('every aiReply() reply (1571)',  'conversation_reply',          'wa_inbound',              'customer_support', c_son,   c_opus),
+    ('CS status reply (1571)',         'status_reply',                'wa_inbound',              'customer_support', c_son,   c_hk),
+    ('CS widget visitor',              'visitor_chat',                'site_assistant',          'customer_support', c_son,   c_opus),
+    ('CS email_triage',                null,                          'email_triage',            null,               c_hk,   c_son),
+    ('CS directive parse',             'json_extraction',             'founder_directive',       null,               c_hk,   c_son),
+    ('CS think decide',                'internal_judgement',          'wa_inbound',              'customer_support', c_hk,   c_son),
+    ('CS unmapped',                    null,                          'zz_probe_cs_unmapped',    'customer_support', c_hk,   c_son),
     -- accountant
-    ('ACC expense',                    'accountant_expense_classification', 'accountant',        'accountant',       c_lp,   c_son),
-    ('ACC think plan',                 'routine_employee_reasoning',  'accountant',              'accountant',       c_lp,   c_son),
-    ('ACC unmapped class',             'accountant_sweep',            'accountant',              'accountant',       c_lp,   c_son),
+    ('ACC expense',                    'accountant_expense_classification', 'accountant',        'accountant',       c_hk,   c_son),
+    ('ACC think plan',                 'routine_employee_reasoning',  'accountant',              'accountant',       c_hk,   c_son),
+    ('ACC unmapped class',             'accountant_sweep',            'accountant',              'accountant',       c_hk,   c_son),
     -- it_engineer
-    ('IT reasoning',                   'engineering_reasoning',       'resilience_ping',         'it_engineer',      c_lp,   c_son),
-    ('IT unmapped',                    null,                          'zz_probe_it_unmapped',    'it_engineer',      c_lp,   c_son),
+    ('IT reasoning',                   'engineering_reasoning',       'resilience_ping',         'it_engineer',      c_hk,   c_son),
+    ('IT unmapped',                    null,                          'zz_probe_it_unmapped',    'it_engineer',      c_hk,   c_son),
     -- marketing
-    ('MKT social inbox',               null,                          'marketing_social_inbox',  null,               c_lp,   c_son),
-    ('MKT plan',                       'marketing_plan',              'marketing',               'marketing',        c_lp,   c_son),
+    ('MKT social inbox',               null,                          'marketing_social_inbox',  null,               c_hk,   c_son),
+    ('MKT plan',                       'marketing_plan',              'marketing',               'marketing',        c_hk,   c_son),
     ('MKT watch (video+audio)',        'marketing_watch',             'marketing',               'marketing',        c_gem,  null),
     -- the shared classes, reached by a caller that is not the sales engineer
-    ('shared document_extraction',     null,                          'capability_agent',        null,               c_lp,   c_son),
-    ('shared json_extraction',         null,                          'canon_eval',              null,               c_lp,   c_qw3),
-    ('shared procurement_reasoning',   null,                          'analytics_recommend',     null,               c_lp,   c_son),
-    ('shared customer_communication',  null,                          'support_ai',              null,               c_lp,   c_son),
-    ('shared agent_reasoning',         null,                          'agent_brain',             null,               c_lp,   c_son)
+    ('shared document_extraction',     null,                          'capability_agent',        null,               c_hk,   c_son),
+    ('shared json_extraction',         null,                          'canon_eval',              null,               c_hk,   c_son),
+    ('shared procurement_reasoning',   null,                          'analytics_recommend',     null,               c_hk,   c_son),
+    ('shared customer_communication',  null,                          'support_ai',              null,               c_son,   c_opus),
+    ('shared agent_reasoning',         null,                          'agent_brain',             null,               c_hk,   c_son)
   ) t(label, cls, fn, agent, want_p, want_f) loop
     v := public.fn_ai_route(r.cls, null, null, r.fn, false, null, r.agent);
     n_route := n_route + 1;
@@ -216,17 +218,17 @@ begin
     -- (matrix v3, 18 Oct 2026) an author on Luna Pro: Sonnet, Opus behind; on an Anthropic model: Luna Pro, and no third
     -- family behind it - Gemini only hears (ruling 1241). (10 Nov 2026, ruling 1571) Qwen 3.8 Flash is the third family: it
     -- reviews OpenAI authors (knowledge_validation, part 2) and stands behind Luna Pro for an Anthropic author (pool rank 4)
-    ('SE verify over Luna Pro',        'knowledge_validation',      'sales_engineer',   c_lp,   null::text[],     c_qw3,  c_son),
-    ('SE verify over Sonnet',          'knowledge_validation',      'sales_engineer',   c_son,  null,             c_qw3,  c_lp),
+    ('SE verify over Luna Pro',        'knowledge_validation',      'sales_engineer',   c_lp,   null::text[],     c_hk,   c_son),   -- 1 Dec 2026: knowledge_validation is Haiku now, an Anthropic reviewer of an OpenAI author
+    ('SE verify over Sonnet',          'knowledge_validation',      'sales_engineer',   c_son,  null,             c_lp,   c_qw3),   -- 1 Dec 2026: an Anthropic author needs a non-Anthropic reviewer: Luna Pro (OpenRouter), Qwen behind
     ('CEO verify over Opus',           'knowledge_validation',      'ceo',              c_opus, null,             c_lp,   c_qw3),
-    ('CEO verify over Luna Pro',       'knowledge_validation',      'ceo',              c_lp,   null,             c_son,  c_opus),
-    ('CS verify over Luna Pro',        'knowledge_validation',      'customer_support', c_lp,   null,             c_qw3,  c_son),
-    ('CS verify over Sonnet',          'knowledge_validation',      'customer_support', c_son,  null,             c_qw3,  c_lp),
-    ('comparison over Luna Pro reads', 'quote_comparison',          null,               c_lp,   null,             c_opus, c_son),
-    ('redaction verify over Luna Pro', 'identity_redaction_verify', null,               c_lp,   array['vision'],  c_son,  c_opus),
+    ('CEO verify over Luna Pro',       'knowledge_validation',      'ceo',              c_lp,   null,             c_hk,  c_son),
+    ('CS verify over Luna Pro',        'knowledge_validation',      'customer_support', c_lp,   null,             c_hk,  c_son),
+    ('CS verify over Sonnet',          'knowledge_validation',      'customer_support', c_son,  null,             c_lp,  c_qw3),
+    ('comparison over Luna Pro reads', 'quote_comparison',          null,               c_lp,   null,             c_son, c_opus),
+    ('redaction verify over Luna Pro', 'identity_redaction_verify', null,               c_lp,   array['vision'],  c_hk,  c_son),
     ('redaction verify over Sonnet',   'identity_redaction_verify', null,               c_son,  array['vision'],  c_lp,   c_qw3),
-    ('CEO judges Luna Pro seats',      'ceo_judgement',             'ceo',              c_lp,   null,             c_opus, c_son),
-    ('CEO blind review of marketing',  'seat_deliberation_blind',   'ceo',              c_lp,   null,             c_opus, c_son)
+    ('CEO judges Luna Pro seats',      'ceo_judgement',             'ceo',              c_lp,   null,             c_hk, c_son),
+    ('CEO blind review of marketing',  'seat_deliberation_blind',   'ceo',              c_lp,   null,             c_hk, c_son)
   ) t(label, cls, agent, author, caps, want_p, want_f) loop
     v := public.fn_ai_route_review_for(r.cls, r.author, r.agent, null, null, r.caps);
     n_route := n_route + 1;
@@ -310,8 +312,8 @@ begin
   for r in select task_class, model_primary, model_fallback from public.model_policy
             where active and tier <> 'none'
               and task_class not in ('marketing_geo_search', 'marketing_geo_online')
-              and (model_primary not in (c_gem, c_opus, c_lp, c_son, c_qw3)
-                   or coalesce(model_fallback, 'x') not in (c_lp, c_son, c_opus, c_qw3, 'x')) loop
+              and (model_primary not in (c_gem, c_opus, c_lp, c_son, c_qw3, c_hk)
+                   or coalesce(model_fallback, 'x') not in (c_lp, c_son, c_opus, c_qw3, c_hk, 'x')) loop
     bad := bad || to_jsonb(r.task_class || ' is off the matrix: ' || r.model_primary || '>' || coalesce(r.model_fallback, 'none'));
   end loop;
   -- ── 4. EVERY CLASS HAS A SEAT AND A ROUTE IN THE MATRIX (marketing, 29 Sep 2026) ─────────────────────
@@ -327,13 +329,13 @@ begin
       -- (5 Oct 2026, matrix v2) 'main' = every seat's routine work, the CEO's easy work and the sales engineer but its
       -- comparison; 'review' = every review whose authors write on luna
       -- (18 Oct 2026, matrix v3) Luna Pro replaces luna; Gemini is only 'hears'; Sonnet backs Luna Pro and reviews it
-      ('main', c_lp, c_son, 'medium', 1), ('chat', c_lp, c_son, 'medium', 1),
-      -- (10 Nov 2026, ruling 1571) 't1' = a simple task's class, 'simple' = the two brief-less reply classes, 'review_qwen' = the
-      -- reviewer of OpenAI authors; 'chat' is Luna Pro > Sonnet after eval A (part 2), the interview after eval B (part 3)
-      ('t1', c_lp, c_qw3, 'medium', 1), ('simple', c_lp, c_qw3, 'small', 300), ('review_qwen', c_qw3, c_son, 'small', 4000), ('se_compare', c_opus, c_lp, 'xlarge', 4000), ('review', c_son, c_lp, 'small', 4000),
-      ('ceo_hard', c_opus, c_lp, 'xlarge', 4000), ('hears', c_gem, null, 'medium', 1), ('measure', null, null, null, null),
-      -- 'se_vision' = the drawing-photo count (ruling 1260, AED 10/day route exception): Sonnet sees, Luna Pro backs, 600 out
-      ('se_vision', c_son, c_lp, 'small', 1)),
+      -- (1 Dec 2026, ledger 1748/1749) Sonnet 5.5 for every chat a customer, a supplier or a visitor reads and for the comparison report
+      -- ('chat', 'simple', 'se_compare'); Opus 5.5 for the CEO's weekly plan only ('plan'); Haiku 5.5 for all the rest, backed by Sonnet 5.5.
+      ('main', c_hk, c_son, 'medium', 1), ('chat', c_son, c_opus, 'medium', 1),
+      ('t1', c_hk, c_son, 'medium', 1), ('simple', c_son, c_hk, 'small', 300), ('review_qwen', c_hk, c_son, 'small', 4000), ('se_compare', c_son, c_opus, 'xlarge', 4000), ('review', c_hk, c_son, 'small', 4000),
+      ('ceo_hard', c_hk, c_son, 'xlarge', 4000), ('plan', c_opus, c_son, 'xlarge', 4000), ('hears', c_gem, null, 'medium', 1), ('measure', null, null, null, null),
+      -- 'se_vision' = the drawing-photo count: Haiku sees now (ledger 1748), Sonnet backs, 600 out
+      ('se_vision', c_hk, c_son, 'small', 1)),
     matrix(cls, seat, route) as (values
       ('quote_comparison', 'sales_engineer', 'se_compare'), ('sales_engineer_reasoning', 'sales_engineer', 'main'),
       ('customer_portal_assistant', 'sales_engineer', 'chat'), ('inquiry_qualification_conversation', 'sales_engineer', 'chat'),
@@ -345,13 +347,13 @@ begin
       ('sales_engineer__document_extraction', 'sales_engineer', 'main'), ('sales_engineer__json_extraction', 'sales_engineer', 'main'),
       ('sales_engineer__procurement_reasoning', 'sales_engineer', 'main'), ('sales_engineer__knowledge_validation', 'sales_engineer', 'review_qwen'),
       ('voice_draft', 'sales_engineer', 'simple'), ('status_reply', 'customer_support', 'simple'),
-      ('ceo_judgement', 'ceo', 'ceo_hard'), ('ceo_approval_decision', 'ceo', 'ceo_hard'), ('ceo_strategic_planning', 'ceo', 'ceo_hard'),
+      ('ceo_judgement', 'ceo', 'ceo_hard'), ('ceo_approval_decision', 'ceo', 'ceo_hard'), ('ceo_strategic_planning', 'ceo', 'plan'),
       ('chief_of_staff_decision', 'ceo', 'ceo_hard'), ('executive_report', 'ceo', 'ceo_hard'), ('department_planning', 'ceo', 'ceo_hard'),
       ('seat_deliberation_blind', 'ceo', 'ceo_hard'), ('seat_deliberation_compare', 'ceo', 'ceo_hard'),
       ('ceo_article_review', 'ceo', 'ceo_hard'), ('ceo__internal_judgement', 'ceo', 'ceo_hard'), ('ceo__knowledge_validation', 'ceo', 'review'),
       ('accountant_expense_classification', 'accountant', 'main'), ('accountant_receipt_extraction', 'accountant', 'main'),
       ('accountant_weekly_report', 'accountant', 'main'), ('finance_analysis', 'accountant', 'main'),
-      ('support_ai', 'customer_support', 'main'), ('visitor_chat', 'customer_support', 'chat'), ('wa_inbound', 'customer_support', 'main'),
+      ('support_ai', 'customer_support', 'chat'), ('visitor_chat', 'customer_support', 'chat'), ('wa_inbound', 'customer_support', 'chat'),
       ('email_triage', 'customer_support', 't1'), ('inbound_email', 'customer_support', 't1'),
       ('resend_inbound', 'customer_support', 't1'), ('intent_detection', 'customer_support', 't1'),
       ('engineering_reasoning', 'it_engineer', 'main'), ('reflection_and_learning', 'it_engineer', 'main'),
@@ -361,7 +363,7 @@ begin
       ('marketing_research', 'marketing', 'main'), ('marketing_watch', 'marketing', 'hears'),
       ('marketing_article_draft', 'marketing', 'main'), ('marketing_article_revise', 'marketing', 'main'),
       ('marketing_geo_search', 'marketing', 'measure'), ('marketing_geo_online', 'marketing', 'measure'),
-      ('customer_communication', 'shared', 'main'), ('supplier_communication', 'shared', 'main'), ('conversation_reply', 'shared', 'chat'),
+      ('customer_communication', 'shared', 'chat'), ('supplier_communication', 'shared', 'chat'), ('conversation_reply', 'shared', 'chat'),
       ('agent_reasoning', 'shared', 'main'), ('routine_employee_reasoning', 'shared', 'main'), ('internal_judgement', 'shared', 'main'),
       ('general_drafting', 'shared', 't1'), ('category_classification', 'shared', 't1'), ('content_drafting', 'shared', 'main'),
       ('contract_analysis', 'shared', 'main'), ('legal_analysis', 'shared', 'main'), ('document_extraction', 'shared', 'main'),
@@ -369,7 +371,8 @@ begin
       ('ocr', 'shared', 'main'), ('ocr_cleanup', 'shared', 't1'), ('vision', 'shared', 'main'),
       ('procurement_reasoning', 'shared', 'main'), ('knowledge_ingestion', 'shared', 'main'), ('knowledge_research', 'shared', 'main'),
       ('memory_retrieval', 'shared', 't1'), ('summarization', 'shared', 't1'), ('translation', 'shared', 't1'),
-      ('translation_general', 'shared', 't1'), ('knowledge_validation', 'shared', 'review_qwen'))
+      ('translation_general', 'shared', 't1'), ('knowledge_validation', 'shared', 'review_qwen'),
+      ('case_summary', 'customer_support', 't1'))
     select p.task_class, p.model_primary, p.model_fallback, p.tier, p.max_tokens, m.seat, m.route, rt.p want_p, rt.f want_f,
            rt.t want_t, rt.min_tok
       from public.model_policy p
@@ -418,8 +421,8 @@ begin
   end if;
   if (select count(*) from public.model_policy_by_identity i
        where i.scope = 'current_agent'
-         and ((i.identity_key in ('sales_engineer', 'ceo') and (i.primary_model, i.fallback_model, i.escalation_model) = (c_lp, c_son, c_opus))
-           or (i.identity_key in ('marketing', 'accountant', 'it_engineer', 'customer_support') and (i.primary_model, i.fallback_model) = (c_lp, c_son)))) <> 6 then
+         and ((i.identity_key in ('sales_engineer', 'ceo') and (i.primary_model, i.fallback_model, i.escalation_model) = (c_hk, c_son, c_opus))
+           or (i.identity_key in ('marketing', 'accountant', 'it_engineer', 'customer_support') and (i.primary_model, i.fallback_model) = (c_hk, c_son)))) <> 6 then
     bad := bad || to_jsonb('a seat catch-all in model_policy_by_identity is off the matrix'::text);
   end if;
 
@@ -451,15 +454,15 @@ begin
   if n_gem > 0 then
     bad := bad || to_jsonb(n_gem || ' route(s) or routine(s) still name a 5.6 model or plain luna');
   end if;
-  -- the WhatsApp conversation chain is the 'chat' pair (ruling 1219): Sonnet, then Luna Pro, then code
+  -- the WhatsApp conversation chain is the 'chat' pair (ruling 1219; 1 Dec 2026, ledger 1748): Sonnet, then Opus, then code
   if (select string_agg(model, '>' order by rung) from public.model_fallback_chain where purpose = 'whatsapp_conversation' and active)
-     is distinct from c_lp || '>' || c_son || '>deterministic' then
+     is distinct from c_son || '>' || c_opus || '>deterministic' then
     bad := bad || to_jsonb('the WhatsApp conversation chain is ' || coalesce((select string_agg(model, '>' order by rung)
              from public.model_fallback_chain where purpose = 'whatsapp_conversation' and active), 'empty'));
   end if;
   -- the router itself: a class whose pair cannot do a capability is never handed an off-pair model, unless it must hear
   v := public.fn_ai_route('general_drafting', null, null, 'zz_probe_caps', false, array['vision'], null);
-  if v->>'model' is not null and v->>'model' not in (c_lp, c_son, c_qw3) then
+  if v->>'model' is not null and v->>'model' not in (c_lp, c_son, c_qw3, c_hk) then
     bad := bad || to_jsonb('a vision call on general_drafting left its pair for ' || (v->>'model'));
   end if;
 

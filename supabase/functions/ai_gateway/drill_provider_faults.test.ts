@@ -310,12 +310,8 @@ Deno.test('format: a truncated answer gets one controlled repair, then fails clo
 });
 
 // ==== 4xx FROM THE GATEWAY — A POLICY ANSWER, NOT AN OUTAGE ======================================================
-Deno.test('4xx: a review without its counterpart (400) and a spent rate bucket are answers, never outages', async () => {
+Deno.test('4xx: a spent rate bucket is an answer, never an outage (the 400 for a review with no counterpart was retired 1 Dec 2026, ledger 1755)', async () => {
   reset();
-  const c = await makeLlmRich([], { fn: 'support_reply', taskClass: 'seat_deliberation_ceo' })('s', 'i');
-  assertEquals(c.http_status, 400);
-  assert(!isOpenRouterDown(c.error, c.http_status), String(c.error));
-  assertEquals(providerCalls.length, 0);
   // the gateway's own rate limit for one sender
   const limitedStub: Stub = { handle: async (req, u) => (u.pathname === '/rest/v1/rpc/fn_rate_limit' ? J({ allowed: false, count: 21 }) : await stub.handle!(req, u)) };
   const r = await invoke(handler, limitedStub, { ...BODY, rate_key: 'wa:+971500000042' });
