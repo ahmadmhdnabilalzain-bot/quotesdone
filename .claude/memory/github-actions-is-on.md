@@ -19,6 +19,7 @@ namespace or such services need to be removed. i dont want junk in my code"*.
 - "CI green" means the GitHub checks on the PR AND `npm run gate`. Applies and deploys happen at merge (`apply-on-merge`, `deploy-functions`);
   `release-train` merges reviewed, green PRs. `docs/runbooks/release-without-ci.md` is what a session does only when Actions is unavailable.
 - Paid-model jobs keep the weekly cadence of rulings 1595 and 1619 (nightly journey, seat exam). The CAD worker is hourly.
+- The founder confirmed on 1 Dec 2026 that he had already cancelled the Namespace and Ubicloud accounts; nothing in the repository depends on either.
 - The scheduled jobs that live in pg_cron (`dropbox_backup_second_scheduler`, `kb_embed`) stay there; they are the database's own scheduler, not a service.
 
 **History in one line** (the details are in git): CI ran on a paid third-party runner service from 6 Oct (ledger 1135), was stopped 26 Oct (1279),

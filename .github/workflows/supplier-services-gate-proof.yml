@@ -33,6 +33,8 @@ jobs:
       - run: npx tsc --noEmit
         timeout-minutes: 10
       - run: node --test scripts/checks/a_supplier_is_verified_only_after_it_confirms_its_services.test.mjs scripts/checks/a_licence_read_by_its_trade_name_is_judged_like_any_licence_name.test.mjs scripts/checks/services_tab_count_and_removal.test.mjs scripts/checks/supplier_services_checklist_is_bilingual.test.mjs
+        env:
+          QD_REPLAY_ON_PRODUCTION: '1'   # the rolled-back probe of the gate on production, cut at 5 s (scripts/lib/replay_guard.mjs); this job has no local database
         timeout-minutes: 10
       # The branch's own build, served here (a preview's origin is not one the backend answers to). Its data is the live project's, demo rows only.
       - run: npm run build

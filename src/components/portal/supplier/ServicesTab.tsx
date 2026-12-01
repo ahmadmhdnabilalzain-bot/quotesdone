@@ -38,7 +38,7 @@ import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView
 import { answerOrder, profileReading, sameProgress, startReadingPoll, stepALanded } from './servicesPoll';
 import EmirateCheckboxes from './EmirateCheckboxes';
 import ServiceQuestions, { chipCls } from './ServiceQuestions';
-import { cardsOf, goTo as cardGoTo, liveQuestions, openCards, outcome, readFlow, readKept, selection, settled, unsavedIds, writeFlow, writeKept, type Answer, type Cards, type Question } from './serviceQuestions';
+import { cardsOf, goTo as cardGoTo, liveQuestions, openCards, outcome, readFlow, readKept, selection, settled, unsavedIds, writeFlow, writeKept, type Answer, type Cards, type Question } from './serviceQuestionState';
 
 type Service = { key: string; label_en: string; label_ar: string };
 type Trade = { code: string; label: string; label_ar?: string | null };
@@ -92,7 +92,7 @@ const h3 = 'text-[15px] font-bold tracking-[-.012em] text-foreground';
 const sub = 'text-[14px] leading-[1.6] text-muted-foreground max-w-[68ch]';
 const chip = 'flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px]';
 const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-muted/40 active:bg-muted/60 [&::-webkit-details-marker]:hidden');
-// where this browser last was in the flow, and screen 1's ticks, for one reading (serviceQuestions.readFlow / writeFlow)
+// where this browser last was in the flow, and screen 1's ticks, for one reading (serviceQuestionState.readFlow / writeFlow)
 const readStep = (readAt: string): Step | null => { const f = readFlow(readAt); return f && (f.step === 'understood' || f.step === 'questions' || f.step === 'check') ? f.step : null; };
 
 // WHAT THE TAB KNOWS, TOLD TO THE WORKSPACE (12 Nov 2026, customer_support; founder ruling 1645, paid certification J9/J10): the
@@ -442,7 +442,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const rwImplied = (rw ? rw.implied.map((i) => i.key) : d.implied_services).filter((k) => !dropped.has(k) && ofActive(k));
   const rwMeaning = (rw?.meaning?.proposals || []).map((p) => p.key).filter((k) => kept.has(k) && !dropped.has(k));
   const ans = outcome(questions, cards.answers);
-  // WHAT HE CONFIRMS, OWN TEAM OR THROUGH A PARTNER, AND HIS WORDS: serviceQuestions.selection (pure, tested; review of slice 4, findings
+  // WHAT HE CONFIRMS, OWN TEAM OR THROUGH A PARTNER, AND HIS WORDS: serviceQuestionState.selection (pure, tested; review of slice 4, findings
   // 1, 12, 13). His saved words (finding 9 of 21 Sep) are kept and re-sent; a partner row or answer is partner work, any other tick his own.
   // after a confirm only cards answered since count: his confirmed list is the record of the older answers (finding A)
   const sel = selection({ rows: proposedSvcs, ticked: propTicked, readWords: readOwnWords, wordsTicked: readWordsTicked, questions: liveQuestions(questions, cards.answers, d.capability?.confirmed_at), answers: cards.answers,

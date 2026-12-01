@@ -16,7 +16,7 @@
 // draws), matched to the card on screen by its kind and question, never from the chip's label alone.
 //
 // TIMING HONESTY: every read the walk makes for its own record (counts, inner texts, services_state) and every pause it makes for the
-// cards' double-tap guard (serviceQuestions.tapAllowed, 350 ms) is added to `harness.ms`, never to the supplier's time. Reads never wait:
+// cards' double-tap guard (serviceQuestionState.tapAllowed, 350 ms) is added to `harness.ms`, never to the supplier's time. Reads never wait:
 // `count()` first, then a short `innerText`.
 import { judgeCards, judgeStoredAnswers, judgeNothingUntapped, judgeServicesShown, judgeExpectedCard } from './registration_certification_judge.mjs';
 
@@ -24,7 +24,7 @@ const tradeOf = (k) => String(k || '').split('.')[0];
 const KEY_AT_END = /([a-z0-9_]+\.[a-z0-9_]+)$/;
 export const BADGE = { partner: 'Through a partner', projects: 'From your projects', brands: 'From your brand list', check: 'Please check', words: 'Your words', licence: 'Not on your trade licence' };
 const UNSURE = [BADGE.partner, BADGE.projects, BADGE.brands, BADGE.check];
-const TAP_GUARD_MS = 450;   // > serviceQuestions.tapAllowed's 350 ms after a card changes
+const TAP_GUARD_MS = 450;   // > serviceQuestionState.tapAllowed's 350 ms after a card changes
 
 /** "Every answer became a key or his words" is deferred only without a reading (round 2, C): with one, nothing of his tapped FAILS. */
 export const answersDeferred = ({ answered, reading }) => !answered && !reading;

@@ -215,7 +215,10 @@ export async function supplierDocs(ctx: ReceiptsOut) {
         }
         if (fields.length) appliedSummary.push(fname + ' → ' + fields.join(', '));
       }
-      const { data: rev } = await admin.from('doc_reviews').insert({ lead_id: lead?.id||null, from_email: from, subject, file_name: fname, file_path: path, mime, ai_relevant: ai.relevant, ai_category: ai.category, ai_summary: String(ai.summary||'').slice(0,1000), ai_suggested_field: ai.suggested_field, ai_confidence: ai.confidence, status: 'pending', auto_applied: fields.length>0, extracted: extracted }).select('id').maybeSingle();
+      // owner_role: the seat that owns inbound mail (email_triage OWNER_SEAT). A review with no owner is shown to the founder as his
+      // Approve/Reject work, and 4 of them sat that way from 22 Nov (a third party's proposal and MoU read as a trade licence) until the
+      // check receipts_never_wait_on_the_founder failed on 1 Dec 2026.
+      const { data: rev } = await admin.from('doc_reviews').insert({ owner_role: 'customer_support', lead_id: lead?.id||null, from_email: from, subject, file_name: fname, file_path: path, mime, ai_relevant: ai.relevant, ai_category: ai.category, ai_summary: String(ai.summary||'').slice(0,1000), ai_suggested_field: ai.suggested_field, ai_confidence: ai.confidence, status: 'pending', auto_applied: fields.length>0, extracted: extracted }).select('id').maybeSingle();
       if (rev?.id) reviews.push(rev.id);
     }
     // 28 SEP 2026 (customer_support): a mail with no document to apply is correspondence, and email_triage answers

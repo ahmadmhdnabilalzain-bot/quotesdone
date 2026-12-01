@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TAB = fs.readFileSync(path.join(ROOT, 'src/components/portal/supplier/ServicesTab.tsx'), 'utf8');
-const SQ = fs.readFileSync(path.join(ROOT, 'src/components/portal/supplier/serviceQuestions.ts'), 'utf8');
+const SQ = fs.readFileSync(path.join(ROOT, 'src/components/portal/supplier/serviceQuestionState.ts'), 'utf8');
 const { countServices, SERVICES_COPY } = await import(new URL('../../src/components/portal/supplier/servicesCopy.ts', import.meta.url).href);
 const AR = /[؀-ۿ]/;
 
@@ -44,7 +44,7 @@ test('finding 11: the tab counts through countServices, not by adding list lengt
 
 test('finding 9: saved own words are read from extra_services, shown, and re-sent on save', () => {
   assert.match(TAB, /const savedOwn = d\.extra_services/);
-  // (since the review of slice 4, finding 13, the merge is serviceQuestions.selection: savedWords first, then the rewrite's words)
+  // (since the review of slice 4, finding 13, the merge is serviceQuestionState.selection: savedWords first, then the rewrite's words)
   assert.match(TAB, /savedWords: savedOwn, rewriteWords: rw\?\.own_words \|\| \[\]/, 'and merged into own_words for the save');
   assert.match(TAB, /own_words: rwOwnWords/);
   // CORRECTED 12 Nov 2026 (slice 4): the saved words are rendered in the check screen's "In your own words" list (rwOwnWords, which holds

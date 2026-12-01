@@ -3,7 +3,7 @@
 // I am looking for perfection"). Report docs/reports/2026-11-12-supplier-service-profiling.md 3.9, Screen 2; slice 4.
 //
 // The cards (ServiceQuestions.tsx) answer a tap at once and write behind it: this file is what they do, with no React, so
-// serviceQuestions.test.mjs proves advance, back, resume and retry without a browser. The server's half (one answer, checked,
+// serviceQuestionState.test.mjs proves advance, back, resume and retry without a browser. The server's half (one answer, checked,
 // one write) is supabase/functions/_shared/supplier_service_questions.ts; the shapes here are its rows and its Answer.
 
 export type QOption = { key: string | null; label_en: string; own_words: boolean };
@@ -127,7 +127,7 @@ export function writeKept(c: Cards): void {
 }
 
 // ── WHAT HE CONFIRMS (review of slice 4, finding 13: this lived in the tab, where only a regex over its source could test it, and it filed
-// a "Please check" row he ticked as partner work, finding 1). One pure function, tested in serviceQuestions.test.mjs.
+// a "Please check" row he ticked as partner work, finding 1). One pure function, tested in serviceQuestionState.test.mjs.
 export type ListedRow = { key: string; delivery?: 'own' | 'partner'; basis?: string; check?: boolean };
 export type Selection = { stated: string[]; partner: string[]; own: string[]; words: string[]; partnerWords: string[]; ownWords: string[]; removed: string[]; removedWords: string[] };
 export function selection(i: {

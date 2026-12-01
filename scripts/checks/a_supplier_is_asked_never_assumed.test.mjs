@@ -31,7 +31,7 @@ const TAB = R('src/components/portal/supplier/ServicesTab.tsx');
 const CARDS = R('src/components/portal/supplier/ServiceQuestions.tsx');
 const COPY = R('src/components/portal/supplier/servicesCopy.ts');
 const { profileStateOf, stateLine, FLOW_COPY, VERIFY_COPY, PROPOSED_COPY, asksWhatHeDoes } = await import(new URL('../../src/components/portal/supplier/servicesCopy.ts', import.meta.url).href);
-const { outcome } = await import(new URL('../../src/components/portal/supplier/serviceQuestions.ts', import.meta.url).href);
+const { outcome } = await import(new URL('../../src/components/portal/supplier/serviceQuestionState.ts', import.meta.url).href);
 // The checklist block: from its comment to the trade proposals that follow it (since slice 4 it comes after the add box).
 const CHECKLIST = TAB.slice(TAB.indexOf("THE SALES ENGINEER'S PREPARED CHECKLIST"), TAB.indexOf('d.trade_proposals.length > 0'));
 const STATES = ['hits', 'listed', 'reading', 'pending', 'unclear', 'scan', 'damaged', 'failed', 'none', 'missing'];
@@ -134,15 +134,15 @@ test('7. a profile on file is never asked for again, and a hold on our side is s
 
 test('8. no path writes a key into services without a tick or an answer', async () => {
   // the confirm's services: browse ticks, the rewrite he kept, meaning proposals he added, screen-1 ticks, and his answers; nothing else
-  // since the review of slice 4 (finding 13) the derivation is serviceQuestions.selection, unit-tested in serviceQuestions.test.mjs
+  // since the review of slice 4 (finding 13) the derivation is serviceQuestionState.selection, unit-tested in serviceQuestionState.test.mjs
   // (a "Please check" row he ticks is his own, finding 1); the tab feeds it exactly these sources and sends what it returns
-  // (round-2 review: after a confirm only cards answered since count, serviceQuestions.liveQuestions, unit-tested)
+  // (round-2 review: after a confirm only cards answered since count, serviceQuestionState.liveQuestions, unit-tested)
   assert.match(TAB, /const sel = selection\(\{ rows: proposedSvcs, ticked: propTicked, readWords: readOwnWords, wordsTicked: readWordsTicked, questions: liveQuestions\(questions, cards\.answers, d\.capability\?\.confirmed_at\), answers: cards\.answers,\s*more: \[\.\.\.liveTicks, \.\.\.rwStated, \.\.\.rwMeaning\]/);
   // and every listed service can be taken out on the check screen, then is sent as removed
   assert.match(TAB, /onClick=\{\(\) => toggleDrop\(isKey\(k\) \? k : wordKey\(k\)\)\}>\s*<X aria-hidden/);
   assert.match(TAB, /\.\.\.ans\.declined, \.\.\.sel\.removed\]/);
   assert.match(TAB, /const statedKeys = sel\.stated, partnerKeys = sel\.partner, ownKeys = sel\.own;/);
-  const { selection } = await import(new URL('../../src/components/portal/supplier/serviceQuestions.ts', import.meta.url).href);
+  const { selection } = await import(new URL('../../src/components/portal/supplier/serviceQuestionState.ts', import.meta.url).href);
   const s0 = selection({ rows: [{ key: 'a.b', delivery: 'own', check: true }], ticked: new Set(), readWords: [], wordsTicked: new Set(), questions: [], answers: {} });
   assert.deepEqual(s0.stated, [], 'a listed row nobody ticked is not his');
   assert.match(TAB, /const rwMeaning = \(rw\?\.meaning\?\.proposals \|\| \[\]\)\.map\(\(p\) => p\.key\)\.filter\(\(k\) => kept\.has\(k\)/);

@@ -1,11 +1,11 @@
-// node --test src/components/portal/supplier/serviceQuestions.test.mjs
+// node --test src/components/portal/supplier/serviceQuestionState.test.mjs
 // THE QUESTION CARDS (12 Nov 2026, slice 4; founder rulings 1647 and 1645). A tap answers at once and the write happens behind it;
 // Back shows his answer; a reload resumes at the first card he has not answered; a failed write keeps his taps and is retried;
 // what reaches the check screen is only what he tapped. Each case fails if the cards wait on the server, lose a tap, or put a
 // key on his list he did not choose.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveQuestions, advance, back, canSend, cardsOf, failedIds, finalAnswer, goTo, openCards, outcome, progress, readFlow, resumeIndex, selection, settled, splitPrompt, TAP_GUARD_MS, tapAllowed, togglePick, unsavedIds, writeFlow } from './serviceQuestions.ts';
+import { liveQuestions, advance, back, canSend, cardsOf, failedIds, finalAnswer, goTo, openCards, outcome, progress, readFlow, resumeIndex, selection, settled, splitPrompt, TAP_GUARD_MS, tapAllowed, togglePick, unsavedIds, writeFlow } from './serviceQuestionState.ts';
 
 const opt = (key, label_en) => ({ key, label_en, own_words: !key });
 const STAFF = { id: 11, kind: 'vague', prompt_en: 'Your profile says: "We supply staff and similar services." What sort of staff do you supply?', multi: true, status: 'open', answer: null,
