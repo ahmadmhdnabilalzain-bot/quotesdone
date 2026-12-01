@@ -1,5 +1,5 @@
 // THE SCHEDULES MOVED OFF GITHUB STAY ON PG_CRON, AND EVERY AUTOMATIC WORKFLOW STARTS ITSELF (it_engineer, 26 Oct 2026; reversed 1 Dec 2026, ledger 1758).
-// Founder, 26 Oct 2026: Ubicloud stopped; 1 Dec 2026 (ledger 1758): GitHub Actions on, GitHub-hosted runners only.
+// Founder, 26 Oct 2026: no paid CI service; 1 Dec 2026 (ledger 1758): GitHub Actions on, GitHub-hosted runners only.
 // Fails if: a workflow loses its founder note, an automatic workflow has no automatic trigger, a workflow loses
 // workflow_dispatch (it could not be run by hand), the
 // pg_cron file stops scheduling the two moved jobs, or production lacks them once the file is applied.

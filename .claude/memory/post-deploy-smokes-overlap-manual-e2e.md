@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-14T23:15:01.905Z
 ---
 
-**26 Oct 2026:** GitHub Actions is off ([[ci-runs-locally-ubicloud-stopped]]), so no post-deploy smoke
+**26 Oct 2026:** GitHub Actions is off ([[github-actions-is-on]]), so no post-deploy smoke
 starts on merge. The overlap rule still holds for any E2E run another session starts by hand.
 
 **What happened, 14 Sep 2026.** A helper started E2E journeys a–e (run tag b4d25f10) at 23:02:30Z to prove a teardown

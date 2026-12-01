@@ -18,7 +18,7 @@ or a Supabase advisor warning appears hours after the change that caused it, lon
 looks finished. Deploying and measuring a scorer proves the change; it does not prove the platform
 around it is still healthy.
 
-**26 Oct 2026:** GitHub Actions is off until the bugs are cleared ([[ci-runs-locally-ubicloud-stopped]]).
+**26 Oct 2026:** GitHub Actions is off until the bugs are cleared ([[github-actions-is-on]]).
 Step 1 then confirms nothing ran unexpectedly; the session's own local check run takes its place.
 There is one Supabase project, not two (staging was deleted 15 Aug 2026).
 

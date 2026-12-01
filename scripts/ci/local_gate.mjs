@@ -1,8 +1,8 @@
 // THE PR GATE, RUN FROM A WORKTREE (it_engineer, 26 Oct 2026).
 //
-// Founder, 26 Oct 2026: Ubicloud is stopped and no paid service runs CI, GitHub-hosted Actions minutes included,
-// until the bugs are cleared; Claude sessions run the checks themselves. Every workflow is workflow_dispatch only.
-// This runs the same commands the PR-gate jobs ran, from the files that define them:
+// Run before a push, and by a session whenever GitHub Actions is unavailable (docs/runbooks/release-without-ci.md);
+// GitHub's own checks on the PR are the other half of "CI green" (founder ledger 1758).
+// This runs the same commands the PR-gate jobs run, from the files that define them:
 //   checks.yml          checks, migration-lint, typecheck, deno-check, otp-race
 //   project-parity.yml  parity, kernel-gate (both need SUPABASE_ACCESS_TOKEN or ~/.supabase/access-token)
 // plus, since 11 Nov 2026, what no workflow ran: node-tree, next-build and tree-unchanged (the tree that ships; below).

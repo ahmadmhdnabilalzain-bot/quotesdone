@@ -67,9 +67,9 @@ test('IT-C15: the workflow audit catches each rule on a planted workflow and pas
     "    runs-on: ubuntu-latest", '    steps:',
     '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', '      - uses: ./local-action'].join('\n'));
   assert.deepEqual(good, []);
-  // ledger 1758 (1 Dec 2026): GitHub-hosted only. Ubicloud (bare or behind vars.RUNNER), Namespace and any other runner are all caught
-  assert.deepEqual(auditWorkflow('sizes.yml', ['permissions:', '  contents: read', 'jobs:', '  a:', "    runs-on: ${{ vars.RUNNER || 'ubicloud-standard-8' }}",
-    '  b:', '    runs-on: ubicloud-standard-2', '  c:', '    runs-on: namespace-profile-default'].join('\n')).map((v) => [v.rule, v.lines]), [['runner', [5, 7, 9]]]);
+  // ledger 1758 (1 Dec 2026): GitHub-hosted only. A third-party runner label, bare or behind vars.RUNNER, is caught
+  assert.deepEqual(auditWorkflow('sizes.yml', ['permissions:', '  contents: read', 'jobs:', '  a:', "    runs-on: ${{ vars.RUNNER || 'vendor-runner-8' }}",
+    '  b:', '    runs-on: vendor-runner-2', '  c:', '    runs-on: self-hosted'].join('\n')).map((v) => [v.rule, v.lines]), [['runner', [5, 7, 9]]]);
 
   // ledger 1410: ubuntu-latest is the house runner now and must not be reported
   assert.deepEqual(auditWorkflow('house.yml', ['permissions:', '  contents: read', 'jobs:', '  a:', '    runs-on: ubuntu-latest'].join('\n')), []);

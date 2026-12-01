@@ -1,6 +1,6 @@
 # Releasing without CI
 
-Seat: it_engineer. Written 26 Oct 2026; scheduled jobs moved to Claude cloud routines 27 Oct 2026.
+Seat: it_engineer. Written 26 Oct 2026; rewritten 1 Dec 2026 (ledger 1758) for the case where GitHub Actions is unavailable.
 
 **SUPERSEDED 1 Dec 2026 (founder_instruction 1758): "github actions for me. so nothing should be manual. and anything including a service like
 namespace or such stuff which was handling actions should be replaced with github actions".** GitHub Actions is ON: every workflow that
@@ -9,7 +9,7 @@ for Actions (daily jobs, weekly jobs, the hourly CAD worker) are disabled so not
 1595 and 1619 (journey and seat exam weekly). The text below is what a session did while Actions was off; read it for what to do when a run
 is missing or Actions is out of minutes, not as the current rule.
 
-**HISTORY: IN FORCE from 10 Nov 2026 to 1 Dec 2026 (founder_instruction 1564).** The founder's GitHub Actions budget (USD 200) is
+**HISTORY: the same steps were the only release path from 10 Nov to 1 Dec 2026 (founder_instruction 1564).** The founder's GitHub Actions budget (USD 200) is
 spent: *"find a way to solve all these issues without GitHub ... Use the Claude processor itself."* Every workflow
 is manual-only again, under `# founder 10 Nov (ledger 1564): ...` above its `on:`, and
 `scripts/checks/the_schedules_moved_off_github_stay_on_pg_cron.test.mjs` requires that on every workflow. Everything
@@ -20,17 +20,7 @@ Supabase CLI itself (`deploy_functions.mjs` calls `supabase functions deploy`) t
 the CLI refuses before sending anything (`LegacyInvalidAccessTokenError`, measured 10 Nov 2026 on all 74 functions):
 use `SUPABASE_ACCESS_TOKEN=sbp_0000000000000000000000000000000000000000` (sbp_ + 40 zeros); the proxy replaces it.
 
-**The founder's order, 26 Oct 2026:** Ubicloud is stopped. No paid service runs CI until the bugs are cleared,
-and that includes GitHub-hosted Actions minutes. Claude sessions run the checks, the deploys and the scheduled
-work themselves.
-
-So all 13 workflows in `.github/workflows` now start only by hand (`workflow_dispatch`). Each one has the line
-`# founder 26 Oct: automatic triggers off until bugs clear; re-enable push/pull_request/schedule then` above its
-`on:` block, and its original triggers are still in the file as comments. Do not dispatch a workflow either. Every
-job still runs on `vars.RUNNER || 'ubicloud-standard-…'`, so with Ubicloud stopped a dispatched run waits in the
-queue and never starts. And if a GitHub-hosted runner were set, the run would use billed minutes.
-`scripts/checks/the_schedules_moved_off_github_stay_on_pg_cron.test.mjs` fails if a trigger comes back while the
-note is still there.
+**Why this page still exists.** GitHub Actions can be unavailable (the minutes are spent, GitHub is down, a run is stuck). The steps below are what a session does then: run the gate locally, merge, apply each new MANIFEST SQL file, deploy the changed functions and land the schema mirror. While Actions is healthy the workflows do all of this on their own (`checks`, `apply-on-merge`, `deploy-functions`, `release-train`); do not do it twice.
 
 ## 1. Before a PR is labelled for merge: run the gate
 
@@ -175,47 +165,26 @@ node scripts/deploy_functions.mjs --ref=htdblwldjkcgjvmqkbeh --production --chan
   `node scripts/eval/seat_qualification_exam.mjs --load` (writes `public.seat_exam_item`, each question with its vector).
   `scripts/checks/every_seat_exam_is_loaded_for_the_monthly_self_review.test.mjs` fails until both are done.
 
-## 3. Scheduled jobs now run as Claude cloud routines
+## 3. Scheduled jobs: where each runs (from 1 Dec 2026, ledger 1758)
 
-**Founder's clarification, 27 Oct 2026 (founder_instruction 1296, clarifying 1279):** GitHub Actions comes back later. Until then, jobs run on Claude's own
-cloud (the "Claude server") to keep costs down. The coordinator created five scheduled Claude cloud routines on the
-QuotesDone environment, and they replace the Actions schedules that need a runner:
+Every schedule runs as a GitHub Actions workflow on `ubuntu-latest`. The Claude cloud routines that stood in for them while Actions was
+off are disabled; do not re-enable one while its workflow is on, or the job runs twice (the journey and smoke runs open and tear down
+their demo windows twice). Two jobs also have a pg_cron schedule that stays, because it is the database's own and runs even when GitHub
+does not: `dropbox_backup_second_scheduler` (the workflow of the same name is its independent second clock) and `kb_embed` (the daily
+GitHub backfill only embeds rows that still have no vector, so after the pg_cron run it finds little to do).
 
-| Routine | Schedule (UTC) | Replaces | Link |
-|---|---|---|---|
-| CAD read worker | every 2 h at :15 | `cad-read-worker.yml` (every 6 h) | [trig_01Ba9wRwSSbwrs6byguTqAYB](https://claude.ai/code/routines/trig_01Ba9wRwSSbwrs6byguTqAYB) |
-| Multilingual embed backfill | daily 02:50 | `ml-embed-backfill.yml` | [trig_01PvyTpFGoLyy9iLeLbyHnUo](https://claude.ai/code/routines/trig_01PvyTpFGoLyy9iLeLbyHnUo) |
-| Daily parity gate | daily 05:41 | `project-parity.yml` schedule | [trig_01RKafcU3CoLJKtfUGJXxJS1](https://claude.ai/code/routines/trig_01RKafcU3CoLJKtfUGJXxJS1) |
-| Weekly readings | Mondays 04:30 | `it-weekly-readings.yml` | [trig_01Bxp48JvtXygiQ7M3Eq3ATK](https://claude.ai/code/routines/trig_01Bxp48JvtXygiQ7M3Eq3ATK) |
-| Nightly journey | daily 22:00 | `nightly-journey.yml` | [trig_01BYYDz8uEKUyoiEaKuR9eyJ](https://claude.ai/code/routines/trig_01BYYDz8uEKUyoiEaKuR9eyJ) |
+| Workflow | When (UTC) |
+|---|---|
+| `resilience-ping.yml` | daily 07:17 (Vercel Cron also calls resilience_ping every 15 min) |
+| `project-parity.yml` | daily 05:41, and on every PR and push to main |
+| `kb-embed-backfill.yml` / `ml-embed-backfill.yml` | daily 02:20 / 02:50 |
+| `cad-read-worker.yml` | hourly at :18 |
+| `dropbox-backup-second-scheduler.yml` | every 6 h at :41 |
+| `it-weekly-readings.yml`, `marketing-asset-features.yml` | Mondays 04:30 / 03:41 |
+| `seat-exam-and-gap-audit.yml` | Mondays 02:00 (exam) and 03:00 (gap audit) |
+| `nightly-journey.yml` | weekly, Sundays 22:00 (Monday 02:00 Dubai): it calls paid models (rulings 1595, 1619) |
+| `mystery-shopper.yml` | daily 04:30 |
+| `release-train.yml` | every 10 min and when a check finishes |
 
-Each routine runs the same scripts the workflow ran (the commands are in the table below). Those scripts report to
-the same database rows, so the existing heartbeats watch the routines with no change: `journey_heartbeat` (26 h),
-`dependency` and `platform` (8 d), and `parity` (36 h, through the advisor refresh). A routine that stops, fails or
-cannot report opens the same finding a failed workflow did. The routines are Claude's cloud, not this repository,
-so a change to one is made at its link, and this table must change with it.
-
-## 3b. Every scheduled job, and where it runs now
-
-| Was (GitHub schedule) | Now | If it does not run |
-|---|---|---|
-| `dropbox-backup-second-scheduler.yml`, every 6 h | **pg_cron `dropbox_backup_second_scheduler`**, same minute (`scripts/sql/the_github_schedules_that_can_move_run_on_pg_cron_while_actions_are_off.sql`, applied at merge) | A document still reaches Dropbox through the pg_net kick when it lands and through resilience_ping every 15 min. What is lost: this was the one kick path outside both Supabase and Vercel. |
-| `kb-embed-backfill.yml`, daily 02:20 UTC | **pg_cron `kb_embed_daily`**, `fn_kb_embed_scheduled_run()` (same file) | 0 rows were unembedded on 26 Oct. resilience_ping embeds new rows every 15 min. |
-| `nightly-journey.yml`, daily 22:00 UTC | **Claude cloud routine "Nightly journey"**, 22:00 UTC (section 3). It runs `npm ci && npx playwright install chromium`, then `node scripts/e2e/run.mjs`, `node scripts/e2e/drawing_journeys_into_report.mjs e2e-out`, `node scripts/e2e/report_to_it_engineer.mjs e2e-out`, `node scripts/e2e/supplier_quote_review.mjs`, then `node scripts/e2e/close_job_windows.mjs "$QD_E2E_RUN_TAGS"` (set `QD_E2E_REPORTS=e2e-out`, `QD_E2E_DEADLINE_MS=2460000`, `QD_E2E_WINDOW_MIN=120`, `QD_E2E_RUN_TAGS=e2e-run-tags.txt`) | Nothing proves the funnel and the screens on demo data. `fn_it_duties` journey_heartbeat raises a finding after 26 h. |
-| `it-post-deploy-smoke.yml`, after each main deploy | The release operator, after a merge that deployed: `node scripts/e2e/run.mjs --journey a,b,c`, then `node scripts/e2e/report_to_it_engineer.mjs e2e-out --smoke <sha> changed-files.txt` (`git diff --name-only <sha>~1 <sha> > changed-files.txt`, `QD_E2E_WINDOW_MIN=33`) | A merge that broke sign-in, a portal, a quote or the PDF is not seen until the nightly runs. The `smoke` heartbeat (7 d) raises it. |
-| `it-weekly-readings.yml`, Mondays 04:30 UTC | **Claude cloud routine "Weekly readings"**, Mondays 04:30 UTC. It runs `node scripts/it/report_dependency_audit.mjs`, `node scripts/it/report_platform_readings.mjs`, `node scripts/it/workflow_audit.mjs`, `node scripts/it/open_dependency_patch_pr.mjs` | No dependency advisories, backups/PITR, members or disk readings. The `dependency` and `platform` heartbeats (8 d) raise it. |
-| `project-parity.yml`, daily 05:41 UTC | **Claude cloud routine "Daily parity gate"**, 05:41 UTC: `npm run gate -- --daily` on main. Its advisor refresh beats the `parity` heartbeat (36 h) | Routine drift, a new advisor finding and an edge-log attack pattern go unread. |
-| `cad-read-worker.yml`, every 6 h and dispatched by customer_api | **Claude cloud routine "CAD read worker"**, every 2 h at :15 UTC, when `select count(*) from cad_read_jobs where status not in ('done','failed')` is above 0: `deno run --no-lock --node-modules-dir=auto --allow-net --allow-env --allow-read scripts/cad_read_worker.ts` | A CAD drawing too big for the edge stays unread. A queued drawing now waits up to 2 h for the routine instead of being read at once. 0 open jobs on 26 Oct. customer_api's dispatch still calls the workflow, and that run queues on the stopped runner. Since 16 Nov the duty `sales_engineer.cad_read_wait` makes a drawing unread 135 min after it was queued, or failed by the reader, the finding `duty:cad_read_wait:<job>` whether or not the customer's screen polls it (`scripts/sql/a_cad_drawing_left_unread_is_an_alarm_whether_or_not_anyone_is_watching.sql`). The reader itself cannot run in an edge function (2 s CPU cap). |
-| (the seat exam, ledger 1084; was a step of the Claude scheduled task "QuotesDone weekly jobs") | **In the company since 16 Nov 2026**: seat duty `it_engineer.knowledge_exam` opens one `seat_exam_run` a week (Sunday 08:00 Dubai) and posts it to `it_engineer` action `seat_exam` (model wordings, think() answers, code then model grading, a miss written into the seat's own knowledge), capped at AED 10 a week (`decision_policy` `seat_exam_weekly`; `scripts/sql/the_company_runs_its_own_weekly_seat_exam.sql`). Retire the exam step of the Claude task once it is applied. | Findings `duty:seat_exam:*` (capped, failed, late, a fix that did not hold); a duty that stops is `fn_seat_duty_health`'s. |
-| `ml-embed-backfill.yml`, daily 02:50 UTC | **Claude cloud routine "Multilingual embed backfill"**, 02:50 UTC: `npm i --no-save @huggingface/transformers@3.8.1 && node scripts/kb/run_ml_embed_backfill.mjs --minutes=40 --claim=64` (free, local CPU) | The Arabic/multilingual backlog drains only at resilience_ping's 4 rows a tick. |
-| `marketing-asset-features.yml`, Mondays 03:41 UTC | A Claude session after a campaign upload (needs ffmpeg and tesseract): `node scripts/media/measure_marketing_assets.mjs --check-determinism --write` | New videos are not measured. |
-| `resilience-ping.yml`, daily 07:17 UTC | Not replaced. Vercel Cron still calls resilience_ping every 15 min. | Nothing outside both Supabase and Vercel checks them, so an outage of both at once goes unseen. |
-| `release-train.yml`, every 10 min | The release operator, by hand (sections 1 and 2) | PRs wait for the operator. |
-
-## 4. Turning CI back on
-
-Uncomment the triggers in each workflow and delete the founder line above `on:`. The test above then asserts
-only that `workflow_dispatch` survived. If the pg_cron jobs should hand back to GitHub, unschedule
-`dropbox_backup_second_scheduler` and `kb_embed_daily` in a new SQL file. Pause the five Claude cloud routines in
-section 3 at their links in the same change. If a routine and its workflow both run, the job runs twice. The
-journey and smoke runs then open and tear down their demo windows twice.
+If a scheduled run is missing, read the heartbeat that watches it (`journey_heartbeat` 26 h, `dependency` and `platform` 8 d, `parity` 36 h)
+before dispatching anything.

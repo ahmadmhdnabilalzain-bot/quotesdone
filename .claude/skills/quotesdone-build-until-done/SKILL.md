@@ -58,7 +58,7 @@ Before that line may be said, all of these hold:
    `scripts/ci/local_gate.mjs`) run on the pushed commit, exit 0, with the command and its result
    recorded in the PR. GitHub Actions is ON again (founder ledger 1758, 1 Dec 2026, reversing 1279 and 1564), on GitHub-hosted
    runners only, so a GitHub check status is a measure again alongside the gate: both must be green.
-   History: `.claude/memory/ci-runs-locally-ubicloud-stopped.md`.
+   History: `.claude/memory/github-actions-is-on.md`.
 4. **Deployed.** In the repository AND in the one Supabase project, read back and matched.
 5. **No requirement quietly reclassified.** A thing you decided was out of scope is a thing you did
    not build. Say so instead.

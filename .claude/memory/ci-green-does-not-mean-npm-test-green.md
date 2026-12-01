@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-08T22:57:16.260Z
 ---
 
-**26 Oct 2026:** GitHub Actions is off ([[ci-runs-locally-ubicloud-stopped]]). The local run, with
+**26 Oct 2026:** GitHub Actions is off ([[github-actions-is-on]]). The local run, with
 the token present, is now the only check run, which is the stronger of the two anyway.
 
 `.github/workflows/checks.yml`'s **`checks` job has no secrets at all**. Every check that reads

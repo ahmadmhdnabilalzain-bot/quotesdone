@@ -2,9 +2,8 @@
 // public.fn_it_workflow_audit_ingest, which opens a finding per file per rule and closes it when the file is fixed.
 // Run by .github/workflows/it-weekly-readings.yml. Rules (SHA pins; least privilege; one runner policy):
 //   runner          every runs-on is ubuntu-latest, GitHub's own runner (the founder's ledger 1410, 28 Oct 2026, moved
-//                   all 35 workflows there; ledger 1758, 1 Dec 2026: "anything including a service like namespace ...
-//                   should be replaced with github actions"). Ubicloud, Namespace and any other third-party or
-//                   self-hosted runner label is reported
+//                   all 35 workflows there; ledger 1758, 1 Dec 2026: a third-party CI runner service is replaced by
+//                   GitHub Actions). Any other runner label, third-party or self-hosted, is reported
 //   unpinned_action every `uses:` of a remote action names a 40-hex commit SHA
 //   permissions     the workflow declares a top-level permissions block
 //   write_all       no permissions: write-all
