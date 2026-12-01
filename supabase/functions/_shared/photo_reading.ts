@@ -38,7 +38,7 @@ export const PHOTO_READING_VERSION = 'v2';
 /** How long a reading is kept (minutes): 30 days, the life of a request. */
 export const PHOTO_CACHE_TTL_MIN = 30 * 24 * 60;
 /** How long an intake turn waits for the reading before it answers without it (ms from the request). The interview call that
- *  follows ends by REPLY_END_MS (25 s, turn_clock.ts) and takes p50 8.4 s / p95 11.4 s, so 13 s leaves it its p95. */
+ *  follows ends by REPLY_END_MS (turn_clock.ts: 45 s since 1 Dec 2026, when it measured p50 17.6 s / p95 18.7 s at high effort; before, 25 s with p50 8.4 s / p95 11.4 s); 13 s leaves it that whole window. */
 export const PHOTO_WAIT_MS = 13_000;
 /** The gateway request itself may take this long (a late answer still lands in the cache). */
 export const PHOTO_CALL_MS = 55_000;

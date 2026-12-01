@@ -32,7 +32,7 @@ import { categoryLabel } from '@/lib/categoryLabel';
 import { SeparateQuotesAsk } from './requests/SeparateQuotesAsk';
 import { mergeAttachment } from '@/lib/requestAttachments';
 import { photoToDataUrl } from '@/lib/chatPhoto';
-import { DRAWING_READ_TIMEOUT_MS } from './api';
+import { DRAWING_READ_TIMEOUT_MS, INTAKE_TURN_TIMEOUT_MS } from './api';
 import { supaRpcMaybeOne } from '@/lib/supaClient';
 import { specGuideText } from '@/lib/specGuide';
 import { ConciergeSteps } from './ConciergeSteps';
@@ -135,7 +135,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   // drawingNow: the drawing just adopted, passed directly because setDrawing has not landed yet.
   // A SLOW TURN IS A PROGRESS STATE AND A RETRY, NEVER AN ERROR (27 Oct 2026, sales_engineer). Intake turns measured
   // 72-130 s on production while this screen waits 30 s, so a customer mid-interview read "something went wrong".
-  // The server now answers inside 24 s (inquiry_intake/turn_clock.ts); if a turn still outlasts the wait, the
+  // The server now answers inside 45 s (inquiry_intake/turn_clock.ts; the portal waits INTAKE_TURN_TIMEOUT_MS, 60 s); if a turn still outlasts the wait, the
   // indicator says it is still working after SLOW_TURN_MS, and a turn the portal stopped waiting for (timeout, a
   // dropped connection, a 504 page) offers Try again. The retry carries the same turn_id, so the server never records
   // the message twice and, if the first attempt landed meanwhile, returns the reply it already wrote.
@@ -160,7 +160,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
     const dr = drawingNow || drawing;
     const sp = sitePhotosRef.current.map((p) => ({ shot: p.shot, job_id: p.job_id }));
     const declined = photosDeclined.current; photosDeclined.current = false;
-    const r = await call('inquiry_intake', { intake_id: intakeId, text: message, drawing_boq: (dr && dr.boq) || null, lang, turn_id: tid, ...(sp.length ? { site_photos: sp } : {}), ...(declined ? { photos_declined: true } : {}), ...(!intakeId && freshRef.current ? { fresh: true } : {}), ...extra }, token).catch(() => null);
+    const r = await call('inquiry_intake', { intake_id: intakeId, text: message, drawing_boq: (dr && dr.boq) || null, lang, turn_id: tid, ...(sp.length ? { site_photos: sp } : {}), ...(declined ? { photos_declined: true } : {}), ...(!intakeId && freshRef.current ? { fresh: true } : {}), ...extra }, token, INTAKE_TURN_TIMEOUT_MS).catch(() => null);
     clearTimeout(slowTimer);
     setThinking(false); setSlow(false);
     // Nothing to carry (no portal job waiting): the request chat simply starts as it always did.

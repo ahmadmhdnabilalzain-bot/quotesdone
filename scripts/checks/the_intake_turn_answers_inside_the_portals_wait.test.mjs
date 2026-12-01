@@ -24,6 +24,9 @@ import { sharedModuleSource } from '../lib/function_sources.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8');
+// 1 Dec 2026 (all effort high, ledger 1747): the intake turn's wait is its own constant, INTAKE_TURN_TIMEOUT_MS, 60 s, not the generic 30 s.
+// The portal helper's other calls keep CALL_TIMEOUT_MS. MEASURED at high (llm_attempt, fn inquiry_intake, 02:43-03:25 UTC): interview call
+// p50 17.6 s, p95 18.7 s, max 19.2 s, 4 of 16 cut at 21 s; the exact-spec reading p95 19.7 s, 2 of 12 cut at 21 s (turn_clock.ts header).
 const num = (src, name) => { const m = new RegExp(`\\b${name}\\s*=\\s*([\\d_]+)`).exec(src); assert.ok(m, `${name} is not a number literal`); return Number(m[1].replace(/_/g, '')); };
 
 const INDEX = functionSource('inquiry_intake');
@@ -37,9 +40,11 @@ const NEW_REQUEST = readSource('src/components/me/NewRequest.tsx');
 const TEXT = read('src/components/me/portalText.ts');
 
 test('the turn budget fits inside the portal wait, with room for the edge and the network', () => {
-  const wait = num(PORTAL, 'CALL_TIMEOUT_MS');
+  const wait = num(PORTAL, 'INTAKE_TURN_TIMEOUT_MS');
   const budget = num(CLOCK, 'TURN_BUDGET_MS');
-  assert.ok(budget < 25_000, `TURN_BUDGET_MS ${budget} is not under the 25 s p95 target`);
+  assert.ok(wait <= 150_000 - 30_000, `the portal's intake wait ${wait} ms is too near the edge wall of about 150 s`);
+  assert.ok(budget - num(CLOCK, 'RESERVE_MS') >= 2 * 19_800, `TURN_BUDGET_MS ${budget} leaves a reading under twice the measured high-effort max of 19.8 s`);
+  assert.match(NEW_REQUEST, /call\('inquiry_intake', \{ intake_id: intakeId, text: message[^\n]*, token, INTAKE_TURN_TIMEOUT_MS\)/, 'the interview turn is sent with the generic 30 s wait');
   assert.ok(budget + 5_000 <= wait, `TURN_BUDGET_MS ${budget} leaves under 5 s of the portal's ${wait} ms`);
 });
 
@@ -60,19 +65,19 @@ test('every model step of the turn runs on the one clock', () => {
 // The founder, 27 Oct 2026: "the engineer and customer support never replies without llm unless the server of open
 // router is down". The clock may skip a step that writes no reply; it never turns a reply into code text.
 test('the model writes every reply: the clock never cuts a reply-writing call short', () => {
-  const wait = num(PORTAL, 'CALL_TIMEOUT_MS');
-  // MODEL_WAIT_MS is the turn's one end, REPLY_END_MS (second review, 12 Nov 2026): 25 s, as the gateway answers a cut call
-  // about 2 s after its timeout (15 s steps ended at 16.7-17.1 s), so the response leaves by about 27 s
+  const wait = num(PORTAL, 'INTAKE_TURN_TIMEOUT_MS');
+  // MODEL_WAIT_MS is the turn's one end, REPLY_END_MS (second review, 12 Nov 2026; 45 s since 1 Dec 2026): the gateway answers a cut call
+  // about 2 s after its timeout (15 s steps ended at 16.7-17.1 s), so the response leaves by about 47 s, 13 s inside the portal's 60 s
   assert.match(CLOCK, /export const MODEL_WAIT_MS = REPLY_END_MS;/, 'the interview call ends somewhere other than the turn');
   const modelWait = num(CLOCK, 'REPLY_END_MS');
   assert.ok(modelWait + 2_000 + 2_000 <= wait - 1_000, `REPLY_END_MS ${modelWait} plus the gateway's 2 s and the save leave under 1 s of the portal's ${wait} ms`);
   const replyMin = num(CLOCK, 'REPLY_MIN_MS');
   assert.ok(modelWait > num(CLOCK, 'TURN_BUDGET_MS') && modelWait <= wait - 2_000, `MODEL_WAIT_MS ${modelWait} must exceed the turn budget and sit inside the portal's ${wait} ms`);
-  assert.ok(replyMin >= 10_000, `REPLY_MIN_MS ${replyMin} is too short for a real model attempt`);
+  assert.ok(replyMin >= 19_800, `REPLY_MIN_MS ${replyMin} is shorter than the slowest answered high-effort reply-class call (19.8 s)`);
   // corrected 12 Nov 2026 (founder ledger 1642; review of the effort fix, finding 4): the minimum holds below the turn's one
   // end, REPLY_END_MS (MODEL_WAIT_MS is the same line), so reply steps in series can no longer pass the portal's wait (turns of 26-29 s measured)
   assert.match(CLOCK, /replyDeadline\(minMs = REPLY_MIN_MS\): number \{ return Math\.min\(this\.t0 \+ REPLY_END_MS, Math\.max\(this\.deadline\(\), this\.now\(\) \+ minMs\)\); \}/, 'a reply deadline can be shorter than REPLY_MIN_MS, or run past the turn');
-  assert.match(CLOCK, /export const REPLY_END_MS = 25_000;/, 'the turn\'s one end moved');
+  assert.match(CLOCK, /export const REPLY_END_MS = 45_000;/, 'the turn\'s one end moved');
   // Every code-composed reply (and a guard refusal) is written by the model on the reply deadline (slots.ts intakeVoice);
   // the state's code text only when OpenRouter is down (founder_instruction 1339; the full rule is
   // scripts/checks/the_intake_reply_is_the_models_unless_openrouter_is_down.test.mjs).
