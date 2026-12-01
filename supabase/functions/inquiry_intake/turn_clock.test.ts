@@ -5,7 +5,7 @@ import { MIN_STEP_MS, MODEL_WAIT_MS, REPLY_END_MS, REPLY_MIN_MS, RESERVE_MS, TUR
 
 // The portal's wait for an intake turn (src/components/me/api.ts INTAKE_TURN_TIMEOUT_MS; 30 s CALL_TIMEOUT_MS before 1 Dec 2026, when
 // every effort went to high). The static check scripts/checks/the_intake_turn_answers_inside_the_portals_wait.test.mjs reads the real constant.
-const PORTAL_WAIT_MS = 60_000;
+const PORTAL_WAIT_MS = 70_000;
 // MEASURED at high effort (production llm_attempt, fn inquiry_intake, 1 Dec 2026 02:43-03:25 UTC, claude-sonnet-5.5): the interview call
 // answered 12 times, p50 17.6 s, p95 18.7 s, max 19.2 s; the exact-spec reading 10 times, p95 19.7 s, max 19.8 s; 4 of 16 interview
 // calls and 2 of 12 readings were cut at 20.6-21.3 s by the 24 s turn (their true time is above that).
@@ -26,12 +26,12 @@ Deno.test('a reply-writing call is never cut short by the turn budget', () => {
   assertEquals(c.modelDeadline(), MODEL_WAIT_MS);
   assert(MODEL_WAIT_MS > TURN_BUDGET_MS && MODEL_WAIT_MS <= PORTAL_WAIT_MS - 2_000);
   assert(REPLY_MIN_MS >= MEASURED_MAX_MS, 'a reply step keeps less than the slowest answered high-effort call');
-  now = 22_000;                                   // after a slow interview call (p95 18.7 s at high; REPLY_MIN_MS 20 s is longer than the turn's deadline of 40.5 s from here only past 20.5 s)
+  now = 28_000;                                   // after a slow interview call (p95 18.7 s at high, 4 of 16 above 21 s): 28 s + REPLY_MIN_MS is past the turn's deadline of 45.5 s
   assertEquals(c.replyDeadline(), now + REPLY_MIN_MS, 'the held reply was given less than REPLY_MIN_MS');
-  now = 38_000;                                   // the turn budget is almost spent
+  now = 44_000;                                   // the turn budget is almost spent
   assert(!c.canStart(), 'a step that writes no reply may be skipped here');
   // corrected 12 Nov 2026 (ledger 1642, review finding 4): the reply's minimum no longer reaches past the turn's one end;
-  // before, 20 s + 15 s = 35 s, past the portal's 30 s (now 38 s + 20 s is held to the 45 s end)
+  // before, 20 s + 15 s = 35 s, past the portal's 30 s (now 44 s + 20 s is held to the 50 s end)
   assertEquals(c.replyDeadline(), REPLY_END_MS, 'a reply step ran past the turn\'s end');
   now = 1_000;
   assertEquals(c.replyDeadline(), c.deadline(), 'early in the turn the reply keeps the turn deadline');
@@ -43,11 +43,11 @@ Deno.test('every step of a turn ends by one deadline: steps in series cannot pas
   let now = 0;
   const c = new TurnClock(now, TURN_BUDGET_MS, () => now);
   // the gateway answers a cut call about 2 s after its timeout (15 s steps ended at 16.7-17.1 s, 9-12 Nov): a step cut at the
-  // turn's end returns by REPLY_END_MS + 2 s, and the save and the network still need room (second review, 12 Nov 2026; the same 2 s on the 45 s end, 1 Dec 2026)
+  // turn's end returns by REPLY_END_MS + 2 s, and the save and the network still need room (second review, 12 Nov 2026; the same 2 s on the 50 s end, 1 Dec 2026)
   const GATEWAY_LATE_MS = 2_100;
   assert(REPLY_END_MS + GATEWAY_LATE_MS + 2_500 <= PORTAL_WAIT_MS, 'a cut step returns too close to the portal\'s 30 s: ' + (REPLY_END_MS + GATEWAY_LATE_MS));
   assertEquals(MODEL_WAIT_MS, REPLY_END_MS, 'the interview call has its own end');
-  // the worst case: a slow interview call (19.2 s answered at high, 21+ s cut; 30 s here), then the held reply, the voice and a guard rewrite in series
+  // the worst case: a slow interview call (19.2 s answered at high, 21+ s cut; 30 s here, then 20 s more), then the held reply, the voice and a guard rewrite in series
   now = 30_000; const held = c.replyDeadline(); now = held; const voice = c.replyDeadline(); now = voice; const rewrite = c.replyDeadline();
   for (const d of [held, voice, rewrite]) assert(d <= REPLY_END_MS, 'a reply step ends past the turn: ' + d);
   assertEquals(c.modelDeadline(), REPLY_END_MS, 'the interview call ends where the turn does');

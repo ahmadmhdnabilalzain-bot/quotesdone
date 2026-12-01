@@ -135,7 +135,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   // drawingNow: the drawing just adopted, passed directly because setDrawing has not landed yet.
   // A SLOW TURN IS A PROGRESS STATE AND A RETRY, NEVER AN ERROR (27 Oct 2026, sales_engineer). Intake turns measured
   // 72-130 s on production while this screen waits 30 s, so a customer mid-interview read "something went wrong".
-  // The server now answers inside 45 s (inquiry_intake/turn_clock.ts; the portal waits INTAKE_TURN_TIMEOUT_MS, 60 s); if a turn still outlasts the wait, the
+  // The server now answers inside 50 s (inquiry_intake/turn_clock.ts; the portal waits INTAKE_TURN_TIMEOUT_MS, 70 s); if a turn still outlasts the wait, the
   // indicator says it is still working after SLOW_TURN_MS, and a turn the portal stopped waiting for (timeout, a
   // dropped connection, a 504 page) offers Try again. The retry carries the same turn_id, so the server never records
   // the message twice and, if the first attempt landed meanwhile, returns the reply it already wrote.

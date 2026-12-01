@@ -112,6 +112,8 @@ export const SURFACES: Readonly<Record<string, { consequence: Consequence; prove
     // The check classification.ts runs when the reading above did not answer: the same 20 s clock, after the reading's.
     clock: { effort: 'medium', waitMs: 20_000, measured: '12 Nov 2026 run evaleff1292fbdc2, 8 recorded messages, all three arms 8 of 8 the same: low p50 7.9 s, p95 10.3 s; medium p50 14.0 s, p95 18.0 s; high p50 16.6 s, p95 24.6 s, 2 of 8 over 20 s' } },
   'marketing_social.needs_a_person': { consequence: 'decides', provenLow: false, why: 'whether a person must take the comment' },
+  // 1 Dec 2026 (ALL_EFFORT_HIGH, ledger 1747): the intake's clock figures below (21.5 s, 15 s, the 24 s turn, the portal's 30 s) are the 12 Nov
+  // history. The turn now ends at 50 s and the portal waits 70 s (inquiry_intake/turn_clock.ts header holds the high-effort measurement).
   // The two intake readings run inside the customer's chat turn: what is left of the 24 s turn less its 2.5 s reserve
   // (inquiry_intake/turn_clock.ts), inside the portal's 30 s wait. Medium does not fit either (32.9-46.3 s); a cut reading
   // fills nothing and the customer's recorded answers are used instead of asking again (handle.ts, ruling 1631).

@@ -86,7 +86,7 @@ Related: PR #1640's note on the portal chat turn (one streamed call on a clock),
 interview ("lower effort = blind answers, that's why I wanted high effort"; "its ok for a customer to wait few more seconds but get
 a correct reply"). So the lever in the last line above is NOT lower effort for this surface: it is time. Measured (production
 `llm_attempt`, fn inquiry_intake, 1 Dec 02:43-03:25 UTC, 28 attempts): the interview call p50 17.6 s, p95 18.7 s, max 19.2 s, 4 of 16
-cut at 21 s by the 24 s turn; the exact-spec reading p95 19.7 s, 2 of 12 cut. Now: `REPLY_END_MS` = `MODEL_WAIT_MS` 45 s,
-`TURN_BUDGET_MS` 43 s, `REPLY_MIN_MS` 20 s, and the portal waits `INTAKE_TURN_TIMEOUT_MS` 60 s for an intake turn
+cut at 21 s by the 24 s turn; the exact-spec reading p95 19.7 s, 2 of 12 cut. Now: `REPLY_END_MS` = `MODEL_WAIT_MS` 50 s,
+`TURN_BUDGET_MS` 48 s, `REPLY_MIN_MS` 20 s, and the portal waits `INTAKE_TURN_TIMEOUT_MS` 70 s for an intake turn
 (`src/components/me/api.ts`). The invariant is unchanged: every step ends before its client gives up, a cut step returns about 2 s late.
 The 24/25/27/30 s figures above are history.

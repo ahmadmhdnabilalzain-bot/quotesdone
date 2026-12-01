@@ -29,20 +29,27 @@
 //   - the exact-spec reading, which runs alongside the interview call (customer_communication): 10 answered, p50 18.5 s, p95 19.7 s,
 //     max 19.8 s, 2,035-2,683 tokens at 116-140 tokens/s; 2 of 12 cut at 21.0-21.3 s (the 21.5 s the 24 s turn gave it);
 //   - before (turn_clock.ts header, 9-12 Nov, medium): p50 8.4 s, p95 11.4 s, max 16.4 s.
-// The cut calls were above 21 s, at about 150 tokens/s that is over 3,100 tokens; the answers that finished reach 3,364. 45 s covers
-// 6,500 tokens at 150 tokens/s (about twice the largest answer seen) and 5,200 at the reading's slowest 116. The customer typically
-// waits 13-20 s; 45 s is the ceiling that stops a long thought being thrown away, not the usual wait.
-// SO: the turn's one end (REPLY_END_MS, the interview call's MODEL_WAIT_MS) is 45 s; the turn budget 43 s (a reading's deadline is
-// 40.5 s, twice its measured p95 and max); a reply step keeps at least 20 s (the reading-class reply at high takes 17-20 s, so
-// REPLY_MIN_MS 15 s would have cut it); the portal waits 60 s for an intake turn (src/components/me/api.ts INTAKE_TURN_TIMEOUT_MS);
-// the edge wall is about 150 s and the gateway accepts any declared budget (ai_gateway/handle.ts: wall = declared - 3 s).
+// The gateway's wall is the declared wait less 3 s, and the call starts a few tenths into the turn, so a call declared 24.7 s was cut at
+// 20.6-21.3 s: the real attempt time is the end less about 3.5 s. The cut calls were above 21 s, at about 150 tokens/s over 3,100
+// tokens; the answers that finished reach 3,364. A 50 s end therefore gives a call about 46 s: 6,900 tokens at 150 tokens/s (twice the
+// largest answer seen) and 5,300 at the reading's slowest 116. The customer typically waits 13-20 s; 50 s is the ceiling that stops a
+// long thought being thrown away, not the usual wait.
+// NOT MEASURED: a turn that runs the held reply, the voice or a guard rewrite AFTER the interview call (none of the 28 attempts did:
+// the customer_communication rows are the exact-spec reading, beside the interview call, not a reply). One such reply at high is
+// expected near 18-20 s, so interview + held reply is about 40 s, inside 50 s; a third serial step is cut at the end and answers as a
+// model that did not answer does (the open questions, listed by code).
+// SO: the turn's one end (REPLY_END_MS, the interview call's MODEL_WAIT_MS) is 50 s; the turn budget 48 s (a reading's deadline is
+// 45.5 s, about 41.5 s of real call: twice its measured p95 and max); a reply step keeps at least 20 s (the reading-class call at high
+// takes 17-20 s, so REPLY_MIN_MS 15 s would have cut it); the portal waits 70 s for an intake turn (src/components/me/api.ts
+// INTAKE_TURN_TIMEOUT_MS); the edge wall is about 150 s and the gateway accepts any declared budget (ai_gateway/handle.ts: wall =
+// declared - 3 s, no upper cap).
 // prevented by: inquiry_intake/turn_clock.test.ts, scripts/checks/the_intake_turn_answers_inside_the_portals_wait.test.mjs
 // MIN_STEP_MS: a model step does not start with less than this left; its answer could not arrive in time.
 import { MIN_STEP_MS } from '../_shared/think.ts';
 export { MIN_STEP_MS };
 
-/** The whole turn, from the request arriving to the response. The portal waits 60 s for an intake turn (was 30 s with a 24 s budget). */
-export const TURN_BUDGET_MS = 43_000;
+/** The whole turn, from the request arriving to the response. The portal waits 70 s for an intake turn (was 30 s with a 24 s budget). */
+export const TURN_BUDGET_MS = 48_000;
 // THE MODEL WRITES EVERY REPLY (founder ruling, 27 Oct 2026: "the engineer and customer support never replies without
 // llm unless the server of open router is down"). The clock may skip or cut a step whose answer is NOT a reply (the
 // exact-spec reading, the supplier count). It never turns a reply-writing call into code text because time ran short:
@@ -62,7 +69,7 @@ export const TURN_BUDGET_MS = 43_000;
 // 10 s (p50 8.4 s) keeps its full 15 s; after a slower one it gets what is left of the 25 s. A reply step cut at the line answers as a model that did not answer does (slots.ts: the open questions,
 // listed from the request's state, which never asks what the conversation answered).
 // prevented by: inquiry_intake/turn_clock.test.ts ("every step of a turn ends by one deadline")
-export const REPLY_END_MS = 45_000;
+export const REPLY_END_MS = 50_000;
 /** How long the interview call may take, from the request: the turn's one end (REPLY_END_MS), never cut by the turn budget. */
 export const MODEL_WAIT_MS = REPLY_END_MS;
 /** A reply-writing call always gets at least this long, whatever the turn budget says (at high a reply-class call took 17-20 s, 1 Dec 2026; at medium the held reply p95 was 8 s). */
