@@ -28,9 +28,9 @@ Deno.test('no provider configured is off: nothing is called, and the caller give
 });
 
 Deno.test('the caps are config, with bounded defaults', async () => {
-  const c = await sttConfig(async (k) => ({ voice_transcription_provider: 'gateway', voice_transcription_max_seconds: '60', voice_transcription_daily_cap: 'lots',
+  const c = await sttConfig(async (k) => ({ voice_transcription_provider: 'host', voice_transcription_max_seconds: '60', voice_transcription_daily_cap: 'lots',
     voice_transcription_timeout_ms: '999999' } as Record<string, string>)[k] ?? null);
-  assertEquals([c.provider, c.maxSeconds, c.dailyCap, c.timeoutMs], ['gateway', 60, STT_DEFAULTS.dailyCap, STT_DEFAULTS.timeoutMs]);
+  assertEquals([c.provider, c.maxSeconds, c.dailyCap, c.timeoutMs], ['host', 60, STT_DEFAULTS.dailyCap, STT_DEFAULTS.timeoutMs]);
 });
 
 // final audit 12 Nov 2026, customer_journey B1: no voice_transcription_* key exists in app_secrets, the reader hands '' for a
@@ -76,15 +76,39 @@ Deno.test('a provider that does not answer in time is a timeout, never a hang', 
   assert(Date.now() - t0 < 5000);
 });
 
-Deno.test('the gateway route sends the sniffed format and reads the structured {speech,text} answer', async () => {
+Deno.test('the host route posts the OpenAI transcription form with the bearer token, the bytes as they arrived and the sniffed extension', async () => {
   const sent: Sent[] = [];
-  const f = stubFetch(() => Response.json({ ok: true, content: '{"speech": true, "text": "I need 40 m2 of porcelain tiles"}' }), sent);
-  const r = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'gateway' }), { gatewayUrl: 'https://db.invalid/functions/v1/ai_gateway', gatewaySecret: 's', fetch: f });
-  assert(r.ok && r.text === 'I need 40 m2 of porcelain tiles' && r.lang === 'en', JSON.stringify(r));
-  assertEquals(JSON.parse(String(sent[0].init.body)).input[0].content[1].input_audio.format, 'ogg');
-  const silent = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'gateway' }), { gatewayUrl: 'u', gatewaySecret: 's',
-    fetch: stubFetch(() => Response.json({ ok: true, content: '{"speech": false, "text": ""}' })) });
-  assertEquals((silent as { reason: string }).reason, 'silent');
+  const f = stubFetch(() => Response.json({ text: 'I need 40 m2 of porcelain tiles' }), sent);
+  const bytes = oggOpus(6);
+  const r = await transcribeAudio(bytes, 'audio/ogg', cfg({ provider: 'host', hostModel: 'm-1' }), { hostUrl: 'https://host.invalid/', hostToken: 'tok', fetch: f });
+  assert(r.ok && r.text === 'I need 40 m2 of porcelain tiles' && r.lang === 'en' && r.provider === 'host', JSON.stringify(r));
+  assertEquals(sent[0].url, 'https://host.invalid/v1/audio/transcriptions');
+  assertEquals(new Headers(sent[0].init.headers).get('authorization'), 'Bearer tok');
+  const form = sent[0].init.body as FormData;
+  assertEquals([form.get('model'), form.get('response_format'), form.get('temperature'), form.get('language')], ['m-1', 'json', '0', null]);
+  const file = form.get('file') as File;
+  assertEquals([file.name, file.type, new Uint8Array(await file.arrayBuffer()).length], ['voice.ogg', 'audio/ogg', bytes.length]);
+});
+
+Deno.test('the host route: Arabic is detected, no host or token is no_key, a refusal is failed, silence and a stock line are silent', async () => {
+  const ok = (text: string) => stubFetch(() => Response.json({ text }));
+  const ar = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'host' }), { hostUrl: 'https://h.invalid', hostToken: 't', fetch: ok('أبغى مظلة سيارات لفيلتي') });
+  assert(ar.ok && ar.lang === 'ar', JSON.stringify(ar));
+  for (const deps of [{}, { hostUrl: 'https://h.invalid' }, { hostToken: 't' }]) {
+    const r = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'host' }), { ...deps, fetch: ok('x') });
+    assertEquals((r as { reason: string }).reason, 'no_key');
+  }
+  const refused = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'host' }), { hostUrl: 'https://h.invalid', hostToken: 't',
+    fetch: stubFetch(() => Response.json({ error: 'bad' }, { status: 401 })) });
+  assertEquals([(refused as { reason: string }).reason, /HTTP 401/.test((refused as { detail: string }).detail)], ['failed', true]);
+  for (const text of ['', '  ', 'Thank you.', 'شكرا لكم']) {
+    const r = await transcribeAudio(oggOpus(6), 'audio/ogg', cfg({ provider: 'host' }), { hostUrl: 'https://h.invalid', hostToken: 't', fetch: ok(text) });
+    assertEquals((r as { reason: string }).reason, 'silent', JSON.stringify(text));
+  }
+});
+
+Deno.test('a provider named gateway is off: that route died with OpenRouter on 1 Dec 2026', async () => {
+  assertEquals((await sttConfig(async (k) => (k === 'voice_transcription_provider' ? 'gateway' : ''))).provider, 'off');
 });
 
 Deno.test('what they said is shown back in their language; a supplier is always answered in English', () => {

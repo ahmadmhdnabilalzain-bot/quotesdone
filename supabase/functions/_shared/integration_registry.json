@@ -106,6 +106,17 @@
       "self_fix": "none: a failed hearing falls back to the please-type reply, never retried",
       "action": "Create a fine-grained token on the Quotesdone Hugging Face account with 'Make calls to Inference Providers', store it as app_secrets.hf_inference_token and set voice_transcription_provider = hf", "link": "https://huggingface.co/settings/tokens"
     },
+    "inference_host": {
+      "what": "the inference host: gte-small and multilingual-e5 embeddings (both spaces) and, when voice_transcription_provider = 'host', Whisper speech-to-text, on one HTTPS service outside the Supabase edge runtime (services/inference/, docs/runbooks/inference-host.md). Needed because Supabase removes the ONNX Runtime built into Edge Functions on 7 Dec 2026 (founder ledger 1756). It receives customer text and customer voice, so it is a sub-processor named in the Privacy Policy. Its address is runtime configuration (app_secrets), not code",
+      "hosts": [],
+      "secrets": ["inference_host_url", "inference_host_token", "inference_embed_via", "voice_transcription_host_model"],
+      "env": [],
+      "owner_seat": "it_engineer", "blast": "customer_facing",
+      "notify_founder": true, "notify_why": "when it is down every chat loses semantic retrieval (lexical search only) and voice notes get the please-type reply; the host is the founder's own account and only he can restart or pay for it",
+      "probe": { "kind": "covered", "by": "_shared/inference_host.ts gives a reason for every refusal and ml_embed_client.ts opens a 30 s cool-off on a host that does not answer (the reason is on the retrieve step); wa_inbound/hear.ts records every hearing on its voice_claim row. Once the host exists the probe becomes an http GET of {secret:inference_host_url}/health (no auth)" },
+      "self_fix": "none: the callers fall back to lexical retrieval and the please-type reply on their own",
+      "action": "Open the host's dashboard (docs/runbooks/inference-host.md), check the service is running and that GET /health answers, restart it and read its log; the token is app_secrets.inference_host_token"
+    },
     "anthropic": {
       "what": "every paid model call: Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 through ai_gateway (ai_gateway/anthropic_direct.ts). The only model provider since 1 Dec 2026, when OpenRouter was cancelled (founder ledger 1745). Paid from the monthly API credit of the founder's Claude plan, which expires each billing cycle and, at zero, stops every request until the next cycle",
       "hosts": ["api.anthropic.com"],

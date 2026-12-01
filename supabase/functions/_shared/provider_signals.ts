@@ -34,15 +34,3 @@ export function twilioVerdict(code: unknown): TwilioVerdict {
   if (TWILIO_OUTSIDE_WINDOW_CODES.has(n)) return 'outside_window';
   return 'rejected';
 }
-
-/** The transcriber's structured reply: {speech, text}. null = unreadable (the caller answers transcription_unreadable). */
-export function readTranscript(content: unknown): { speech: boolean; text: string } | null {
-  if (content && typeof content === 'object' && !Array.isArray(content)) content = JSON.stringify(content);   // a json response_format may arrive parsed
-  const raw = typeof content === 'string' ? content : Array.isArray(content) ? content.map((p: { text?: string }) => p?.text || '').join('') : '';
-  const o: unknown = parseJson(raw, { exact: true });
-  if (!o || typeof o !== 'object' || typeof (o as { speech?: unknown }).speech !== 'boolean') return null;
-  const t = (o as { text?: unknown }).text;
-  if (t !== undefined && typeof t !== 'string') return null;
-  const speech = (o as { speech: boolean }).speech;
-  return { speech, text: speech ? String(t ?? '').trim() : '' };
-}

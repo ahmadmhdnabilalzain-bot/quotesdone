@@ -28,6 +28,9 @@
 import * as TJS from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
 import { ML_MODEL, ML_MODEL_PATH, mlQueryText, mlRowText, rowText, modelFromHf, ML_MODEL_HF_REVISION } from './ml_embed_recipe.ts';
 import { embedLine } from './gte_embed.ts';
+import { embedOnHost, embedsViaHost } from './inference_host.ts';
+
+const HOST_BATCH = 16;   // the host's batch ceiling (inference_host.ts)
 
 export const ML_EMBED_MS = 20_000;   // a cold start downloads the model (1.2-2.6 s measured); a warm embed is tens of ms
 // Rows per tick: 8 rows took 1.3 s of the worker's CPU (~0.16 s a row) and 16 were refused. 4 was then chosen, but on
@@ -69,6 +72,17 @@ async function extractor(): Promise<any> {
 /** Embed texts exactly as given (the caller has applied the prefix). null on any failure or timeout. */
 export async function embedRaw(texts: string[], timeoutMs = ML_EMBED_MS): Promise<number[][] | null> {
   if (!texts.length) return [];
+  // THE HOST, once the cut-over row says so (inference_embed_via = 'host'; founder ledger 1756): the model then runs on the
+  // inference host, not in this worker, so the edge's CPU cap and memory ceiling no longer limit the batch.
+  if (await embedsViaHost()) {
+    const out: number[][] = [];
+    for (let i = 0; i < texts.length; i += HOST_BATCH) {
+      const part = await embedOnHost('ml', texts.slice(i, i + HOST_BATCH), timeoutMs);
+      if (!part) return null;
+      out.push(...part);
+    }
+    return out;
+  }
   try {
     const run = (async () => {
       const f = await extractor();

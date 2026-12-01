@@ -24,6 +24,7 @@ import { DUTIES, marketingAsk } from './duties.ts';
 import { PAUSED, pausedDuties } from '../_shared/duty_pause.ts';
 import { recallCases } from '../_shared/case_recall.ts';
 import { runLeadBatch } from './lead_sourcing.ts';
+import { embedLineText } from '../_shared/gte_embed.ts';
 import { isCeoOrder, reportOrClose } from '../_shared/order_report.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -66,16 +67,8 @@ async function run(action: string, status: string, counts: Record<string, unknow
   } catch { /* an unwritten log must not turn a good answer into a 500 */ }
 }
 
-// deno-lint-ignore no-explicit-any
-let _emb: any = null;
-async function embed(text: string): Promise<string | null> {
-  try {
-    // deno-lint-ignore no-explicit-any
-    if (_emb === null) _emb = new (globalThis as any).Supabase.ai.Session('gte-small');
-    const v = await _emb.run(String(text).slice(0, 1200), { mean_pool: true, normalize: true }) as number[];
-    return '[' + v.join(',') + ']';
-  } catch (_e) { return null; }
-}
+// gte-small through the one shared door (_shared/gte_embed.ts; the inference host after 7 Dec 2026, founder ledger 1756).
+const embed = (text: string): Promise<string | null> => embedLineText(text);
 
 // ONE BUDGET FOR THE BEAT (it_engineer, 12 Nov 2026; founder ledger 1642; review of the effort fix). The duties run in series
 // inside one 150 s edge invocation; since the 11 Nov raise to high a think() answer alone runs to 105 s (internal_judgement

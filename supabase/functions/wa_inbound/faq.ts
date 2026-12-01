@@ -1,25 +1,14 @@
-// faq.ts - the approved FAQ as wa_inbound reads it: the in-region question embedding (one session per worker) and the
+// faq.ts - the approved FAQ as wa_inbound reads it: the question embedding and the
 // lexical retrieval that grounds the reply. Moved out of index.ts unchanged (9 Nov 2026, customer_support).
 import { admin } from './shared.ts';
+import { embedLineText } from '../_shared/gte_embed.ts';
 
 // THE QUESTION IS UNDERSTOOD, NOT ONLY MATCHED (instruction 763). Measured 22 Sep 2026: wa_inbound
 // called fn_faq_answer(p_text) with no embedding, so WhatsApp answered only when the stemmed words
 // lined up. The site assistant's path (ai_gateway try_faq) passes a gte-small vector. This is the same
-// model: Supabase.ai in-region, free, never OpenRouter. Module scope so one worker builds one session.
+// model, asked through _shared/gte_embed.ts (the inference host after 7 Dec 2026, founder ledger 1756).
 // If it fails the vector is null and fn_faq_answer answers by keyword alone, exactly as before.
-// deno-lint-ignore no-explicit-any
-let _emb: any = null;
-export async function embedQuestion(text: string): Promise<string | null> {
-  try {
-    // deno-lint-ignore no-explicit-any
-    if (_emb === null) _emb = new (globalThis as any).Supabase.ai.Session('gte-small');
-    const v = await _emb.run(String(text).slice(0, 1200), { mean_pool: true, normalize: true }) as number[];
-    return Array.isArray(v) && v.length === 384 ? '[' + v.join(',') + ']' : null;
-  } catch (e) {
-    console.error('wa_inbound embed: gte-small failed:', String((e as Error)?.message || e).slice(0, 300));
-    return null;
-  }
-}
+export const embedQuestion = (text: string): Promise<string | null> => embedLineText(text);
 // The cosine floor for a CORROBORATED semantic answer. fn_faq_answer only accepts a neighbour that
 // also shares the asker's own words (see the_whatsapp_menu_answers_like_a_senior_member_of_staff.sql);
 // measured 22 Sep: "how much do you charge" -> "What are the platform fees?" at 0.8516, while the

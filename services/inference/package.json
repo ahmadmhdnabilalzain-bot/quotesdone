@@ -1,0 +1,10 @@
+{
+  "name": "quotesdone-inference-host",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The inference host's embedding server (founder ledger 1756). Not part of the Next app: built and run on its own host.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node embed_server.mjs", "test": "node --test embed_server.test.mjs" },
+  "dependencies": { "@huggingface/transformers": "3.8.1" }
+}
