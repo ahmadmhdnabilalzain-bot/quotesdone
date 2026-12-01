@@ -45,7 +45,7 @@ Nothing outside the T&C constrains the design.
 Internal operation is **~95% deterministic code + linked knowledge, ~5% LLM.** All agent decisions,
 reasoning, inter-department communication, approvals, evaluation and improvement are **deterministic code**.
 The model is used only for: (a) **marketing/analytics agents reading online data** (Meta/campaign insights);
-(b) **content creators generating content** (posts/videos/images — to be wired to OpenArt/OpenAI);
+(b) **content creators generating content** (posts/videos/images — no image or video provider is wired);
 (c) a thin **external-edge adapter** (confirm a law/reg changed; check Meta/Stripe state); (d) the website /
 customer / supplier **chat** surfaces. Expect **~200 new deterministic functions** to encode the reasoning
 that today wrongly routes to the model. Today the architecture is inverted (every workflow's entry step
