@@ -33,12 +33,12 @@ Deno.test('a held reply with no time left before the turn ends lists the questio
   assert(!r.text.includes('What do you need in aluminium?'), 'the answered question is asked again: ' + r.text);
 });
 
-Deno.test('the held reply and the voice ask the effort that fits the turn (low), not the conversation default', async () => {
+Deno.test('the held reply and the voice ask high (ledger 1747; low fit the turn when measured)', async () => {
   const a = stub();
   await heldReply(a.deps, CHECKLIST, ['location'], 'en', 'ZZ DEMO windows', [], Date.now() + 15_000);
   const b = stub();
   await intakeVoice(b.deps, { draft: 'ZZ DEMO thank you. Which emirate and area is it in?', lang: 'en', message: 'ZZ DEMO windows', conversation: [], deadline: Date.now() + 15_000 });
   assert(a.efforts.length > 0 && b.efforts.length > 0);
-  assertEquals([...new Set(a.efforts)], ['low'], 'held reply');
-  assertEquals([...new Set(b.efforts)], ['low'], 'voice');
+  assertEquals([...new Set(a.efforts)], ['high'], 'held reply');
+  assertEquals([...new Set(b.efforts)], ['high'], 'voice');
 });
