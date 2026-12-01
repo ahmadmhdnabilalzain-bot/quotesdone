@@ -147,8 +147,17 @@ begin
     -- ── seven days after a reveal: once, only inside the window before the rating ask ──
     select t.id, t.quote_id into v_tx, v_q from public.transactions t join public.customers c on c.id = t.customer_id
      where t.quote_id is not null and public.fn_seat_clock_customer_is_fixture(c) order by t.revealed_at desc limit 1;
+    -- THE PROBE OWNS ITS REVEAL TOO (1 Dec 2026, it_engineer). It used to borrow the newest ZZ DEMO reveal, which exists only while a journey or
+    -- walk is running: on the first GitHub Actions run after the Actions switch-on there was none and this read "no ZZ DEMO reveal exists".
+    -- The reveal is made here, on the probe's own fixture customer, supplier and request, inside the block the probe's raise rolls back.
     if v_tx is null then
-      f := f || text 'no ZZ DEMO reveal exists to rehearse on';
+      insert into public.inquiries (customer_id, status, category, emirate) values (v_cust, 'sent', 'aluminium', 'Dubai') returning id into v_inq;
+      insert into public.quotes (inquiry_id, supplier_id, quote_amount) values (v_inq, v_lead, 1000.00) returning id into v_q;
+      insert into public.transactions (quote_id, inquiry_id, supplier_id, customer_id, quote_amount, revealed_at)
+      values (v_q, v_inq, v_lead, v_cust, 1000.00, now()) returning id into v_tx;
+    end if;
+    if v_tx is null then
+      f := f || text 'the probe could not make a ZZ DEMO reveal to rehearse on';
     else
       update public.transactions set revealed_at = now() - interval '25 days', refund_status = 'window_open' where id = v_tx;
       update public.inquiries set outcome = null, status = 'revealed' where id = (select inquiry_id from public.transactions where id = v_tx);

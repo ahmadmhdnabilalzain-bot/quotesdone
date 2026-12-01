@@ -105,3 +105,64 @@ on conflict (grant_key) do nothing;
 insert into public.internal_credential (context, label, secret_hash, scope, is_legacy, active)
 select 'db.internal', 'local stand-in', public.fn_internal_credential_hash('local-not-a-secret'), string_to_array(:'fn_names', ','), false, true
  where not exists (select 1 from public.internal_credential where context = 'db.internal');
+
+-- THE HEARTBEAT'S STEPS, as production schedules them (1 Dec 2026, it_engineer). resilience_step is reference data that the apply files insert; the
+-- mirror carries no rows, so the clock probe's "the heartbeat schedules seatClocks" read an empty table. Step, cadence, budget, place, rank and
+-- owner are production's of 1 Dec 2026 (45 rows); the free-text note is a one-line stand-in.
+insert into public.resilience_step (step, every, budget_ms, place, rank, note, owner_seat)
+select v.step, v.every, v.budget_ms, v.place, v.rank, 'local stand-in: see production', v.owner_seat
+  from (values
+  ('accountantDuties', interval '00:30:00', 4500, 'plan', 0, 'accountant'),
+  ('backup', interval '00:15:00', 1000, 'plan', 0, 'it_engineer'),
+  ('backupPrune', interval '06:00:00', 15000, 'plan', 0, 'it_engineer'),
+  ('backupVerify', interval '06:00:00', 25000, 'plan', 0, 'it_engineer'),
+  ('caseCatchup', interval '00:15:00', 1500, 'plan', 0, 'customer_support'),
+  ('caseMemory', interval '00:15:00', 4000, 'plan', 0, 'it_engineer'),
+  ('ceoDecisions', interval '01:00:00', 1000, 'plan', 0, 'ceo'),
+  ('ceoPlan', interval '01:00:00', 3000, 'plan', 0, 'ceo'),
+  ('ceoWeekly', interval '02:00:00', 1000, 'plan', 0, 'ceo'),
+  ('ceoWeeklyReview', interval '00:15:00', 5000, 'plan', 0, 'ceo'),
+  ('deliveryCanary', interval '00:15:00', 800, 'plan', 0, 'customer_support'),
+  ('digest', interval '01:00:00', 1000, 'plan', 0, 'ceo'),
+  ('dropboxHealth', interval '02:00:00', 10000, 'plan', 0, 'it_engineer'),
+  ('itdetect', interval '00:15:00', 8000, 'plan', 0, 'it_engineer'),
+  ('itduties', interval '00:30:00', 17000, 'plan', 0, 'it_engineer'),
+  ('itintegrations', interval '00:15:00', 6000, 'plan', 0, 'it_engineer'),
+  ('itlater', interval '00:30:00', 3000, 'plan', 0, 'it_engineer'),
+  ('itscheduled', interval '00:30:00', 4000, 'plan', 0, 'it_engineer'),
+  ('ladder', interval '00:15:00', 800, 'plan', 0, 'sales_engineer'),
+  ('launchpath', interval '01:00:00', 8000, 'plan', 0, 'it_engineer'),
+  ('learningDistil', interval '7 days', 20000, 'plan', 0, 'it_engineer'),
+  ('learningGroup', interval '01:00:00', 5000, 'plan', 0, 'it_engineer'),
+  ('learningMeasure', interval '1 day', 3000, 'plan', 0, 'it_engineer'),
+  ('marketing', interval '00:30:00', 3000, 'plan', 0, 'marketing'),
+  ('marketingChannels', interval '00:15:00', 3000, 'plan', 0, 'marketing'),
+  ('marketingOutreach', interval '00:30:00', 3000, 'plan', 0, 'marketing'),
+  ('mlEmbed', interval '00:15:00', 8000, 'plan', 0, 'it_engineer'),
+  ('orgtasks', interval '00:15:00', 1500, 'plan', 0, 'ceo'),
+  ('orphans', interval '00:15:00', 12000, 'plan', 0, 'it_engineer'),
+  ('ratings', interval '00:15:00', 1500, 'plan', 0, 'customer_support'),
+  ('refunds', interval '00:15:00', 4500, 'plan', 0, 'accountant'),
+  ('seatClocks', interval '00:30:00', 1500, 'plan', 0, 'ceo'),
+  ('seatDuties', interval '00:15:00', 6000, 'plan', 0, 'it_engineer'),
+  ('specoffer', interval '00:15:00', 4000, 'plan', 0, 'sales_engineer'),
+  ('supportCampaignList', interval '00:15:00', 3000, 'plan', 0, 'customer_support'),
+  ('supportVoice', interval '00:15:00', 1500, 'plan', 0, 'customer_support'),
+  ('tableExport', interval '00:30:00', 1000, 'plan', 0, 'it_engineer'),
+  ('vat', interval '01:00:00', 1000, 'plan', 0, 'accountant'),
+  ('vercelSnapshot', interval '1 day', 8000, 'plan', 0, 'it_engineer'),
+  ('waSenderQuality', interval '12:00:00', 9000, 'plan', 0, 'ceo'),
+  ('weekly', interval '02:00:00', 20000, 'plan', 0, 'accountant'),
+  ('whatsapp', interval '00:15:00', 8800, 'plan', 0, 'customer_support'),
+  ('it', interval '00:15:00', 1000, 'last', 1, 'it_engineer'),
+  ('outbox', interval '00:15:00', 9500, 'last', 2, 'customer_support'),
+  ('archive', interval '00:15:00', 18000, 'last', 3, 'customer_support')
+  ) as v(step, every, budget_ms, place, rank, owner_seat)
+on conflict do nothing;
+
+-- THE SEATS REPORT TO THE CEO (1 Dec 2026, it_engineer). Production's org_reporting_edge: the five other seats report to ceo. fn_support_report_to_ceo reads the
+-- parent and refuses when there is none ("No active reporting parent"), so the complaint clock's report to the CEO could not be rehearsed locally.
+insert into public.org_reporting_edge (child_role_id, parent_role_id, established_by, reason)
+select s, 'ceo', 'local stand-in', 'the seat reports to the CEO, as on production'
+  from unnest(array['customer_support','sales_engineer','accountant','it_engineer','marketing']) s
+ where not exists (select 1 from public.org_reporting_edge e where e.child_role_id = s);
