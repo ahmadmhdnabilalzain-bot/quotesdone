@@ -15,7 +15,7 @@ One small HTTPS service, outside the edge runtime, now serves both.
 
 | Piece | What | Licence (read from the project's own LICENSE file) | Where in the repo |
 |---|---|---|---|
-| Embeddings | `Supabase/gte-small` (space `gte`, fp32) and `Quotesdone/multilingual-e5-small-ar-en` at the pinned revision (space `ml`, q8), through transformers.js on onnxruntime-node | transformers.js Apache-2.0; gte-small MIT; multilingual-e5-small MIT (its card) | `services/inference/embed_server.mjs`, `Dockerfile` |
+| Embeddings | `Supabase/gte-small` (space `gte`, fp32) and `Quotesdone/multilingual-e5-small-ar-en` at the pinned revision (space `ml`, q8), through transformers.js on onnxruntime-node | transformers.js Apache-2.0 (from memory, not re-read); gte-small MIT (its card, not re-read this session); multilingual-e5-small MIT (stated in `_shared/ml_embed_recipe.ts`) | `services/inference/embed_server.mjs`, `Dockerfile` |
 | Speech to text | whisper.cpp `whisper-server` (pinned commit) with `ggml-large-v3-turbo-q5_0` and the Silero VAD, behind nginx that checks the bearer token | whisper.cpp MIT; Whisper large-v3-turbo MIT; Silero VAD MIT (each read from the repo's LICENSE file or model card, 1 Dec 2026) | `services/inference/speech/` |
 
 ## How the edge reaches it
