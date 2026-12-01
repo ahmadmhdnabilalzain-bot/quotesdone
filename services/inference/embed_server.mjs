@@ -27,6 +27,28 @@ export const SPACES = {
   ml: { model: process.env.ML_MODEL || 'Quotesdone/multilingual-e5-small-ar-en', revision: process.env.ML_REVISION || '168b358a0281aa5025743618492360adf41e0295', dtype: process.env.ML_DTYPE || 'q8' },
 };
 
+
+// THE GTE CUT (measured 1 Dec 2026 against 278 stored production vectors). Supabase's built-in gte-small cut a text over 512 tokens to
+// [CLS] + the first 510 tokens + [SEP] and mean-pooled that. The transformers.js 3.8.1 pipeline cuts it differently ([CLS] + 511
+// tokens, no [SEP]) without saying so, which left 34 long (mostly Arabic) rows at cosine 0.990-0.999 against what is stored. Cutting
+// explicitly here reproduces the stored vectors at 1.00000 on 276 of 278 rows (the other two are stale stored vectors). A text of
+// 512 tokens or fewer takes the ordinary pipeline, which already matched to 1.00000. fp32 only: q8 reached 0.9978 and no row at 1.000.
+const GTE_TOKENS = 512;
+async function gteCut(f, text) {
+  const { Tensor } = await import('@huggingface/transformers');
+  const ids = Array.from(f.tokenizer(text, { truncation: false }).input_ids.data, Number);
+  if (ids.length <= GTE_TOKENS) return (await f([text], { pooling: 'mean', normalize: true })).tolist()[0];
+  const cut = [ids[0], ...ids.slice(1, -1).slice(0, GTE_TOKENS - 2), ids[ids.length - 1]];
+  const n = cut.length;
+  const mk = (g) => new Tensor('int64', BigInt64Array.from({ length: n }, (_, i) => BigInt(g(i))), [1, n]);
+  const h = (await f.model({ input_ids: mk((i) => cut[i]), attention_mask: mk(() => 1), token_type_ids: mk(() => 0) })).last_hidden_state;
+  const D = h.dims[2], v = new Float64Array(D);
+  for (let t = 0; t < n; t++) for (let k = 0; k < D; k++) v[k] += h.data[t * D + k];
+  let norm = 0; for (let k = 0; k < D; k++) { v[k] /= n; norm += v[k] ** 2; }
+  norm = Math.sqrt(norm);
+  return Array.from(v, (x) => x / norm);
+}
+
 /** Build the real embedder: one transformers.js pipeline per space, loaded on first use and kept. */
 export function transformersEmbedder() {
   const pipes = new Map();
@@ -47,6 +69,7 @@ export function transformersEmbedder() {
     preload: async (spaces) => { for (const s of spaces) await load(s); },
     embed: async (space, texts) => {
       const f = await load(space);
+      if (space === 'gte') return await Promise.all(texts.map((t) => gteCut(f, t)));
       return (await f(texts, { pooling: 'mean', normalize: true })).tolist();
     },
   };

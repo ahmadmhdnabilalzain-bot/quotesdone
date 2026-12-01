@@ -15,6 +15,11 @@ import { homedir } from 'node:os';
 // push or pull_request trigger fails here. The Claude session runs the gate, the applies and the deploys
 // (docs/runbooks/release-without-ci.md). Lift it only by the founder's word: change this line and the notes together.
 const NOTE = '# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys';
+// 1 Dec 2026 (ledger 1757): "github actions should be on". Lifted for the READ-ONLY build gate alone: checks.yml may start itself on a pull
+// request and on a push to main, under its own founder note. Every other workflow stays manual until he names it; a workflow that
+// writes to production (apply-on-merge, deploy-functions, regen-schema-mirror) or runs on a schedule is a separate decision.
+const NOTE_LIFTED = '# founder 1 Dec (ledger 1757): GitHub Actions back on for this read-only gate only; every other workflow stays manual until he names it';
+const LIFTED = { 'checks.yml': ['push', 'pull_request', 'workflow_dispatch'] };
 const FILE = 'scripts/sql/the_github_schedules_that_can_move_run_on_pg_cron_while_actions_are_off.sql';
 const JOBS = ['dropbox_backup_second_scheduler', 'kb_embed_daily'];
 // 3 Nov 2026: kb_embed_daily was replaced in production by 'kb_embed' every 10 minutes (pg_net keeps answers 6 hours, so a
@@ -37,6 +42,11 @@ test('every workflow starts only by hand: the founder note (ledger 1564) stands 
   for (const f of files) {
     const { before, keys } = onBlock(readFileSync(join(WF, f), 'utf8'));
     assert.ok(keys.includes('workflow_dispatch'), `${f}: no workflow_dispatch, so nobody can run it by hand`);
+    if (LIFTED[f]) {
+      assert.equal(before, NOTE_LIFTED, `${f}: the founder's note (ledger 1757) is not directly above on:`);
+      assert.deepEqual(keys, LIFTED[f], `${f}: its triggers are not the ones ledger 1757 lifted`);
+      continue;
+    }
     assert.equal(before, NOTE, `${f}: the founder's note (ledger 1564) is not directly above on:`);
     assert.deepEqual(keys, ['workflow_dispatch'], `${f}: an automatic trigger is live while GitHub Actions is off (ledger 1564)`);
   }
