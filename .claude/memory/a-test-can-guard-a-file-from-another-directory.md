@@ -24,4 +24,4 @@ On 28 Oct this found 12 files: 11 in `scripts/checks/` and the `_shared` deno te
 Better still, do not skip npm-test on a PR that changes a runtime file. Run it in the background (it is the gate's
 slow step: over 90 min with a token, measured 26 Oct) and do other work meanwhile.
 
-Related: [[ci-runs-locally-ubicloud-stopped]], [[ci-green-does-not-mean-npm-test-green]], [[a-fixs-own-check-measures-the-case-the-fix-handles]].
+Related: [[github-actions-is-on]], [[ci-green-does-not-mean-npm-test-green]], [[a-fixs-own-check-measures-the-case-the-fix-handles]].

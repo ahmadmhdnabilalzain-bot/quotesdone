@@ -43,4 +43,4 @@ none of it, and the laptop is being cleared.
 - Before committing anything copied from outside the repository, scan it for keys, tokens and real
   third parties' emails and phone numbers.
 
-Related: [[ci-runs-locally-ubicloud-stopped]], [[company-knowledge-stays-in-sync-everywhere]].
+Related: [[github-actions-is-on]], [[company-knowledge-stays-in-sync-everywhere]].

@@ -8,12 +8,10 @@ name: IT engineer weekly readings
 # the job skips with a notice, and the IT engineer raises the missing readings itself after eight days
 # (fn_it_workflow_heartbeats).
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
-    # - cron: '30 4 * * 1'   # Mondays 08:30 Dubai
+  schedule:
+    - cron: '30 4 * * 1'   # Mondays 08:30 Dubai
   workflow_dispatch: {}
 
 # Duty 23 (14 Sep 2026): the last step may open ONE pull request, lockfile only, for an independent review.

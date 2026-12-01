@@ -7,14 +7,14 @@
 //
 // EVERY TAP ANSWERS AT ONCE. A card's answer is his the moment he taps, the next card is shown in the same render, and the write
 // (supplier_api services_answer: no model, one write) happens behind it; a write that fails says so in one line and is retried
-// with his taps intact. The logic is serviceQuestions.ts, proved by serviceQuestions.test.mjs; this file only draws it.
+// with his taps intact. The logic is serviceQuestionState.ts, proved by serviceQuestionState.test.mjs; this file only draws it.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/busy';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FLOW_COPY as F } from './servicesCopy';
-import { advance, back, canSend, failedIds, splitPrompt, tapAllowed, togglePick, type Answer, type Cards, type Question } from './serviceQuestions';
+import { advance, back, canSend, failedIds, splitPrompt, tapAllowed, togglePick, type Answer, type Cards, type Question } from './serviceQuestionState';
 
 // a chip: a 44 px target that shows it is pressed (scale and colour) and shows it is chosen (tick and teal)
 export const chipCls = (on: boolean) => cn(
@@ -41,7 +41,7 @@ export default function ServiceQuestions({ questions, cards, setCards, send, ret
   const [typing, setTyping] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   const firstCard = useRef(true);
-  // when this card appeared: a tap within serviceQuestions.TAP_GUARD_MS of it is the second half of a double tap on the card before
+  // when this card appeared: a tap within serviceQuestionState.TAP_GUARD_MS of it is the second half of a double tap on the card before
   const shownAt = useRef(0);
   useEffect(() => {
     const a = q ? cards.answers[q.id] : undefined;

@@ -7,12 +7,10 @@ name: Dropbox backup second scheduler
 # a lost pg_net request delays a document by at most six hours instead of losing it.
 # Cost: ~1 Actions-minute per run, 4 a day, ~120 a month. Owner: sales_engineer.
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
-    # - cron: '41 */6 * * *'
+  schedule:
+    - cron: '41 */6 * * *'
   workflow_dispatch: {}
 
 concurrency:

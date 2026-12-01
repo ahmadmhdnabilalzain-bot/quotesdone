@@ -87,7 +87,7 @@ test('a broken step becomes a finding naming it; a skipped one is carried, never
 test('the workflow keeps its daily schedule and the GitHub-hosted runner', () => {
   assert.match(WF, /cron: '\d+ \d+ \* \* \*'/, 'the daily schedule is gone (keep it, commented, while Actions are off)');
   assert.match(WF, /workflow_dispatch/, 'the workflow cannot be run by hand');
-  // founder 28 Oct 2026 (ledger 1410): Actions runs on GitHub-hosted runners; Ubicloud stays stopped (ledger 1279).
+  // GitHub-hosted runner only (ledger 1410, 1758)
   assert.match(WF, /runs-on: ubuntu-latest\s*$/m, 'not on the GitHub-hosted runner');
   assert.match(WF, /run: node scripts\/e2e\/mystery_shopper\.mjs\s*$/m, 'the workflow does not run the shopper');
 });

@@ -119,6 +119,7 @@ declare
   v_cfg jsonb := coalesce((select nullif(value,'')::jsonb from app_secrets where key = 'invite_warmup'), '{}'::jsonb);
   v_win_start timestamptz; v_win_end timestamptz;
   v_gate text; v_open text[];
+  v_judge jsonb; v_held text[]; v_warm text[]; v_cold text[]; v_cold_cap int; v_rest int; v_pick jsonb;
 begin
   select c.event_name, c.action, c.ends_on into v_hol_name, v_hol_action, v_hol_end
     from public.company_calendar c
@@ -149,7 +150,7 @@ begin
   -- founder ruling 1231: never more than the dated founder cap, whatever invite_daily_cap holds.
   v_cap := least(v_cap, public.fn_invite_founder_cap((now() at time zone 'Asia/Dubai')::date));
   v_cap := public.fn_invite_restart_cap(v_cap);   -- a small first batch after a restart
-  select count(*) into v_pool from leads l where public.fn_supplier_invite_eligible(l);
+  select count(*) into v_pool from public.fn_supplier_invite_eligible_ids();
   v_planned := least(coalesce(p_cap, v_cap), v_cap, v_pool);
   insert into invite_schedule(day, planned, status, note)
   values (v_today, greatest(v_planned, 0),
@@ -204,53 +205,80 @@ begin
     return 0;
   end if;
 
-  v_max_rate := coalesce((select nullif(value,'')::numeric from app_secrets where key='invite_max_bounce_rate'), 0.08);
-  -- 2 Nov 2026: real sends only. A restart never resets this window.
-  select h.sent, h.bounced into v_inv_recent, v_bounced_recent
-    from public.fn_invite_send_health(now() - interval '3 days') h;
-  v_rate := round(v_bounced_recent::numeric / greatest(v_inv_recent,1), 3);
-
-  if v_inv_recent >= 15 and v_rate > v_max_rate then
-    v_pause := true;
-    v_why := 'bounce rate '||(v_rate*100)||'% over 3 days ('||v_bounced_recent||'/'||v_inv_recent||') exceeds the '||(v_max_rate*100)||'% limit';
-  end if;
-  if not v_pause and v_bounced_recent >= greatest(5, ceil(v_inv_recent * v_max_rate)::int) then
-    v_pause := true;
-    v_why := v_bounced_recent||' hard bounces in 3 days against '||v_inv_recent||' sent. Regardless of rate, that is a list-quality problem';
-  end if;
-
-  if v_pause then
-    update app_secrets set value='false' where key='invite_enabled';
-    insert into public.invite_brake(source, why) values ('enqueue_supplier_invites', v_why) on conflict do nothing;
-    update invite_schedule set status = 'pending', note = coalesce(note,'') || '; auto-paused: ' || v_why where day = v_today;
-    if not exists (select 1 from founder_alerts where event='invite_paused_bounce' and created_at > now()-interval '24 hours') then
-      insert into founder_alerts(level,event,detail,channel)
-        values('crit','invite_paused_bounce','Supplier invites AUTO-PAUSED: '||v_why||'. The sales engineer may resume once, after a 3-day cooldown; a second breach stays paused and goes to the CEO seat.','system');
-      insert into notifications(type,to_email,to_role,channel,subject,body,status)
-        values('invite_paused_bounce', coalesce((select split_part(value,',',1) from app_secrets where key='admin_emails'),'management@quotesdone.com'),'admin','email','Supplier invites paused - deliverability risk','Invites were auto-paused: '||v_why||'. The sales engineer may resume once, after a 3-day cooldown; a second breach stays paused and goes to the CEO seat.','queued');
-    end if;
+  -- THE BOUNCE JUDGEMENT (15 Nov 2026, sales_engineer; the_bounce_brake_judges_each_bounce_by_kind_provider_and_sample_and_
+  -- the_ceo_restarts_within_a_limit.sql). Was: one 3-day rate over every population, which stopped the company on 2 bounces
+  -- of 32. Now: each bounce by its kind, per mailbox provider class and list segment, the Wilson 95% lower bound over 14 days
+  -- and over today. A complaint or a hard-bounce breach in the segment being sent stops the company (fn_invite_judge_and_brake
+  -- writes the brake and its reason); a breach confined to one provider class holds that class only.
+  v_judge := public.fn_invite_judge_and_brake('enqueue_supplier_invites');
+  if coalesce((v_judge->>'braked')::boolean, false) then
+    update invite_schedule set status = 'pending', note = coalesce(note,'') || '; auto-paused: ' || (v_judge->>'why') where day = v_today;
     return 0;
   end if;
+  v_held := coalesce((select array_agg(x) from jsonb_array_elements_text(v_judge->'held_classes') x), '{}'::text[]);
+  v_open := array(select p from unnest(v_open) p where not (p = any (v_held)));
+  if cardinality(v_open) = 0 then
+    update invite_schedule set status = 'pending', note = coalesce(note,'') || '; held: every open mailbox class breaches a bounce limit (' || array_to_string(v_held, ', ') || ')' where day = v_today;
+    insert into agent_runs(agent, status, counts, note, started_at, finished_at)
+    values ('supplier_invites', 'ok', jsonb_build_object('queued', 0, 'planned', v_planned, 'held_classes', to_jsonb(v_held), 'held', true),
+            'Invites held: every open mailbox class breaches a bounce limit on the judgement (' || array_to_string(v_held, ', ') || ').', now(), now());
+    return 0;
+  end if;
+  -- A CLASS THE COMPANY HAS NOT YET SENT TO IN THE WINDOW starts at the ramp's base (invite_warmup.new_class_cap, 3): a newly
+  -- opened provider never takes the warm class's whole day. "Warm" = 20 sends or more in the judgement window.
+  v_cold_cap := coalesce((v_cfg->>'new_class_cap')::int, 3);
+  v_warm := array(select p from unnest(v_open) p
+                   where coalesce((select sum((c.value->>'sent')::int) from jsonb_each(v_judge->'judgement'->'cells') c where c.value->>'class' = p), 0) >= 20);
+  v_cold := array(select p from unnest(v_open) p where not (p = any (v_warm)));
 
   -- test-path rows (fixture addresses) are not invitations and must not spend the day's cap:
   -- measured in the rolled-back rehearsal, two test sends plus one real row cut a batch of 5 to 2.
   -- ONE daily cap for invitations and their nudges (review of #1007, 29 Sep 2026): a nudge queued today spends it too,
   -- as fn_sales_engineer_nudges_invited_suppliers already counts the invitations queued today against the same cap.
+  -- 18 Nov 2026 (sales_engineer, review of #2051): the reply follow-ups spend the SAME cap (fn_sales_engineer_follows_up_supplier_replies):
+  -- those sent this UTC day and those still due today, so invitations queued after the day's follow-ups cannot exceed it on any route.
+  -- The same advisory lock as the follow-ups' read-and-spend, so the two cannot both take the last slot.
+  perform pg_advisory_xact_lock(hashtext('qd_invite_daily_cap'));
   select count(*) into v_used from notifications where type in ('supplier_invite', 'supplier_invite_nudge') and (created_at at time zone 'UTC')::date = v_today
      and not public.fn_is_demo_email(to_email);
+  v_used := v_used + (select count(*) from public.supplier_reply_followup x
+                       where not public.fn_is_demo_email(x.to_email)
+                         and ((x.state = 'sent' and (x.done_at at time zone 'UTC')::date = v_today)
+                           or (x.state = 'due' and (x.due_at at time zone 'UTC')::date <= v_today)));
   v_remaining := greatest(0, v_planned - v_used);
   if v_remaining <= 0 then return 0; end if;
 
+  -- the warm classes first, then at most new_class_cap from the classes not yet warmed up (both through the verdict gate);
+  -- each candidate call is made only for a non-empty class list (a null list would mean every class)
+  v_pick := '[]'::jsonb;
+  if cardinality(v_cold) = 0 then
+    -- every open class is warm (the usual day): one pick over all of them, exactly as before
+    select coalesce(jsonb_agg(to_jsonb(c)), '[]'::jsonb) into v_pick from public.fn_supplier_invite_candidates(v_remaining, v_open) c;
+  elsif cardinality(v_warm) > 0 then
+    select coalesce(jsonb_agg(to_jsonb(c)), '[]'::jsonb) into v_pick from public.fn_supplier_invite_candidates(v_remaining, v_warm) c;
+  end if;
+  v_rest := v_remaining - jsonb_array_length(v_pick);
+  if v_rest > 0 and cardinality(v_cold) > 0 then
+    v_pick := v_pick || (select coalesce(jsonb_agg(to_jsonb(c)), '[]'::jsonb) from public.fn_supplier_invite_candidates(least(v_rest, v_cold_cap), v_cold) c);
+  end if;
+  -- THE COPY TEST (15 Nov 2026, marketing): each lead's variant is fixed once (fn_invite_variant_for_lead, deterministic) and
+  -- carried on the row's kind ('invite_variant:<key>'); send_outbox's campaignMail writes that variant's text.
   with c as (
-    select c.*, row_number() over () as rn, count(*) over () as n
-      from public.fn_supplier_invite_candidates(v_remaining, v_open) c
+    select c.*, public.fn_invite_variant_for_lead(c.lead_id) as variant, row_number() over () as rn, count(*) over () as n
+      from (select distinct on (x.lead_id) x.* from jsonb_to_recordset(v_pick)
+              as x(lead_id bigint, to_email text, company_name text, lang text, subject text, body text) order by x.lead_id) c
   ), ins as (
-    insert into notifications(type, to_email, to_role, lead_id, subject, body, lang, status, created_at, not_before)
+    insert into notifications(type, to_email, to_role, lead_id, subject, body, lang, status, created_at, not_before, kind)
     select 'supplier_invite', c.to_email, 'supplier', c.lead_id, c.subject, c.body, c.lang, 'queued', now(),
-           v_win_start + (c.rn - 1) * ((v_win_end - v_win_start) / greatest(c.n, 1))
+           v_win_start + (c.rn - 1) * ((v_win_end - v_win_start) / greatest(c.n, 1)), 'invite_variant:' || c.variant
       from c
-    on conflict (lower(btrim(to_email))) where type = 'supplier_invite' do nothing
-    returning lead_id
+    -- 19 Nov 2026 (ceo): the once-only index leaves out an invitation cancelled before it left, so this names its predicate
+    on conflict (lower(btrim(to_email))) where type = 'supplier_invite' and (status is distinct from 'cancelled' or sent_at is not null) do nothing
+    returning id, lead_id, kind
+  ), asg as (
+    insert into public.invite_variant_assignment (lead_id, variant_key, notification_id)
+    select ins.lead_id, substr(ins.kind, length('invite_variant:') + 1), ins.id from ins
+    on conflict (lead_id) do nothing
   )
   update leads set invite_status='queued', invited_at=now()
   where invite_status is null and id in (select lead_id from ins);
@@ -259,7 +287,8 @@ begin
   insert into agent_runs(agent, status, counts, note, started_at, finished_at)
   values ('supplier_invites', 'ok',
           jsonb_build_object('queued', v_count, 'planned', v_planned, 'pool', v_pool, 'cap', v_cap, 'held', false,
-                             'window_ends', v_win_end, 'placement_gate', v_gate, 'open_providers', to_jsonb(v_open)),
+                             'window_ends', v_win_end, 'placement_gate', v_gate, 'open_providers', to_jsonb(v_open),
+                             'held_classes', to_jsonb(v_held), 'cold_classes', to_jsonb(v_cold)),
           'Invites: ' || v_count || ' queued of ' || v_planned || ' planned (pool ' || v_pool || ', cap ' || v_cap
           || '), spread until ' || to_char(v_win_end at time zone 'Asia/Dubai', 'HH24:MI') || ' Dubai.', now(), now());
   return v_count;
@@ -759,6 +788,67 @@ end
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_attach_statement_line(p_line_id bigint)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l public.bank_statement_line; h record; v_owed numeric;
+begin
+  select * into l from public.bank_statement_line where id = p_line_id;
+  if not found or l.amount_aed >= 0 or l.kind is distinct from 'bank_charge' then return null; end if;
+  if exists (select 1 from public.expense_bank_match m where m.bank_line_id = l.id) then
+    return (select m.expense_entry_id from public.expense_bank_match m where m.bank_line_id = l.id);
+  end if;
+  -- the OLDEST held fee of this bank and amount that the line can be: dated at most 7 days after the line, and NO upper
+  -- limit on how late the line comes (Mashreq takes the fee when the account has money; review item 1)
+  select e.id, e.amount, e.charged_on into h
+    from public.expense_awaiting_document x join public.expense_entries e on e.id = x.expense_entry_id
+   where x.state = 'awaiting' and x.awaits = 'bank_statement'
+     and upper(e.currency) = 'AED' and e.amount = -l.amount_aed
+     and e.charged_on <= l.value_date + 7
+     and lower(split_part(btrim(e.vendor), ' ', 1)) = lower(l.account)
+     and not exists (select 1 from public.expense_bank_match m where m.expense_entry_id = e.id)
+   order by e.charged_on, e.id
+   limit 1
+   for update of x;
+  if h.id is null then return null; end if;
+  insert into public.expense_bank_match (expense_entry_id, bank_line_id, receipt_aed, bank_aed, day_gap, vendor_in_text)
+  values (h.id, l.id, h.amount, -l.amount_aed, l.value_date - h.charged_on, false);
+  update public.expense_awaiting_document
+     set state = 'attached', attached_kind = 'bank_statement_line', attached_ref = l.id::text, attached_at = now(),
+         attached_detail = jsonb_build_object('how', 'the statement line was linked to the held entry; no second journal',
+                                              'statement', l.source_ref, 'value_date', l.value_date, 'amount_aed', l.amount_aed,
+                                              'day_gap', l.value_date - h.charged_on)
+   where expense_entry_id = h.id;
+  -- THE BANK HAS NOW TAKEN IT (16 Nov 2026): a fee held as owed (2200 Accrued Expenses, by fn_accountant_expense_on_founder_word
+  -- or the reclass of the 1 Nov fee) is paid by this line: Dr 2200 / Cr 1000 on the line's date. The cost was booked once,
+  -- when it was owed; this moves only the debt to cash. A fee held against 1000 (none since this file) settles nothing here.
+  select coalesce(sum(jl.credit - jl.debit), 0) into v_owed
+    from public.gl_journal g join public.gl_journal_lines jl on jl.journal_id = g.id and jl.account_code = '2200'
+   where g.status = 'posted' and g.source in ('expense', 'expense_accrual') and g.source_ref = h.id::text;
+  if v_owed > 0 and not exists (select 1 from public.gl_journal g where g.source = 'bank_charge_settles_accrual' and g.source_ref = l.id::text and g.status <> 'void') then
+    perform public.fn_gl_entry(l.value_date,
+      'Bank charge (' || l.account || ', ' || l.value_date || ') pays the fee #' || h.id || ' owed since ' || h.charged_on || ': '
+        || left(public.fn_mask_bank_text(l.description), 100),
+      'bank_charge_settles_accrual', l.id::text,
+      jsonb_build_array(jsonb_build_object('account', '2200', 'debit', least(v_owed, -l.amount_aed)),
+                        jsonb_build_object('account', '1000', 'credit', least(v_owed, -l.amount_aed))),
+      'accountant');
+  end if;
+  return h.id;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_bank_balance_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_bank_balance_tick() $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_bank_balance_record(p_source_ref text, p_balance_aed numeric, p_on date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -968,6 +1058,14 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_bank_reconcile_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_bank_reconcile() $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_bank_statement_ingest(p_account text, p_source_ref text, p_statement_month date, p_lines jsonb, p_doc_path text DEFAULT NULL::text, p_note text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1022,12 +1120,40 @@ CREATE OR REPLACE FUNCTION public.fn_accountant_book_bank_charges()
 AS $function$
 declare
   v_hold boolean := coalesce((select num_value from public.gl_settings where key = 'bank_booking_on_hold'), 1) <> 0;
-  l record; v_lines jsonb; v_memo text; n_posted int := 0; n_draft int := 0; n_failed int := 0; v_items jsonb := '[]'::jsonb;
+  l record; v_lines jsonb; v_memo text; n_posted int := 0; n_draft int := 0; n_failed int := 0; n_attached int := 0; v_items jsonb := '[]'::jsonb;
+  n_ambiguous int := 0; v_wait record; d record;
 begin
+  -- PASS 1: every line a fee held on the founder's word (expense_awaiting_document) can take attaches first, oldest
+  -- line to oldest held fee, so a line of another amount is judged only against the fees still waiting
   for l in select * from public.bank_statement_line b
             where b.amount_aed < 0 and b.kind = 'bank_charge'
               and not exists (select 1 from public.gl_journal g where g.source = 'bank_charge' and g.source_ref = b.id::text)
+              and not exists (select 1 from public.expense_bank_match m where m.bank_line_id = b.id)
             order by b.value_date, b.id loop
+    if public.fn_accountant_attach_statement_line(l.id) is not null then n_attached := n_attached + 1; end if;
+  end loop;
+  -- PASS 2: book the rest, except a line that may be a held fee at another amount (review item 1)
+  for l in select * from public.bank_statement_line b
+            where b.amount_aed < 0 and b.kind = 'bank_charge'
+              and not exists (select 1 from public.gl_journal g where g.source = 'bank_charge' and g.source_ref = b.id::text)
+              and not exists (select 1 from public.expense_bank_match m where m.bank_line_id = b.id)
+            order by b.value_date, b.id loop
+    select e.id, e.amount, e.charged_on into v_wait
+      from public.expense_awaiting_document x join public.expense_entries e on e.id = x.expense_entry_id
+     where x.state = 'awaiting' and x.awaits = 'bank_statement'
+       and lower(split_part(btrim(e.vendor), ' ', 1)) = lower(l.account) and e.charged_on <= l.value_date + 7
+     order by e.charged_on, e.id limit 1;
+    if v_wait.id is not null then
+      n_ambiguous := n_ambiguous + 1;
+      v_items := v_items || jsonb_build_object('item', 'held_fee_ambiguous:line:' || l.id, 'owner_seat', 'accountant', 'subject', 'bank_statement_line',
+        'title', 'The bank charge of AED ' || abs(l.amount_aed) || ' on ' || l.value_date || ' (statement line ' || l.id || ') was NOT booked: the fee #'
+                 || v_wait.id || ' of AED ' || v_wait.amount || ' (' || v_wait.charged_on || ') booked on the founder''s word still waits for its statement line, '
+                 || 'and this line may be that fee at another amount. Attach it (expense_bank_match) or correct the held fee; booking it as well would count the fee twice.',
+        'blast', 'agent_facing', 'affected', 1, 'demo', l.account = 'zz_demo',
+        'evidence', jsonb_build_object('line_id', l.id, 'source_ref', l.source_ref, 'amount_aed', l.amount_aed, 'value_date', l.value_date,
+                                       'held_entry_id', v_wait.id, 'held_amount', v_wait.amount, 'held_charged_on', v_wait.charged_on));
+      continue;
+    end if;
     v_lines := jsonb_build_array(jsonb_build_object('account', '6300', 'debit', abs(l.amount_aed)),
                                  jsonb_build_object('account', '1000', 'credit', abs(l.amount_aed)));
     v_memo := case when l.account = 'zz_demo' then 'ZZ DEMO ' else '' end || 'Bank charge (' || l.account || ', ' || l.value_date || '): ' || left(public.fn_mask_bank_text(l.description), 120);
@@ -1047,13 +1173,33 @@ begin
         'evidence', jsonb_build_object('line_id', l.id, 'source_ref', l.source_ref, 'error', left(sqlerrm, 600)));
     end;
   end loop;
+  -- a document row matching a fee held for its statement stays unposted and stays this duty's finding (review item 2)
+  for d in select e.id, e.vendor, e.amount, e.currency, e.charged_on, coalesce(public.fn_expense_held_entry_for(e.id, 'bank_statement', false), public.fn_expense_held_entry_for(e.id, 'receipt', false)) as held
+             from public.expense_entries e
+            where e.source is distinct from 'founder_reported'
+              and e.charged_on > (now() at time zone 'Asia/Dubai')::date - 400
+              and exists (select 1 from public.expense_awaiting_document x)
+              and not exists (select 1 from public.gl_journal g where g.source = 'expense' and g.source_ref = e.id::text) loop
+    continue when d.held is null;
+    v_items := v_items || jsonb_build_object('item', 'held_fee_document:' || d.id, 'owner_seat', 'accountant', 'subject', 'expense_entries',
+      'title', 'Expense #' || d.id || ' (' || coalesce(d.vendor, '?') || ' ' || d.amount || ' ' || coalesce(d.currency, 'AED') || ', ' || d.charged_on
+               || ') matches the fee #' || d.held || ' booked on the founder''s word and waiting for its bank statement / receipt; it was NOT posted. '
+               || 'The bank statement books bank fees: its line attaches to #' || d.held || ', and a genuine second charge books from its own statement line. '
+               || 'Move this row''s file onto #' || d.held || ' as evidence and remove the row.',
+      'blast', 'agent_facing', 'affected', 1,
+      'evidence', jsonb_build_object('expense_entry_id', d.id, 'held_entry_id', d.held));
+  end loop;
   return jsonb_build_object('posted', n_posted, 'drafted', n_draft, 'failed', n_failed, 'hold', v_hold,
+    'attached_to_founder_word', n_attached, 'not_booked_may_be_a_held_fee', n_ambiguous,
+    'awaiting_statement', (select count(*) from public.expense_awaiting_document where state = 'awaiting' and awaits = 'bank_statement'),
     'drafts_waiting', (select count(*) from public.gl_journal where source = 'bank_charge' and status = 'draft'),
     'drafts_waiting_aed', (select coalesce(sum(jl.debit), 0) from public.gl_journal g join public.gl_journal_lines jl on jl.journal_id = g.id
                             where g.source = 'bank_charge' and g.status = 'draft'),
     'findings', public.fn_accountant_duty_settle('bank_charges', v_items),
     'basis', case when v_hold then 'gl_settings.bank_booking_on_hold = 1 (the founder''s 9 Sep 2026 instruction): bank charges are prepared as drafts and reported, not posted.'
-                  else 'bank_booking_on_hold = 0: bank charges posted to 6300 against 1000.' end);
+                  else 'bank_booking_on_hold = 0: bank charges posted to 6300 against 1000.' end
+             || ' A charge line matching a fee held on the founder''s word is linked to that expense (expense_bank_match) and books no second journal;'
+             || ' a line that may be a held fee at another amount is not booked and is this duty''s finding.');
 end $function$
 
 
@@ -1182,6 +1328,32 @@ begin
   end loop;
   return jsonb_build_object('seen', n_seen, 'posted', n_posted, 'drafted', n_draft, 'livemode', p_livemode,
     'findings', public.fn_accountant_duty_settle('stripe_fees_' || case when p_livemode then 'live' else 'test' end, v_items));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_books_chain_duty()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare o jsonb := '{}'::jsonb; v_err jsonb := '[]'::jsonb; v_step text;
+begin
+  -- expenses -> costs -> owner_card -> books: costs posts the month's expenses (fn_gl_sync_business), the owner card restates
+  -- the ruled subscriptions after costs, and the books duty reads what posting left. Each raise is its own stage finding.
+  begin o := o || jsonb_build_object('expenses', public.fn_accountant_expense_duty());
+  exception when others then v_err := v_err || jsonb_build_object('step', 'expenses', 'error', sqlerrm); end;
+  begin o := o || jsonb_build_object('costs', public.fn_accountant_cost_booking_tick());
+  exception when others then v_err := v_err || jsonb_build_object('step', 'costs', 'error', sqlerrm); end;
+  begin o := o || jsonb_build_object('owner_card', public.fn_accountant_owner_card_tick());
+  exception when others then v_err := v_err || jsonb_build_object('step', 'owner_card', 'error', sqlerrm); end;
+  begin o := o || jsonb_build_object('books', public.fn_accountant_books_duty());
+  exception when others then v_err := v_err || jsonb_build_object('step', 'books', 'error', sqlerrm); end;
+  foreach v_step in array array['expenses', 'costs', 'owner_card', 'books'] loop
+    perform public.fn_accountant_duty_stage(v_step,
+      (select string_agg(e->>'error', '; ') from jsonb_array_elements(v_err) e where e->>'step' = v_step));
+  end loop;
+  return o || jsonb_build_object('ok', jsonb_array_length(v_err) = 0, 'errors', v_err);
 end $function$
 
 
@@ -1317,12 +1489,17 @@ declare
   v_cp jsonb := public.fn_accountant_cash_position(current_date, null);
   v_cash numeric := (v_cp #>> '{cash_in_bank,aed}')::numeric;
   v_spend numeric := (v_cp #>> '{runway,monthly_spend_aed}')::numeric;
+  v_ff jsonb := public.fn_accountant_founder_funding(null);
   v_fund numeric; w int; v_s date; v_in numeric; v_bud numeric; v_ar numeric; v_out jsonb := '[]'::jsonb;
-  v_missing text[] := '{}';
+  v_missing text[] := '{}'; v_committed boolean; v_need numeric; v_first_short date; v_close numeric;
 begin
-  select num_value into v_fund from public.gl_settings where key = 'founder_committed_funding_aed_per_month';
+  v_committed := (v_ff->>'committed_aed_per_month') is not null;
+  v_fund := case when v_committed then (v_ff->>'committed_aed_per_month')::numeric else 0 end;
+  v_need := case when v_spend is not null then greatest(round(v_spend - v_fund, 2), 0) end;
   if v_cash is null then v_missing := v_missing || text 'no bank closing balance is recorded, so there is no opening cash'; end if;
-  if v_fund is null then v_missing := v_missing || text 'no founder funding commitment is recorded (gl_settings founder_committed_funding_aed_per_month); the view counts none'; end if;
+  if not v_committed then
+    v_missing := v_missing || text 'no founder funding commitment is recorded (fn_accountant_founder_commitment_record): the forecast is cash only';
+  end if;
   for w in 0..12 loop
     v_s := current_date + w * 7;
     select coalesce(sum(l.amount), 0) * 12 / 52.0 into v_bud from public.budget_lines l join public.budgets b on b.id = l.budget_id
@@ -1332,12 +1509,23 @@ begin
      where public.fn_supplier_due_is_owed(status, paid_at) and coalesce(due_date_30, reveal_date + 30) >= v_s and coalesce(due_date_30, reveal_date + 30) < v_s + 7;
     v_in := v_bud + v_ar + coalesce(v_fund, 0) * 12 / 52.0;
     v_cash := v_cash + v_in - coalesce(v_spend, 0) * 12 / 52.0;
+    if v_cash < 0 and v_first_short is null then v_first_short := v_s; end if;
     v_out := v_out || jsonb_build_object('week_from', v_s, 'inflow_budget_revenue_aed', round(v_bud, 2), 'inflow_receivables_aed', round(v_ar, 2),
                'inflow_founder_funding_aed', round(coalesce(v_fund, 0) * 12 / 52.0, 2),
-               'outflow_spend_aed', round(coalesce(v_spend, 0) * 12 / 52.0, 2), 'closing_cash_aed', round(v_cash, 2));
+               'outflow_spend_aed', round(coalesce(v_spend, 0) * 12 / 52.0, 2), 'closing_cash_aed', round(v_cash, 2),
+               'funding_needed_to_date_aed', round(greatest(-v_cash, 0), 2));
   end loop;
+  v_close := v_cash;
   return jsonb_build_object('opening_cash_aed', v_cp #> '{cash_in_bank,aed}', 'weeks', v_out, 'missing', to_jsonb(v_missing),
-    'basis', 'Opening = the bank statement balance. Outflow = the average booked monthly spend (fn_accountant_cash_position) x 12/52. Inflow = the active budget''s revenue lines, supplier dues falling due in the week, and the founder''s recorded monthly funding commitment.');
+    'reading', case when v_spend is null then 'not measurable: no booked spend'
+                    when v_committed and v_need = 0 then 'covered: the founder''s recorded commitment of AED ' || v_fund || ' a month (' || (v_ff->>'funding_basis') || ') meets the spend of AED ' || v_spend || ' a month'
+                    else 'cash only' || case when v_committed then ' plus his committed AED ' || v_fund || ' a month' else '' end
+                         || ': the cash runs out ' || case when v_first_short is null then 'after the 13 weeks' else 'in the week from ' || v_first_short end
+                         || ' and is AED ' || round(coalesce(v_close, 0), 2) || ' after 13 weeks. Funding needed: AED ' || v_need || ' a month, '
+                         || case when v_committed then 'beyond the commitment, not committed' else 'not committed (no founder funding commitment is recorded)' end end,
+    'funding_needed_aed_per_month', v_need, 'funding_committed', v_committed,
+    'founder_funding', jsonb_build_object('aed_per_month', v_fund, 'committed', v_committed, 'basis', v_ff->>'funding_basis'),
+    'basis', 'Opening = the bank statement balance. Outflow = the average booked monthly spend (fn_accountant_cash_position) x 12/52. Inflow = the active budget''s revenue lines, supplier dues falling due in the week, and founder funding ONLY as recorded from his ledger entry (fn_accountant_founder_commitment_record) x 12/52; with none recorded the forecast is cash only.');
 end $function$
 
 
@@ -1574,6 +1762,39 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_ceo_economics()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.accountant_request_economics; v_close date; v_run jsonb;
+begin
+  select * into r from public.accountant_request_economics order by month desc limit 1;
+  select month into v_close from public.accountant_month_close order by month desc limit 1;
+  if v_close is not null then v_run := public.fn_accountant_runway_figures(v_close) - 'cash_13_weeks'; end if;
+  return jsonb_build_object(
+    'seat', 'accountant',
+    'economics', case when r.month is null then jsonb_build_object('unavailable', 'fn_accountant_request_economics_tick has not run yet')
+                      else r.figures || jsonb_build_object('computed_at', r.computed_at) end,
+    'founder_funding', public.fn_accountant_founder_funding(null),
+    'runway', coalesce(v_run, jsonb_build_object('unavailable', 'no month is closed yet')),
+    'basis', 'scripts/sql/the_books_tell_the_ceo_what_a_request_costs_and_how_long_the_money_lasts.sql');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_ceo_reports_duty()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return jsonb_build_object('ceo_acknowledged', public.fn_ceo_accountant_reports_sweep(),
+                            'completed', public.fn_accountant_reports_complete());
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_charge_audit_candidates(p_limit integer DEFAULT 200)
  RETURNS TABLE(transaction_id uuid, payment_ref text, quote_amount numeric, rate numeric, revealed_at timestamp with time zone, demo boolean)
  LANGUAGE sql
@@ -1741,6 +1962,14 @@ begin
     'closed_at', v_s->'closed_at', 'closed_by_day_5', v_s->>'status' = 'closed' and not (v_s->>'late')::boolean,
     'late', (v_s->>'late')::boolean, 'tick', v_tick);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_collections_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_collections_tick() $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_collections_tick(p_as_of date DEFAULT NULL::date)
@@ -2112,6 +2341,48 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_dispute_remedy_tick()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on'; d record; x public.transactions;
+  v_rf jsonb; v_seen int := 0; v_filed int := 0; v_over bigint;
+begin
+  for d in select p.*, 'QD-D-' || lpad(p.id::text, 5, '0') as ref from public.post_reveal_dispute p
+             join public.customers c on c.id = p.customer_id
+            where p.stage = 'decided' and p.remedy = 'next_reveal_free' and p.remedy_done_at is null
+              and p.decided_at > now() - interval '180 days'
+              and (coalesce(c.is_demo, false) or public.fn_is_demo_email(c.email)) = v_fx
+            order by p.id for update of p skip locked loop
+    v_seen := v_seen + 1; v_rf := null; x := null;
+    select t.* into x from public.transactions t
+     where t.customer_id = d.customer_id and t.id <> d.transaction_id and t.revealed_at > d.decided_at
+       and coalesce(t.total_charged, t.reveal_fee, 0) > 0 and coalesce(btrim(t.payment_ref), '') <> ''
+       and t.inquiry_id in (select i.id from public.inquiries i, public.inquiries root
+                             where root.id = d.inquiry_id and coalesce(i.parent_inquiry_id, i.id) = coalesce(root.parent_inquiry_id, root.id))
+     order by t.revealed_at limit 1;
+    continue when x.id is null;
+    if not exists (select 1 from public.refunds r where r.transaction_id = x.id and r.status not in ('rejected', 'failed', 'cancelled')
+                     and r.reason_code is distinct from 'overcharge_return') then
+      -- what remains of that payment after an accountant's overcharge return (review AFTERREVEAL item 2)
+      v_over := (select coalesce(sum(o.amount_fils), 0) from public.refunds o
+                  where o.reason_code = 'overcharge_return' and o.status not in ('failed', 'rejected', 'cancelled')
+                    and (o.transaction_id = x.id or (coalesce(btrim(x.payment_ref), '') <> '' and o.stripe_payment_intent = x.payment_ref)));
+      v_rf := public.fn_refund_request(round(coalesce(x.total_charged, x.reveal_fee, 0) * 100)::bigint - v_over, 'goodwill', 'ceo_dispute_decision',
+        x.inquiry_id, x.customer_id, x.supplier_id, x.quote_id, x.payment_ref, null,
+        'Dispute ' || d.ref || ' was decided ' || d.outcome || ' by the CEO with the remedy: the next reveal on this request is refunded in full. This is that reveal.', x.id);
+      v_filed := v_filed + 1;
+    end if;
+    update public.post_reveal_dispute set remedy_transaction_id = x.id, remedy_done_at = now(),
+           effect = coalesce(effect, '{}'::jsonb) || jsonb_build_object('next_reveal_refund', coalesce(v_rf, '"already open"'::jsonb))
+     where id = d.id;
+  end loop;
+  return jsonb_build_object('due', v_seen, 'filed', v_filed, 'fixture', v_fx);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_dispute_submit_trigger(p_id text, p_at timestamp with time zone DEFAULT now())
  RETURNS text
  LANGUAGE sql
@@ -2156,6 +2427,14 @@ begin
   end if;
   return jsonb_build_object('ok', true, 'dispute', p_id, 'submitted', p_ok, 'trigger', p_trigger);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_disputes_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_disputes_tick() $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_disputes_tick()
@@ -2293,13 +2572,13 @@ CREATE OR REPLACE FUNCTION public.fn_accountant_duties(p_r jsonb)
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare o jsonb := '{}'::jsonb; v_err jsonb := '[]'::jsonb; v_mode text; s jsonb; x jsonb; v_step text; v_rec jsonb;
+declare o jsonb := '{}'::jsonb; v_err jsonb := '[]'::jsonb; v_mode text; s jsonb; v_step text; v_rec jsonb;
 begin
   if jsonb_typeof(p_r) is distinct from 'object' then
     raise exception 'fn_accountant_duties takes the readings object the accountant runtime assembles';
   end if;
 
-  -- What only Stripe can say, recorded first so the duties below read it.
+  -- What only Stripe can say, recorded first so the duties read it.
   begin
     for v_mode in select unnest(array['live', 'test']) loop
       s := p_r->'stripe'->v_mode;
@@ -2316,14 +2595,6 @@ begin
     end loop;
   exception when others then v_err := v_err || jsonb_build_object('step', 'stripe', 'error', sqlerrm); end;
 
-  begin o := o || jsonb_build_object('bank', public.fn_accountant_bank_reconcile());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'bank', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('collections', public.fn_accountant_collections_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'collections', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('subscriptions', public.fn_accountant_subscription_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'subscriptions', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('expenses', public.fn_accountant_expense_duty());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'expenses', 'error', sqlerrm); end;
   begin
     if jsonb_typeof(p_r->'charge_audit') = 'array' then
       o := o || jsonb_build_object('charge_audit', public.fn_accountant_charge_audit_record(p_r->'charge_audit'));
@@ -2331,43 +2602,19 @@ begin
       o := o || jsonb_build_object('charge_audit', jsonb_build_object('basis', 'not_read'));
     end if;
   exception when others then v_err := v_err || jsonb_build_object('step', 'charge_audit', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('disputes', public.fn_accountant_disputes_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'disputes', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('costs', public.fn_accountant_cost_booking_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'costs', 'error', sqlerrm); end;
-  -- owner_card (24 Sep 2026): after costs has posted the month's expenses, restate the ruled subscriptions
-  -- at their bank value and raise a missed month (claude_and_chatgpt_are_company_expenses_paid_on_the_owners_card.sql).
-  begin o := o || jsonb_build_object('owner_card', public.fn_accountant_owner_card_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'owner_card', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('books', public.fn_accountant_books_duty());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'books', 'error', sqlerrm); end;
-  -- The five further duties (14 Sep 2026). Ad spend, recovery and renewals run BEFORE the close, which
-  -- reads their figures; the bank balance and the year-end pack read the close, so they run after it.
-  -- F2 AD SPEND IS HELD FOR THE MARKETING SEAT (founder rule 641, 22 Sep 2026: Meta and social are
-  -- wired to no agent until that seat exists). The tick booked Meta spend from meta_insights (2 rows)
-  -- into accountant_ad_spend_month (0 rows, measured 22 Sep 2026), so unwiring it changes no figure.
-  -- fn_accountant_ad_spend_tick and _figures stay defined, and the close still reads the (empty)
-  -- figures. The hold is recorded once, in public.company_policy_decision 'meta_and_social_held_for_marketing'.
-  -- G4 (28 Sep 2026): the marketing seat exists and seat_duty accountant.ad_spend_reconcile runs daily; the hold stub is gone.
-  o := o || jsonb_build_object('ad_spend', jsonb_build_object('run_by_duty', 'accountant.ad_spend_reconcile',
-    'last_ok_at', (select last_ok_at from public.seat_duty where duty = 'accountant.ad_spend_reconcile')));
-  begin o := o || jsonb_build_object('recovery', public.fn_accountant_recovery_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'recovery', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('renewals', public.fn_accountant_renewals_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'renewals', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('close', public.fn_accountant_month_close_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'close', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('bank_balance', public.fn_accountant_bank_balance_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'bank_balance', 'error', sqlerrm); end;
-  begin o := o || jsonb_build_object('year_end', public.fn_accountant_year_end_tick());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'year_end', 'error', sqlerrm); end;
-  begin
-    o := o || jsonb_build_object('ceo_acknowledged', public.fn_ceo_accountant_reports_sweep(),
-                                 'completed', public.fn_accountant_reports_complete());
-  exception when others then v_err := v_err || jsonb_build_object('step', 'ceo', 'error', sqlerrm); end;
 
-  foreach v_step in array array['stripe', 'bank', 'collections', 'subscriptions', 'expenses', 'charge_audit', 'disputes', 'costs', 'owner_card', 'books',
-                                'recovery', 'renewals', 'close', 'bank_balance', 'year_end', 'ceo'] loop
+  -- EVERY OTHER DUTY IS A SEAT DUTY OF ITS OWN (16 Nov 2026, the_accountant_runs_each_duty_in_its_own_statement_so_a_slow_
+  -- one_never_holds_the_close.sql): its own statement and statement_timeout, its own result row in public.seat_duty. Named
+  -- here so a reader of this result knows where each one now runs and when it last succeeded.
+  o := o || jsonb_build_object('run_by_duty', (select coalesce(jsonb_object_agg(sd.duty, sd.last_ok_at), '{}'::jsonb)
+                                                 from public.seat_duty sd
+                                                where sd.duty in ('accountant.close_by_day_five', 'accountant.bank_reconcile',
+                                                  'accountant.collections', 'accountant.subscriptions', 'accountant.books_chain',
+                                                  'accountant.disputes', 'accountant.recovery', 'accountant.renewals',
+                                                  'accountant.bank_balance', 'accountant.year_end_pack', 'accountant.ceo_reports',
+                                                  'accountant.ad_spend_reconcile')));
+
+  foreach v_step in array array['stripe', 'charge_audit'] loop
     perform public.fn_accountant_duty_stage(v_step,
       (select string_agg(e->>'error', '; ') from jsonb_array_elements(v_err) e where e->>'step' = v_step));
   end loop;
@@ -2486,6 +2733,50 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_escalates_payment_exception(p_tx uuid, p_by text, p_choice text, p_reason text, p_final boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c public.accountant_reveal_payment_check; t public.transactions; v_p jsonb; v_ceo bigint; v_se bigint; o record; v_n int; v_f jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext('reveal_invoice_no:' || p_tx::text));   -- lock order: item 6b
+  select * into c from public.accountant_reveal_payment_check where transaction_id = p_tx for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'no check for ' || p_tx); end if;
+  if c.ceo_handoff_id is not null then return jsonb_build_object('ok', true, 'already', c.ceo_handoff_id); end if;
+  select * into t from public.transactions where id = p_tx;
+  select * into o from public.fn_payment_check_owed_back(p_tx);
+  v_n := greatest(c.exception_count, 1);
+  v_p := jsonb_build_object('transaction_id', p_tx, 'quote_id', t.quote_id, 'inquiry_id', t.inquiry_id, 'customer_id', t.customer_id,
+    'occurrence', v_n, 'final', p_final, 'findings', c.findings, 'accountant_choice', p_choice,
+    'accountant_reason', left(coalesce(p_reason, ''), 2000), 'decided_by', p_by,
+    'owed_back_fils', nullif(o.amount_fils, 0), 'owed_back_why', o.why,
+    'our_invoice_no', c.our_invoice_no, 'stripe_invoice_number', c.stripe_invoice_number, 'payment_ref', c.payment_ref,
+    'expected_fee_fils', c.expected_fee_fils, 'charged_fils', c.charged_fils, 'opened_at', c.opened_at,
+    'stripe_snapshot', c.stripe_snapshot);
+  if c.is_test_mode then
+    perform public.fn_demo_shadow_record('handoff', 'payment.exception', 'accountant', 'ceo', v_p);
+    perform public.fn_demo_shadow_record('handoff', 'payment.exception', 'accountant', 'sales_engineer', v_p);
+    perform public.fn_demo_shadow_record('escalation', 'payment.exception', 'accountant', 'ceo', v_p);
+  else
+    v_ceo := public.fn_seat_handoff('accountant', 'ceo', 'payment.exception', 'transactions', p_tx::text || '#' || v_n, v_p);
+    v_se  := public.fn_seat_handoff('accountant', 'sales_engineer', 'payment.exception', 'transactions', p_tx::text || '#' || v_n, v_p);
+    v_f := public.fn_notify_founder(
+      p_event => 'Payment exception on reveal ' || left(p_tx::text, 8) || coalesce(': AED ' || to_char(nullif(o.amount_fils, 0) / 100.0, 'FM999,990.00') || ' ' || o.why, ''),
+      p_detail => 'A reveal payment did not reconcile and is with the CEO now (' || coalesce(p_choice, '?') || ', by ' || coalesce(p_by, '?') || ').' || E'\n'
+      || 'Findings: ' || coalesce((select string_agg(x->>'fact', '; ') from jsonb_array_elements(c.findings) x), 'none') || E'\n'
+      || 'Invoice ' || coalesce(c.our_invoice_no, '?') || ', payment ' || coalesce(c.payment_ref, '?') || '. Nothing is refunded without the CEO''s decision.',
+      p_level => 'high', p_kind => 'finance_alert', p_dedupe_key => 'payment_exception:' || p_tx || ':' || v_n, p_owner_agent => 'accountant');
+  end if;
+  update public.accountant_reveal_payment_check
+     set decided_by = p_by, decision = p_choice, decision_reason = left(coalesce(p_reason, ''), 2000),
+         escalated_at = now(), final_question = p_final, ceo_handoff_id = coalesce(v_ceo, -1)
+   where transaction_id = p_tx;
+  return jsonb_build_object('ok', true, 'ceo_handoff_id', v_ceo, 'sales_engineer_handoff_id', v_se, 'founder', v_f, 'choice', p_choice, 'occurrence', v_n);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_expense_duty(p_as_of date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2578,6 +2869,136 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_expense_on_founder_word(p_vendor text, p_charged_on date, p_amount numeric, p_currency text, p_vat_amount numeric, p_category text, p_reason text, p_founder_instruction_id bigint, p_awaits text, p_dry_run boolean DEFAULT true)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_vendor text := btrim(coalesce(p_vendor, ''));
+  v_cur text := upper(btrim(coalesce(p_currency, 'AED')));
+  v_cat text := coalesce(nullif(btrim(p_category), ''), case when p_awaits = 'bank_statement' then 'Bank charges' else 'Subscription' end);
+  v_key text; v_acct text; v_dup record; v_line record; v_id bigint; v_jid bigint; v_note text; v_fx numeric; v_aed numeric;
+begin
+  if v_vendor = '' then raise exception 'fn_accountant_expense_on_founder_word: a vendor is required'; end if;
+  if p_charged_on is null or p_charged_on > (now() at time zone 'Asia/Dubai')::date then
+    raise exception 'fn_accountant_expense_on_founder_word: the date must be given and not in the future (%)', p_charged_on;
+  end if;
+  if p_amount is null or p_amount <= 0 or p_amount <> round(p_amount, 2) then
+    raise exception 'fn_accountant_expense_on_founder_word: the amount must be positive, to the fils (%)', p_amount;
+  end if;
+  if v_cur not in ('AED', 'USD') then raise exception 'fn_accountant_expense_on_founder_word: currency % has no rate in gl_settings', v_cur; end if;
+  if p_vat_amount is not null and (p_vat_amount < 0 or p_vat_amount >= p_amount) then
+    raise exception 'fn_accountant_expense_on_founder_word: the VAT must be below the amount (%)', p_vat_amount;
+  end if;
+  if coalesce(btrim(p_reason), '') = '' then raise exception 'fn_accountant_expense_on_founder_word: the reason is required'; end if;
+  if p_awaits is null or p_awaits not in ('bank_statement', 'receipt') then
+    raise exception 'fn_accountant_expense_on_founder_word: awaits is bank_statement or receipt, not %', p_awaits;
+  end if;
+  -- a statement line is in AED: a cost in another currency could never attach to it and would wait for ever
+  if p_awaits = 'bank_statement' and v_cur <> 'AED' then
+    raise exception 'fn_accountant_expense_on_founder_word: a cost waiting for a bank statement is in AED (statement lines are AED), not %', v_cur;
+  end if;
+  if length(btrim(regexp_replace(lower(v_vendor), '[^a-z0-9]+', ' ', 'g'))) < 3 then
+    raise exception 'fn_accountant_expense_on_founder_word: the vendor % is too short to match its document (3 letters or digits at least)', v_vendor;
+  end if;
+  if not exists (select 1 from public.founder_instruction where id = p_founder_instruction_id) then
+    raise exception 'fn_accountant_expense_on_founder_word: founder ledger entry % does not exist; a cost on his word names the entry', p_founder_instruction_id;
+  end if;
+
+  v_key := 'stated:' || p_founder_instruction_id || ':' || lower(regexp_replace(v_vendor, '[^A-Za-z0-9]+', '-', 'g'))
+           || ':' || p_charged_on || ':' || p_amount;
+  v_acct := coalesce((select account_code from public.gl_expense_map where category = v_cat), '6300');
+  select num_value into v_fx from public.gl_settings where key = 'usd_to_aed';
+  v_aed := round(p_amount * case when v_cur = 'USD' then coalesce(v_fx, 3.6725) else 1 end, 2);
+
+  -- already booked by this action: say so, never twice
+  select e.id, g.id as jid into v_dup from public.expense_entries e
+    left join public.gl_journal g on g.source = 'expense' and g.source_ref = e.id::text
+   where e.source_msg_id = v_key limit 1;
+  if v_dup.id is not null then
+    return jsonb_build_object('booked', false, 'already', true, 'entry_id', v_dup.id, 'journal_id', v_dup.jid, 'key', v_key);
+  end if;
+  -- a document already books this cost: refuse rather than count it twice. The same vendor in the same month (or within
+  -- 7 days across a month end), in ANY currency, whose AED equivalent is within 10% of this one (card FX and fees).
+  select e.id, e.charged_on, e.source, e.amount, e.currency, x.aed into v_dup
+    from public.expense_entries e
+    cross join lateral (select round(e.amount * case when upper(coalesce(e.currency, 'AED')) = 'USD' then coalesce(v_fx, 3.6725) else 1 end, 2) as aed) x
+   where public.fn_expense_same_vendor(e.vendor, v_vendor)
+     and upper(coalesce(e.currency, 'AED')) in ('AED', 'USD')
+     and (date_trunc('month', e.charged_on) = date_trunc('month', p_charged_on) or abs(e.charged_on - p_charged_on) <= 7)
+     and abs(x.aed - v_aed) <= greatest(0.10 * greatest(x.aed, v_aed), 0.01)
+   order by abs(x.aed - v_aed), abs(e.charged_on - p_charged_on) limit 1;
+  if v_dup.id is not null then
+    return jsonb_build_object('booked', false, 'refused', 'already_booked', 'key', v_key,
+      'reason', 'expense #' || v_dup.id || ' (' || v_dup.source || ', ' || v_dup.charged_on || ', ' || v_dup.amount || ' ' || v_dup.currency
+                || ' = AED ' || v_dup.aed || ') already books ' || v_vendor || ' in that month within 10% of AED ' || v_aed);
+  end if;
+  if p_awaits = 'bank_statement' then
+    select b.id, b.value_date into v_line from public.bank_statement_line b
+     where lower(b.account) = lower(split_part(v_vendor, ' ', 1)) and b.amount_aed = -v_aed and abs(b.value_date - p_charged_on) <= 7
+     order by abs(b.value_date - p_charged_on) limit 1;
+    if v_line.id is not null then
+      return jsonb_build_object('booked', false, 'refused', 'statement_shows_it', 'key', v_key,
+        'reason', 'statement line ' || v_line.id || ' (' || v_line.value_date || ') already carries AED ' || v_aed || '; the statement books it');
+    end if;
+  end if;
+
+  v_note := 'Booked on the founder''s word (ledger ' || p_founder_instruction_id || '), awaiting the '
+            || case when p_awaits = 'bank_statement' then 'bank statement' else 'receipt' end || ': ' || btrim(p_reason)
+            || case when coalesce(p_vat_amount, 0) > 0 then ' (VAT ' || p_vat_amount || ' ' || v_cur || ' is part of the cost: the company is not VAT-registered)' else '' end;
+  if p_dry_run then
+    return jsonb_build_object('booked', false, 'dry_run', true, 'key', v_key,
+      'would_book', jsonb_build_object('vendor', v_vendor, 'category', v_cat, 'account', v_acct, 'amount', p_amount, 'currency', v_cur,
+                                       'amount_aed', v_aed, 'vat_amount', p_vat_amount, 'charged_on', p_charged_on, 'awaits', p_awaits,
+                                       'journal', 'Dr ' || v_acct || ' / Cr ' || case when p_awaits = 'bank_statement' then '2200 Accrued Expenses' else '1000 Cash & Bank' end || ', AED ' || v_aed),
+      'note', v_note);
+  end if;
+
+  insert into public.expense_entries (vendor, category, amount, currency, charged_on, vat_amount, source, doc_kind, doc_note, source_msg_id, note)
+  values (v_vendor, v_cat, p_amount, v_cur, p_charged_on, p_vat_amount, 'founder_reported', 'founder_statement', v_note, v_key, v_note)
+  returning id into v_id;
+  insert into public.expense_awaiting_document (expense_entry_id, awaits, founder_instruction_id, reason, stated_key)
+  values (v_id, p_awaits, p_founder_instruction_id, btrim(p_reason), v_key);
+  if p_awaits = 'bank_statement' then
+    -- OWED, NOT PAID (16 Nov 2026, review of the 1 Aug fee): a fee waiting for its statement is a debt to the bank until a
+    -- statement shows it taken, so it is credited to 2200 Accrued Expenses, never to 1000 (the bank had not taken the 1 Aug
+    -- fee: the September statement closed at 59.25). fn_accountant_attach_statement_line moves it to 1000 when it is taken.
+    v_jid := public.fn_gl_entry(p_charged_on, 'Expense: ' || v_vendor || ' - ' || v_cat || ', owed to the bank until its statement shows it taken',
+      'expense', v_id::text,
+      jsonb_build_array(jsonb_build_object('account', v_acct, 'debit', v_aed, 'memo', v_vendor || ' ' || v_cat),
+                        jsonb_build_object('account', '2200', 'credit', v_aed, 'memo', 'owed to ' || v_vendor)),
+      'accountant');
+  else
+    v_jid := public.fn_expense_post_to_gl(v_id);
+  end if;
+  return jsonb_build_object('booked', true, 'entry_id', v_id, 'journal_id', v_jid, 'key', v_key, 'account', v_acct, 'amount_aed', v_aed,
+                            'awaits', p_awaits);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_files_our_reveal_invoice(p_tx uuid, p_bucket text, p_path text, p_file_name text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t public.transactions; v_doc bigint; v_inv text;
+begin
+  select * into t from public.transactions where id = p_tx;
+  if not found or coalesce(btrim(p_path), '') = '' or p_path !~ '^reveal_invoice/' then return null; end if;
+  v_inv := public.fn_reveal_invoice_number(p_tx);
+  update public.reveal_invoices set bucket = coalesce(p_bucket, 'agent-docs'), path = p_path where transaction_id = p_tx;
+  insert into public.documents (bucket, path, file_name, kind, ref_table, ref_id, mime, status)
+  values (coalesce(p_bucket, 'agent-docs'), p_path, coalesce(nullif(p_file_name, ''), 'Invoice ' || coalesce(v_inv, '') || '.pdf'),
+          'invoice', 'inquiries', t.inquiry_id::text, 'application/pdf', 'done')
+  on conflict (bucket, path) do nothing
+  returning id into v_doc;
+  return v_doc;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_files_reveal_invoice()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -2587,39 +3008,45 @@ AS $function$
 declare
   v_doc bigint;
   v_h   bigint;
+  v_inv text;
 begin
   if new.doc_path is null or new.doc_path !~ '^invoices/' then return new; end if;
   if tg_op = 'UPDATE' and old.doc_path is not distinct from new.doc_path then return new; end if;
 
-  -- (bucket, path) is UNIQUE, so a replayed attach files nothing twice and hands off nothing twice.
+  -- STRIPE'S PDF IS THE ACCOUNTANT'S SOURCE RECORD, NOT THE CUSTOMER'S DOCUMENT (ruling 1671, 13 Nov 2026). It is filed
+  -- against the transaction (not the inquiry), so fn_customer_document_refs never shows it; the Dropbox mirror keeps it
+  -- under Finance. The customer's Documents get OUR invoice, filed by fn_accountant_files_our_reveal_invoice when
+  -- reveal_invoice renders it. (bucket, path) is UNIQUE, so a replayed attach files nothing twice and hands off nothing twice.
   insert into public.documents (bucket, path, file_name, kind, ref_table, ref_id, mime, status)
   values ('finance-docs', new.doc_path,
-          coalesce(nullif(new.doc_name, ''), 'Invoice ' || coalesce(new.stripe_invoice_number, '') || '.pdf'),
-          'invoice', 'inquiries', new.inquiry_id::text, 'application/pdf', 'done')
+          coalesce(nullif(new.doc_name, ''), 'Stripe invoice ' || coalesce(new.stripe_invoice_number, '') || '.pdf'),
+          'stripe_invoice_record', 'transactions', new.id::text, 'application/pdf', 'done')
   on conflict (bucket, path) do nothing
   returning id into v_doc;
   if v_doc is null then return new; end if;
+  begin v_inv := public.fn_reveal_invoice_number(new.id); exception when others then v_inv := null; end;
 
   perform public.fn_emit('invoice.issued', 'transaction', new.id::text, 'accountant',
     jsonb_build_object('document_id', v_doc, 'quote_id', new.quote_id, 'inquiry_id', new.inquiry_id,
                        'customer_id', new.customer_id, 'invoice_id', new.stripe_invoice_id,
-                       'invoice_number', new.stripe_invoice_number, 'total_charged', new.total_charged));
+                       'invoice_number', new.stripe_invoice_number, 'our_invoice_no', v_inv, 'total_charged', new.total_charged));
 
   -- The handoff names its conversation, its case, its decision and its ask, so its note can be stated.
   -- If it still cannot be filed, the invoice stays filed and the IT engineer is told which case lost it.
   begin
     insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
     values ('sales_engineer', 'handoff', 'pending', 'low',
-            'Reveal invoice filed - tell the customer it is ready',
-            'The Stripe invoice is in the customer''s Documents and on the revealed quote card.',
+            'Reveal invoice ready - tell the customer',
+            'Our invoice ' || coalesce(v_inv, '') || ' is rendered by reveal_invoice when the notice is queued (z30_invoice_ready_asks_for_its_invoice): attached to the e-mail if the render succeeds within the notice''s 10-minute hold, and filed in the customer''s Documents. If it fails the notice goes without it and says where to open the invoice.',
             jsonb_build_object('type', 'invoice.issued', 'from', 'accountant', 'from_name', 'Accountant', 'to', 'sales_engineer',
                                'subject', 'reveal_invoice', 'subject_table', 'transactions', 'subject_id', new.id::text,
-                               'decision', 'accountant filed the Stripe reveal invoice into the customer''s Documents (document '
-                                           || v_doc || ') and hands the notice to the sales engineer',
+                               'decision', 'accountant filed Stripe''s invoice as the back-office record (document ' || v_doc
+                                           || ') and issues our invoice ' || coalesce(v_inv, '') || '; hands the notice to the sales engineer',
                                'question', 'Tell the customer their reveal invoice is ready, in the inquiry''s language.',
                                'transaction_id', new.id, 'quote_id', new.quote_id, 'inquiry_id', new.inquiry_id,
                                'customer_id', new.customer_id, 'document_id', v_doc,
-                               'invoice_number', new.stripe_invoice_number),
+                               'invoice_number', new.stripe_invoice_number, 'our_invoice_no', v_inv,
+                               'refund_window_ends_at', new.refund_deadline),
             'transactions', new.id::text)
     returning id into v_h;
     perform public.fn_seat_handoff_event(v_h, 'sent');
@@ -2676,6 +3103,251 @@ begin
     null, null, interval '2 days', 'accountant');
   return jsonb_build_object('week', v_week, 'report', v_rep, 'decisions_needed', v_dec);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_customer_facts(p_customer uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object('customer_id', c.id, 'account_created', c.created_at,
+           'email_domain', split_part(lower(coalesce(c.email, '')), '@', 2), 'email_domain_class', public.fn_email_domain_class(c.email),
+           'terms_accepted', c.tos_accepted_at is not null, 'terms_ip_on_record', nullif(btrim(coalesce(c.tos_ip, '')), '') is not null,
+           'industry', c.industry, 'banned', coalesce(c.banned, false), 'disputes_filed', c.disputes_filed,
+           'requests_total', (select count(*) from public.inquiries i where i.customer_id = c.id),
+           'requests_last_hour', (select count(*) from public.inquiries i where i.customer_id = c.id and i.created_at > now() - interval '1 hour'),
+           'requests_last_day', (select count(*) from public.inquiries i where i.customer_id = c.id and i.created_at > now() - interval '1 day'),
+           'request_trades_90d', (select coalesce(jsonb_agg(distinct i.category), '[]'::jsonb) from public.inquiries i
+                                   where i.customer_id = c.id and i.created_at > now() - interval '90 days' and i.category is not null),
+           'quotes_received', (select count(*) from public.quotes q join public.inquiries i on i.id = q.inquiry_id
+                                where i.customer_id = c.id and coalesce(q.status, '') not in ('draft', 'withdrawn')),
+           'reveals', (select count(*) from public.transactions t where t.customer_id = c.id),
+           'refund_requests_90d', (select count(*) from public.transactions t where t.customer_id = c.id and t.refund_requested_at > now() - interval '90 days'))
+    from public.customers c where c.id = p_customer
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_facts(p_kind text, p_subject_type text, p_subject_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare f public.fraud_flags; v jsonb; v_cust uuid; v_leads bigint[]; v_sup jsonb := '[]'::jsonb; l record; v_trades text[];
+        c public.customers;
+begin
+  select * into f from public.fraud_flags where kind = p_kind and subject_type = p_subject_type and subject_id = p_subject_id;
+  if not found then return null; end if;
+  v := jsonb_build_object('flag', jsonb_build_object('kind', f.kind, 'subject_type', f.subject_type, 'severity', f.severity,
+         'status', f.status, 'raised_at', f.created_at, 'age_days', extract(day from now() - f.created_at)::int,
+         'close_by', f.detail->>'close_by', 'detail', f.detail - 'review' - 'raised_by' - 'owner_seat'));
+  if f.subject_type = 'customer' and f.subject_id ~ '^[0-9a-fA-F-]{36}$' then
+    v_cust := f.subject_id::uuid;
+  elsif jsonb_typeof(f.detail->'customer_ids') = 'array' then
+    v := v || jsonb_build_object('customers', (select coalesce(jsonb_agg(public.fn_accountant_flag_customer_facts(x::uuid)), '[]'::jsonb)
+                                                 from jsonb_array_elements_text(f.detail->'customer_ids') x where x ~ '^[0-9a-fA-F-]{36}$'));
+  end if;
+  if v_cust is not null then v := v || jsonb_build_object('customer', public.fn_accountant_flag_customer_facts(v_cust)); end if;
+  if f.subject_type in ('lead', 'supplier') and f.subject_id ~ '^[0-9]+$' then
+    v := v || jsonb_build_object('supplier', public.fn_accountant_flag_supplier_facts(f.subject_id::bigint));
+  end if;
+  if jsonb_typeof(f.detail->'lead_ids') = 'array' then
+    select array_agg(x::bigint) into v_leads from jsonb_array_elements_text(f.detail->'lead_ids') x where x ~ '^[0-9]+$';
+  end if;
+
+  -- A SUPPLIER POSING AS A CUSTOMER: what he could have read, and what ties the two accounts.
+  if f.kind = 'customer_matches_supplier' and v_cust is not null then
+    select * into c from public.customers where id = v_cust;
+    for l in select ld.* from public.leads ld where ld.id = any(coalesce(v_leads, '{}'::bigint[])) loop
+      v_trades := public.fn_supplier_trade_codes(l.id);
+      v_sup := v_sup || (public.fn_accountant_flag_supplier_facts(l.id) || jsonb_build_object(
+        'same_terms_ip', nullif(btrim(coalesce(c.tos_ip, '')), '') is not null and btrim(c.tos_ip) = btrim(coalesce(l.accepted_terms_ip, '')),
+        'same_ip_network_24', nullif(btrim(coalesce(c.tos_ip, '')), '') is not null and nullif(btrim(coalesce(l.accepted_terms_ip, '')), '') is not null
+                              and substring(btrim(c.tos_ip) from '^(\d+\.\d+\.\d+)\.') = substring(btrim(l.accepted_terms_ip) from '^(\d+\.\d+\.\d+)\.'),
+        'same_company_email_domain', public.fn_email_domain_class(c.email) = 'company' and split_part(lower(c.email), '@', 2) <> 'example.invalid'
+                              and split_part(lower(c.email), '@', 2) in (split_part(lower(coalesce(l.email, '')), '@', 2), split_part(lower(coalesce(l.claimed_by, '')), '@', 2), lower(coalesce(l.email_domain, ''))),
+        'customer_requests_in_these_trades', (select count(*) from public.inquiries i where i.customer_id = v_cust
+                              and (cardinality(v_trades) = 0 or public.fn_inquiry_trade_codes(i.category, i.trades) && v_trades)),
+        'rival_quotes_the_customer_could_read', (select count(*) from public.quotes q join public.inquiries i on i.id = q.inquiry_id
+                              where i.customer_id = v_cust and q.supplier_id <> l.id and coalesce(q.status, '') not in ('draft', 'withdrawn')
+                                and (cardinality(v_trades) = 0 or public.fn_inquiry_trade_codes(i.category, i.trades) && v_trades)),
+        'customer_reveals_in_these_trades', (select count(*) from public.transactions t join public.inquiries i on i.id = t.inquiry_id
+                              where t.customer_id = v_cust and (cardinality(v_trades) = 0 or public.fn_inquiry_trade_codes(i.category, i.trades) && v_trades)),
+        'customer_requests_answered_by_this_supplier', (select count(*) from public.quotes q join public.inquiries i on i.id = q.inquiry_id
+                              where i.customer_id = v_cust and q.supplier_id = l.id)));
+    end loop;
+    v := v || jsonb_build_object('suppliers_it_matches', v_sup,
+      'while_open', 'the customer''s quotes in these suppliers'' trades are held as being checked, and a reveal is held by the money screen');
+  elsif v_leads is not null then
+    v := v || jsonb_build_object('suppliers', (select coalesce(jsonb_agg(public.fn_accountant_flag_supplier_facts(x)), '[]'::jsonb) from unnest(v_leads) x));
+  end if;
+  return v;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_question(p_kind text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select case p_kind
+    when 'customer_matches_supplier' then 'A customer account shares an identifier with a registered supplier (an equal phone, e-mail, terms IP or company domain). Is the supplier, or someone acting for him, posing as a customer to read rival suppliers'' prices?'
+    when 'request_velocity' then 'One customer account posted many requests in a short time. Is this account abusing the platform (fishing for prices, flooding suppliers, testing), rather than a real buyer with many jobs?'
+    when 'free_email_company' then 'A supplier''s company account signs in with free webmail. Is there a real reason to doubt that the account is the company it claims to be?'
+    when 'disposable_email' then 'An account signs in with a disposable e-mail address. Is this account likely not a genuine party?'
+    when 'refund_pattern' then 'A customer has asked for several refunds in 90 days. Is this a pattern of abuse of the refund guarantee rather than bad luck with suppliers?'
+    when 'dispute_pattern' then 'A party has several disputes or refunds in the window. Is this party acting in bad faith?'
+    when 'company_name_mismatch' then 'A supplier''s company name differs from the legal name on its trade licence. Is this account misrepresenting which company it is?'
+    when 'email_domain_mismatch' then 'A supplier''s account e-mail domain differs from its website domain. Is this account likely not the company it claims?'
+    when 'duplicate_license' then 'Two supplier records carry the same trade licence number. Is one of them an impostor or a duplicate account made to evade a rule?'
+    when 'dup_trn' then 'Two supplier records carry the same tax registration number. Is one of them an impostor or a duplicate made to evade a rule?'
+    when 'dup_customer_phone' then 'Several customer accounts share one phone number. Is one person running several accounts to evade a rule or to game the platform?'
+    when 'dup_customer_email' then 'Several customer accounts share one e-mail address. Is one person running several accounts to evade a rule or to game the platform?'
+    else 'The accountant''s screen raised a fraud flag of kind ' || coalesce(p_kind, '?') || '. On the facts, is the concern genuine?'
+  end
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_review(p_kind text, p_subject_type text, p_subject_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare f public.fraud_flags; v_close timestamptz; v_id bigint; v_facts jsonb; v_demo boolean; v_subj jsonb;
+begin
+  select * into f from public.fraud_flags where kind = p_kind and subject_type = p_subject_type and subject_id = p_subject_id for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'no such flag'); end if;
+  -- the three circumvention kinds have their own surface, filed by fn_accountant_fraud_watch_tick
+  if f.kind in ('hired_without_fee', 'refund_after_supplier_contact', 'silent_after_reveal') then
+    return jsonb_build_object('ok', true, 'skipped', 'reasoned on accountant.circumvention');
+  end if;
+  if f.status not in ('open', 'escalated') then return jsonb_build_object('ok', true, 'skipped', 'flag is ' || f.status); end if;
+  -- the period runs from when the reasoning first gets the flag: a backlog flag of 47 days gets its days too, not an
+  -- overdue report in the same hour it is first filed
+  v_close := coalesce((f.detail->>'close_by')::timestamptz,
+                      now() + case f.severity when 'high' then interval '2 days' when 'medium' then interval '5 days' else interval '10 days' end);
+  v_facts := public.fn_accountant_flag_facts(f.kind, f.subject_type, f.subject_id) || jsonb_build_object('close_by', v_close);
+  v_subj := jsonb_strip_nulls(jsonb_build_object('kind', f.kind, 'subject_type', f.subject_type, 'subject_id', f.subject_id,
+              'customer_id', case when f.subject_type = 'customer' then f.subject_id end,
+              'supplier_id', case when f.subject_type in ('lead', 'supplier') then f.subject_id end));
+  v_demo := public.fn_reason_subject_is_fixture(v_subj);
+  v_id := public.fn_seat_duty_reason('accountant', 'accountant.fraud_flag',
+    case when v_demo then 'ZZ DEMO ' else '' end || public.fn_accountant_flag_question(f.kind)
+      || ' Decide by ' || to_char(v_close at time zone 'Asia/Dubai', 'DD Mon YYYY') || '.',
+    jsonb_build_array(
+      jsonb_build_object('id', 'genuine', 'meaning', 'the concern is real on these facts; the flag is escalated and the CEO reviews it'),
+      jsonb_build_object('id', 'benign', 'meaning', 'the facts have an ordinary explanation; the flag is dismissed and nothing it held stays held'),
+      jsonb_build_object('id', 'insufficient_evidence', 'meaning', 'the facts cannot tell yet; the flag stays open and goes to the CEO at its close-by date')),
+    v_facts, v_subj,
+    'fraud_flag:' || f.kind || ':' || f.subject_type || ':' || f.subject_id || ':' || f.severity);
+  update public.fraud_flags
+     set detail = detail || jsonb_build_object('close_by', v_close,
+                    'review', jsonb_build_object('filed_at', now(), 'surface', 'accountant.fraud_flag', 'held_question_id', v_id,
+                                                 'fixture', v_demo, 'severity', f.severity)),
+         updated_at = now()
+   where kind = f.kind and subject_type = f.subject_type and subject_id = f.subject_id;
+  return jsonb_build_object('ok', true, 'held_question_id', v_id, 'close_by', v_close, 'fixture', v_demo);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_review_tick()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  r record; v_filed int := 0; v_raised int := 0; v_overdue int := 0; v jsonb;
+begin
+  -- 1. equal terms IP or equal company e-mail domain between a customer and a registered supplier: equality only
+  for r in
+    select c.id as customer_id, jsonb_agg(distinct l.id) as lead_ids, jsonb_agg(distinct m.what) as on_what
+      from public.customers c
+      join public.leads l on (coalesce(l.claimed, false) or l.lifecycle_stage = 'registered' or l.approval_status is not null)
+                         and (coalesce(l.is_demo, false) or coalesce(l.company_name, '') like 'ZZ DEMO%' or public.fn_is_demo_email(l.email)) = v_fx
+      cross join lateral (select 'terms_ip' as what
+                           where nullif(btrim(coalesce(c.tos_ip, '')), '') is not null and btrim(c.tos_ip) = btrim(coalesce(l.accepted_terms_ip, ''))
+                          union all
+                          select 'company_email_domain'
+                           where public.fn_email_domain_class(c.email) = 'company'
+                             -- the reserved test domain every fixture shares says nothing about who anybody is
+                             and split_part(lower(c.email), '@', 2) <> 'example.invalid'
+                             and split_part(lower(c.email), '@', 2) in (split_part(lower(coalesce(l.email, '')), '@', 2), split_part(lower(coalesce(l.claimed_by, '')), '@', 2))) m
+     where (coalesce(c.is_demo, false) or public.fn_is_demo_email(c.email)) = v_fx and not coalesce(c.banned, false)
+     group by c.id
+  loop
+    insert into public.fraud_flags (kind, subject_type, subject_id, severity, detail, status, created_at, updated_at)
+    -- equal terms IP (an office, a carrier's NAT) or company domain alone is a question, not a hold: medium, so neither the
+    -- money screen (high only) nor fn_customer_quotes_being_checked (phone/e-mail or a genuine verdict) bites before the verdict
+    values ('customer_matches_supplier', 'customer', r.customer_id::text, 'medium',
+            jsonb_build_object('lead_ids', r.lead_ids, 'on', r.on_what, 'raised_by', 'accountant', 'owner_seat', 'accountant'), 'open', now(), now())
+    on conflict (kind, subject_type, subject_id) do update
+       set detail = fraud_flags.detail || jsonb_build_object(
+             'lead_ids', (select jsonb_agg(distinct x) from jsonb_array_elements(coalesce(fraud_flags.detail->'lead_ids', '[]'::jsonb) || (excluded.detail->'lead_ids')) x),
+             'on', (select jsonb_agg(distinct x) from jsonb_array_elements(coalesce(fraud_flags.detail->'on', '[]'::jsonb) || (excluded.detail->'on')) x)),
+           updated_at = now()
+     where fraud_flags.status in ('open', 'escalated')
+       and not (coalesce(fraud_flags.detail->'on', '[]'::jsonb) @> (excluded.detail->'on') and coalesce(fraud_flags.detail->'lead_ids', '[]'::jsonb) @> (excluded.detail->'lead_ids'));
+    if found then v_raised := v_raised + 1; end if;
+  end loop;
+
+  -- 2. the backlog and anything a writer slipped past the trigger: every open flag without a review is filed
+  for r in
+    select f.kind, f.subject_type, f.subject_id from public.fraud_flags f
+     where f.status in ('open', 'escalated') and not (f.detail ? 'review')
+       and f.kind not in ('hired_without_fee', 'refund_after_supplier_contact', 'silent_after_reveal')
+     order by f.created_at limit 200
+  loop
+    v := public.fn_accountant_flag_review(r.kind, r.subject_type, r.subject_id);
+    if (v->>'held_question_id') is not null then v_filed := v_filed + 1; end if;
+  end loop;
+
+  -- 3. a flag still open past its close-by date goes to the CEO, once, with its facts and what the reasoning said
+  for r in
+    select f.* from public.fraud_flags f
+     where f.status in ('open', 'escalated') and (f.detail->>'close_by')::timestamptz < now() and not (f.detail ? 'overdue_reported_at')
+       and f.kind not in ('hired_without_fee', 'refund_after_supplier_contact', 'silent_after_reveal')
+     order by f.created_at limit 50
+  loop
+    v := public.fn_support_report_to_ceo(
+      p_idempotency_key => 'fraud_flag_overdue:' || r.kind || ':' || r.subject_type || ':' || r.subject_id,
+      p_severity => case when r.severity = 'high' then 'serious' else 'elevated' end,
+      p_subject => left('A ' || r.severity || ' fraud flag (' || r.kind || ') is still open past its close-by date', 200),
+      p_evidence => jsonb_build_object('flag', r.kind || ':' || r.subject_type || ':' || r.subject_id, 'close_by', r.detail->>'close_by',
+                                       'accountant_verdict', r.detail->>'accountant_verdict', 'verdict_reasoning', left(r.detail->>'verdict_reasoning', 1500),
+                                       'facts', public.fn_accountant_flag_facts(r.kind, r.subject_type, r.subject_id)),
+      p_attempted => jsonb_build_array(jsonb_build_object('step', 'filed for the accountant''s reasoning (accountant.fraud_flag)',
+                                                          'held_question_id', r.detail->'review'->'held_question_id')),
+      p_requested => 'Decide the flag: dismiss it or act on it (fn_fraud_resolve). While it is open it holds what it holds (a reveal for a high flag; a customer''s quotes for customer_matches_supplier).',
+      p_review_in => interval '1 day', p_source_agent => 'accountant');
+    update public.fraud_flags set detail = detail || jsonb_build_object('overdue_reported_at', now(), 'overdue_report', v)
+     where kind = r.kind and subject_type = r.subject_type and subject_id = r.subject_id;
+    v_overdue := v_overdue + 1;
+  end loop;
+  return jsonb_build_object('customer_matches_supplier_raised', v_raised, 'filed', v_filed, 'overdue_reported', v_overdue);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_flag_supplier_facts(p_lead bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object('lead_id', l.id, 'company_name', l.company_name, 'licence_legal_name', l.licence_legal_name,
+           'approval_status', l.approval_status, 'verified', coalesce(l.verified, false), 'registered', l.lifecycle_stage = 'registered',
+           'email_domain', split_part(lower(coalesce(nullif(btrim(l.claimed_by), ''), l.email, '')), '@', 2),
+           'email_domain_class', public.fn_email_domain_class(coalesce(nullif(btrim(l.claimed_by), ''), l.email)),
+           'website', l.domain, 'emirate', l.emirate,
+           'trades', coalesce((select to_jsonb(sc.trades) from public.supplier_capabilities sc where sc.supplier_id = l.id), '[]'::jsonb),
+           'sector', l.sector,
+           'quotes_submitted', (select count(*) from public.quotes q where q.supplier_id = l.id))
+    from public.leads l where l.id = p_lead
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_flags_touching(p_customer uuid, p_supplier bigint)
@@ -3010,6 +3682,85 @@ begin
   return jsonb_build_object('month', to_char(v_prev, 'YYYY-MM'), 'close_status', v_close->>'status', 'due_by', v_close->'due_by',
                             'build', v_b, 'send', v_s, 'sent_at', p.sent_at,
                             'late_reported', v_rep is not null);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_founder_commitment_record(p_aed_per_month numeric, p_from_month date, p_founder_instruction_id bigint, p_dry_run boolean DEFAULT true)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint;
+begin
+  if p_aed_per_month is null or p_aed_per_month < 0 then raise exception 'fn_accountant_founder_commitment_record: the amount must be 0 or more'; end if;
+  if not exists (select 1 from public.founder_instruction where id = p_founder_instruction_id) then
+    raise exception 'fn_accountant_founder_commitment_record: founder ledger entry % does not exist; a commitment is recorded only from his word', p_founder_instruction_id;
+  end if;
+  if p_dry_run then
+    return jsonb_build_object('recorded', false, 'dry_run', true, 'aed_per_month', p_aed_per_month,
+                              'from_month', date_trunc('month', coalesce(p_from_month, current_date))::date, 'ledger', p_founder_instruction_id);
+  end if;
+  insert into public.founder_funding_commitment (aed_per_month, from_month, founder_instruction_id)
+  values (round(p_aed_per_month, 2), date_trunc('month', coalesce(p_from_month, current_date))::date, p_founder_instruction_id)
+  returning id into v_id;
+  insert into public.gl_settings (key, num_value, txt_value) values ('founder_committed_funding_aed_per_month', round(p_aed_per_month, 2), 'ledger ' || p_founder_instruction_id)
+  on conflict (key) do update set num_value = excluded.num_value, txt_value = excluded.txt_value, updated_at = now();
+  return jsonb_build_object('recorded', true, 'id', v_id, 'aed_per_month', round(p_aed_per_month, 2), 'ledger', p_founder_instruction_id);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_founder_funding(p_as_of date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_d date := coalesce(p_as_of, (now() at time zone 'Asia/Dubai')::date);
+  v_cap numeric; v_owner numeric; v_bank_gl numeric; v_by_month jsonb; v_commit record; v_burn numeric; v_burn_months int;
+  v_rev numeric;
+begin
+  select coalesce(sum(l.credit - l.debit) filter (where l.account_code = '3000'), 0),
+         coalesce(sum(l.credit - l.debit) filter (where l.account_code = '2500'), 0),
+         coalesce(sum(l.debit - l.credit) filter (where l.account_code = '1000'), 0)
+    into v_cap, v_owner, v_bank_gl
+    from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id
+   where j.status = 'posted' and j.entry_date <= v_d;
+  select coalesce(jsonb_agg(jsonb_build_object('month', m, 'capital_aed', cap, 'paid_by_owner_aed', own, 'total_aed', cap + own) order by m), '[]'::jsonb)
+    into v_by_month
+    from (select to_char(date_trunc('month', j.entry_date), 'YYYY-MM') m,
+                 round(coalesce(sum(l.credit - l.debit) filter (where l.account_code = '3000'), 0), 2) cap,
+                 round(coalesce(sum(l.credit - l.debit) filter (where l.account_code = '2500'), 0), 2) own
+            from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id
+           where j.status = 'posted' and j.entry_date <= v_d and l.account_code in ('3000', '2500')
+           group by 1) z;
+  select * into v_commit from public.founder_funding_commitment where from_month <= v_d order by from_month desc, id desc limit 1;
+  -- the burn he has covered: average booked monthly expenses of the last three closed months, less revenue booked in them
+  select round(avg((figures #>> '{cash_out,expenses_aed}')::numeric), 2), count(*) into v_burn, v_burn_months
+    from (select figures from public.accountant_month_close where month <= date_trunc('month', v_d) order by month desc limit 3) z;
+  select coalesce(sum(l.credit - l.debit), 0) into v_rev
+    from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id join public.gl_accounts a on a.code = l.account_code and a.type = 'revenue'
+   where j.status = 'posted' and j.entry_date >= (date_trunc('month', v_d) - interval '2 months') and j.entry_date < (date_trunc('month', v_d) + interval '1 month');
+  -- REVIEW ITEM 4 (15 Nov 2026): no funding is assumed. Only a recorded commitment counts as money to come; what he funded
+  -- before is history, and GL 1000 below zero is an unexplained gap, not presumed transfers.
+  return jsonb_build_object(
+    'as_of', v_d,
+    'received_aed', round(v_cap + v_owner, 2), 'owner_capital_3000_aed', round(v_cap, 2), 'paid_by_owner_2500_aed', round(v_owner, 2),
+    'by_month', v_by_month,
+    'gl_1000_below_zero_aed', case when v_bank_gl < 0 then round(-v_bank_gl, 2) else 0 end,
+    'gl_1000_below_zero_reading', case when v_bank_gl < 0 then
+      'GL 1000 is AED ' || round(-v_bank_gl, 2) || ' below zero. A bank account cannot be, so something is not booked: founder transfers a statement not yet received will show, OR '
+      || 'company bills he paid on his card that belong in 2500 (the pattern before October, ruling 1011). It is NOT assumed to be his transfers; the next statement decides.' end,
+    'commitment_recorded', v_commit.aed_per_month is not null,
+    'committed_aed_per_month', v_commit.aed_per_month, 'committed_from', v_commit.from_month, 'committed_ledger', v_commit.founder_instruction_id,
+    'funded_burn_history_aed_per_month', case when v_burn is not null then greatest(round(v_burn - coalesce(v_rev, 0) / 3.0, 2), 0) end,
+    'funded_burn_history_months', v_burn_months,
+    'funding_basis', case when v_commit.aed_per_month is not null then 'committed: founder ledger ' || v_commit.founder_instruction_id
+                          else 'none committed: no founder funding commitment is recorded, so no future funding is counted. funded_burn_history is what the company spent '
+                               || 'in the last ' || coalesce(v_burn_months, 0) || ' closed month(s), less revenue: history, not a promise' end,
+    'account', '3000 Owner Capital for money he puts in (a UAE sole establishment cannot owe its owner, so never a loan); 2500 Due to Owner for bills he paid on his card (ruling 1011), counted as his funding received',
+    'basis', 'received = credits net of debits to 3000 and 2500 in posted journals; gl_1000_below_zero = how far GL 1000 is below zero, unexplained until a statement shows it; a commitment counts only when recorded from his ledger entry (fn_accountant_founder_commitment_record).');
 end $function$
 
 
@@ -3760,6 +4511,46 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_moves_input_vat_into_cost()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r record; v_acct text; v_n int := 0;
+begin
+  for r in
+    select j.id, j.entry_no, j.memo, sum(l.debit - l.credit) as vat
+      from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id
+     where l.account_code = '1150' and j.status = 'posted'
+       and j.source <> 'vat_input_reclass'
+       and not exists (select 1 from public.gl_journal x where x.source = 'vat_input_reclass' and x.source_ref = j.id::text)
+     group by j.id, j.entry_no, j.memo
+    having sum(l.debit - l.credit) <> 0
+     order by j.id
+  loop
+    -- the cost account the receipt was booked to: the journal's own largest expense line, else General & Administrative
+    select l.account_code into v_acct
+      from public.gl_journal_lines l join public.gl_accounts a on a.code = l.account_code
+     where l.journal_id = r.id and a.type = 'expense'
+     order by greatest(l.debit, l.credit) desc limit 1;
+    v_acct := coalesce(v_acct, '6300');
+    perform public.fn_gl_entry((now() at time zone 'Asia/Dubai')::date,
+      'Input VAT is not recoverable (QuotesDone is not VAT-registered): VAT from ' || coalesce(r.entry_no, r.id::text)
+        || ' moved from 1150 into the cost it was part of',
+      'vat_input_reclass', r.id::text,
+      case when r.vat > 0
+        then jsonb_build_array(jsonb_build_object('account', v_acct, 'debit', r.vat, 'memo', 'non-recoverable input VAT, ' || coalesce(r.entry_no, '')),
+                               jsonb_build_object('account', '1150', 'credit', r.vat))
+        else jsonb_build_array(jsonb_build_object('account', '1150', 'debit', -r.vat),
+                               jsonb_build_object('account', v_acct, 'credit', -r.vat, 'memo', 'non-recoverable input VAT reversed, ' || coalesce(r.entry_no, '')))
+      end, 'accountant');
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_nonresponse_charge(p_transaction_id uuid, p_as_of date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -3910,249 +4701,6 @@ begin
           || '+ from v14, the processor fee QuotesDone could not recover (transactions.stripe_fee_fils); + the administration fee of the agreement version the supplier had signed at the reveal; '
           || '+ simple interest on (base + processor fee + admin fee) at that version''s rate (v14: the agreed 12%; v9 to v13: the agreed 9%; no agreed rate: the policy rate, never above 9% a year; always simple, never compounded), from the due date (' || v_due_days || ' days after the notice was delivered, clause 33) to the as-of date, each payment (supplier_due_payments) reducing the principal from its own date. Nothing is typed.');
 end $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_accountant_openrouter_breakdown(p_day date)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
--- A GROUP WHOSE CALLS ARE ALL UNPRICED HAS AN UNKNOWN COST, NOT A ZERO ONE.
--- Caught by the 9 Sep probe: sales_engineer/document_extraction printed "0.000000 USD" for a single
--- call that used a model and recorded no tokens. Read off a report that is a claim the seat spent
--- nothing on document extraction that day, which is precisely the fabrication the founder's
--- standing rule forbids. Every group therefore reports usd/aed as NULL when it holds no priced
--- call and at least one unpriced one, and every group carries its own unpriced COUNT so an unknown
--- is visible rather than silent. sum() ignoring nulls does the rest: an unpriced call can never
--- inflate or deflate a total, and the money it did cost lands in the unattributed line against
--- OpenRouter's own meter, where it belongs.
-with fx as (
-  select coalesce(max(num_value), 3.6725) v from public.gl_settings where key = 'usd_to_aed'
-),
-rows as (
-  select * from public.v_openrouter_call_log where dubai_day = p_day
-),
-tot as (
-  select count(*)::int calls,
-         count(*) filter (where cost_basis = 'priced')::int   priced,
-         count(*) filter (where cost_basis = 'free')::int     free,
-         count(*) filter (where cost_basis = 'unpriced')::int unpriced,
-         coalesce(sum(cost_usd),0)::numeric                    usd
-    from rows
-),
-by_seat as (
-  select jsonb_agg(x order by x->>'seat') j from (
-    select jsonb_build_object(
-      'seat', seat, 'seat_basis', min(seat_basis),
-      'calls', count(*)::int,
-      'priced', count(*) filter (where cost_basis='priced')::int,
-      'free', count(*) filter (where cost_basis='free')::int,
-      'unpriced', count(*) filter (where cost_basis='unpriced')::int,
-      'usd', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0),6) end,
-      'aed', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0) * (select v from fx), 2) end) x
-    from rows group by seat) s
-),
-by_purpose as (
-  select jsonb_agg(x order by x->>'purpose') j from (
-    select jsonb_build_object('purpose', coalesce(purpose,'(unclassified)'),
-      'calls', count(*)::int, 'usd', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0),6) end,
-      'aed', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0) * (select v from fx), 2) end,
-      'unpriced', count(*) filter (where cost_basis='unpriced')::int) x
-    from rows group by coalesce(purpose,'(unclassified)')) s
-),
-by_model as (
-  select jsonb_agg(x order by x->>'model') j from (
-    select jsonb_build_object('model', coalesce(model_used,'(none)'),
-      'calls', count(*)::int, 'usd', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0),6) end,
-      'aed', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0) * (select v from fx), 2) end,
-      'prompt_tokens', coalesce(sum(prompt_tokens),0)::bigint,
-      'output_tokens', coalesce(sum(output_tokens),0)::bigint,
-      'unpriced', count(*) filter (where cost_basis='unpriced')::int) x
-    from rows group by coalesce(model_used,'(none)')) s
-),
-by_seat_purpose as (
-  select jsonb_agg(x order by x->>'seat', x->>'purpose') j from (
-    select jsonb_build_object('seat', seat, 'purpose', coalesce(purpose,'(unclassified)'),
-      'calls', count(*)::int, 'unpriced', count(*) filter (where cost_basis='unpriced')::int, 'usd', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0),6) end,
-      'aed', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0) * (select v from fx), 2) end) x
-    from rows group by seat, coalesce(purpose,'(unclassified)')) s
-),
-unattributed_fns as (
-  select jsonb_agg(x order by x->>'fn') j from (
-    select jsonb_build_object('fn', used_by_function, 'calls', count(*)::int,
-      'usd', case when count(*) filter (where cost_basis='priced') = 0 and count(*) filter (where cost_basis='unpriced') > 0 then null else round(coalesce(sum(cost_usd),0),6) end) x
-    from rows where seat = '(unattributed)' group by used_by_function) s
-)
-select jsonb_build_object(
-  'day', p_day,
-  'timezone', 'Asia/Dubai',
-  'calls', (select calls from tot),
-  'calls_priced', (select priced from tot),
-  'calls_free', (select free from tot),
-  'calls_unpriced', (select unpriced from tot),
-  'attributed_usd', round((select usd from tot), 6),
-  'attributed_aed', round((select usd from tot) * (select v from fx), 2),
-  'unpriced_note', case when (select unpriced from tot) > 0
-      then (select unpriced from tot)::text || ' call(s) used a model and no tokens or provider cost '
-           || 'were recorded at the time. Their cost is UNKNOWN -- not recorded at the time -- and is '
-           || 'deliberately excluded from attributed_usd rather than counted as zero. They show in '
-           || 'the unattributed line against OpenRouter''s own meter.'
-      else null end,
-  'by_seat', coalesce((select j from by_seat), '[]'::jsonb),
-  'by_purpose', coalesce((select j from by_purpose), '[]'::jsonb),
-  'by_model', coalesce((select j from by_model), '[]'::jsonb),
-  'by_seat_and_purpose', coalesce((select j from by_seat_purpose), '[]'::jsonb),
-  'unattributed_functions', coalesce((select j from unattributed_fns), '[]'::jsonb));
-$function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_accountant_openrouter_tick(p_reading jsonb DEFAULT '{}'::jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_tz     constant text := 'Asia/Dubai';
-  v_fx     numeric;
-  v_today  date := (now() at time zone v_tz)::date;
-  v_meter  bigint;
-  v_day    date;
-  v_open   public.openrouter_meter%rowtype;
-  v_close  public.openrouter_meter%rowtype;
-  v_auth   numeric;
-  v_basis  text;
-  v_note   text;
-  v_brk    jsonb;
-  v_attr   numeric;
-  v_exp    bigint;
-  v_done   jsonb := '[]'::jsonb;
-  v_n      int := 0;
-begin
-  select num_value into v_fx from public.gl_settings where key = 'usd_to_aed';
-  v_fx := coalesce(v_fx, 3.6725);
-
-  -- ---- the reading -------------------------------------------------------------------------
-  -- Stored whether or not it succeeded. A failed reading is the record that turns a day's basis
-  -- from measured to unknown; dropping it would let a gap look like a quiet day.
-  if p_reading ? 'ok' then
-    insert into public.openrouter_meter
-      (ok, cumulative_usd, credits_total_usd, usage_daily_usd, usage_monthly_usd,
-       limit_remaining_usd, key_label, err)
-    values (
-      coalesce((p_reading->>'ok')::boolean, false),
-      nullif(p_reading->>'cumulative_usd','')::numeric,
-      nullif(p_reading->>'credits_total_usd','')::numeric,
-      nullif(p_reading->>'usage_daily_usd','')::numeric,
-      nullif(p_reading->>'usage_monthly_usd','')::numeric,
-      nullif(p_reading->>'limit_remaining_usd','')::numeric,
-      nullif(p_reading->>'key_label',''),
-      left(nullif(p_reading->>'err',''), 500))
-    returning id into v_meter;
-  end if;
-
-  -- ---- close every past day that has evidence and no record yet ------------------------------
-  -- "Evidence" is a meter reading or a logged call. A day with neither never existed for us and is
-  -- not invented. Capped at 60 days so a first run cannot walk the whole history in one tick.
-  for v_day in
-    select d from (
-      select distinct (read_at at time zone v_tz)::date d from public.openrouter_meter
-      union
-      select distinct (occurred_at at time zone v_tz)::date from public.ai_cost_log
-    ) s
-    where d < v_today
-      and d >= v_today - 60
-      and not exists (select 1 from public.openrouter_day o where o.day = d)
-    order by d
-  loop
-    -- The meter either side of the day. open = the last good reading BEFORE the day began;
-    -- close = the last good reading taken DURING the day.
-    select * into v_open from public.openrouter_meter
-      where ok and cumulative_usd is not null
-        and read_at < (v_day::timestamp at time zone v_tz)
-      order by read_at desc limit 1;
-    select * into v_close from public.openrouter_meter
-      where ok and cumulative_usd is not null
-        and read_at >= (v_day::timestamp at time zone v_tz)
-        and read_at <  ((v_day + 1)::timestamp at time zone v_tz)
-      order by read_at desc limit 1;
-
-    if v_open.id is null or v_close.id is null then
-      v_auth  := null;
-      v_basis := 'unknown';
-      v_note  := 'UNKNOWN -- not recorded at the time. '
-              || case when v_open.id is null and v_close.id is null
-                        then 'No OpenRouter meter reading exists either side of this day'
-                      when v_open.id is null
-                        then 'No OpenRouter meter reading exists from before this day began'
-                      else 'No OpenRouter meter reading was taken during this day' end
-              || ', so the day''s provider spend cannot be derived and is NOT reported as zero. '
-              || 'The meter began on ' || coalesce((select min((read_at at time zone v_tz)::date)::text
-                                                     from public.openrouter_meter), 'never')
-              || '; GET /api/v1/activity is 403 for a non-management key, so no back-fill is possible.';
-    elsif v_close.cumulative_usd < v_open.cumulative_usd then
-      v_auth  := null;
-      v_basis := 'unknown';
-      v_note  := 'UNKNOWN -- OpenRouter''s lifetime usage counter went BACKWARDS across this day ('
-              || v_open.cumulative_usd || ' -> ' || v_close.cumulative_usd || '), which a monotonic '
-              || 'meter cannot do. The key was probably rotated or the account changed. Reported as '
-              || 'unknown rather than as a negative or a zero.';
-    else
-      v_auth  := v_close.cumulative_usd - v_open.cumulative_usd;
-      v_basis := case when v_auth = 0 then 'true zero' else 'measured' end;
-      v_note  := 'Meter reading #' || v_open.id || ' (' || v_open.read_at || ', '
-              || v_open.cumulative_usd || ' USD lifetime) to #' || v_close.id || ' ('
-              || v_close.read_at || ', ' || v_close.cumulative_usd || ' USD lifetime).';
-    end if;
-
-    v_brk  := public.fn_accountant_openrouter_breakdown(v_day);
-    v_attr := coalesce((v_brk->>'attributed_usd')::numeric, 0);
-
-    -- The expense is booked ONLY on a day whose provider spend was actually measured and is
-    -- non-zero. An unknown day and a true-zero day are both recorded above and book nothing:
-    -- a general ledger must never carry a figure nobody can walk back to a reading.
-    v_exp := null;
-    if v_basis = 'measured' and v_auth > 0 then
-      insert into public.expense_entries
-        (vendor, category, amount, currency, charged_on, note, source)
-      values ('OpenRouter', 'Usage', round(v_auth * v_fx, 2), 'AED', v_day,
-        'OpenRouter model usage, ' || v_day || ' (Asia/Dubai). ' || round(v_auth,6) || ' USD at '
-        || v_fx || ' = ' || round(v_auth * v_fx, 2) || ' AED. Attributed to seats: '
-        || round(v_attr, 6) || ' USD. Unattributed: ' || round(v_auth - v_attr, 6) || ' USD. '
-        || 'Basis: measured from the OpenRouter meter. ' || v_note
-        || ' Full per-seat breakdown in public.openrouter_day for this date.',
-        'accountant:openrouter_daily')
-      on conflict (charged_on) where source = 'accountant:openrouter_daily'
-        do update set amount = excluded.amount, note = excluded.note
-      returning id into v_exp;
-    end if;
-
-    insert into public.openrouter_day
-      (day, authoritative_usd, authoritative_basis, attributed_usd, unattributed_usd,
-       calls, calls_priced, calls_free, calls_unpriced, breakdown,
-       meter_open_id, meter_close_id, expense_entry_id, note)
-    values (v_day, v_auth, v_basis, v_attr,
-      case when v_auth is null then null else round(v_auth - v_attr, 6) end,
-      coalesce((v_brk->>'calls')::int, 0),
-      coalesce((v_brk->>'calls_priced')::int, 0),
-      coalesce((v_brk->>'calls_free')::int, 0),
-      coalesce((v_brk->>'calls_unpriced')::int, 0),
-      v_brk, v_open.id, v_close.id, v_exp, v_note)
-    on conflict (day) do nothing;
-
-    v_n := v_n + 1;
-    v_done := v_done || jsonb_build_object(
-      'day', v_day, 'basis', v_basis,
-      'authoritative_usd', v_auth, 'attributed_usd', round(v_attr,6),
-      'unattributed_usd', case when v_auth is null then null else round(v_auth - v_attr,6) end,
-      'expense_entry_id', v_exp);
-  end loop;
-
-  return jsonb_build_object(
-    'ok', true, 'agent', 'accountant', 'meter_reading_id', v_meter,
-    'today_dubai', v_today, 'days_reconciled', v_n, 'days', v_done);
-end;$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_owner_card_tick(p_as_of date DEFAULT NULL::date)
@@ -4367,6 +4915,175 @@ begin
     returning 1)
   select count(*) into v_raised from up;
   return jsonb_build_object('flagged', (select count(*) from tmp_party_flag), 'new', v_new, 'severity_raised', v_raised);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_payment_check_snapshot(p_tx uuid, p_snapshot jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- LOCK ORDER (review 4, item 6b): the payment's advisory lock BEFORE its check row, as every path does (the reconcile
+  -- takes it in fn_reveal_invoice_number before it locks the row; taken the other way here it deadlocked the webhook)
+  perform pg_advisory_xact_lock(hashtext('reveal_invoice_no:' || p_tx::text));
+  update public.accountant_reveal_payment_check set stripe_snapshot = p_snapshot, stripe_read_at = now() where transaction_id = p_tx;
+  return public.fn_accountant_reconciles_reveal(p_tx);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_payment_checks_sweep()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r record; n_reread int := 0; n_escalated int := 0; n_final int := 0; n_purged int := 0; n_failed int := 0;
+begin
+  -- facts still missing, or a sale with no check at all: read again (stripe_webhook or the accountant runtime may have
+  -- filled them; the runtime's hourly reconcile reads Stripe itself for these)
+  for r in select k.transaction_id as id from public.accountant_reveal_payment_check k where k.verdict = 'waiting_for_facts' and k.resolved_at is null
+           union
+           select t.id from public.transactions t
+            where t.fee_status = 'paid' and t.revealed_at is not null and least(coalesce(t.paid_at, t.revealed_at), now()) >= now() - interval '30 days'
+              and not exists (select 1 from public.accountant_reveal_payment_check k where k.transaction_id = t.id)
+  loop
+    begin perform public.fn_accountant_reconciles_reveal(r.id); n_reread := n_reread + 1;
+    exception when others then n_failed := n_failed + 1;
+      perform public.fn_it_engineer_finding_upsert(p_issue_key => 'reveal:payment_check_failed:' || r.id,
+        p_title => 'The accountant''s check of a paid reveal raised: ' || left(sqlerrm, 150), p_where => 'public.fn_accountant_payment_checks_sweep',
+        p_blast => 'internal', p_affected => 1, p_evidence => jsonb_build_object('transaction_id', r.id, 'error', left(sqlerrm, 500), 'owner_seat', 'accountant'),
+        p_raised_by => 'accountant');
+    end;
+  end loop;
+  -- WITHIN THE HOUR: an exception the model has not decided goes to the CEO (and the founder is told) at 45 minutes.
+  for r in select transaction_id from public.accountant_reveal_payment_check
+            where verdict = 'exception' and resolved_at is null and ceo_handoff_id is null and investigate_requested_at is null
+              and opened_at <= now() - interval '45 minutes' loop
+    begin
+      perform public.fn_accountant_escalates_payment_exception(r.transaction_id, 'code: not judged within 45 minutes', 'escalate_to_ceo',
+        'The accountant''s judgement did not arrive in time (the model was held or slow), so the facts go to the CEO as they stand.');
+      n_escalated := n_escalated + 1;
+    exception when others then n_failed := n_failed + 1;
+      perform public.fn_it_engineer_finding_upsert(p_issue_key => 'reveal:payment_escalation_failed:' || r.transaction_id,
+        p_title => 'A payment exception could not be escalated to the CEO: ' || left(sqlerrm, 150), p_where => 'public.fn_accountant_payment_checks_sweep',
+        p_blast => 'internal', p_affected => 1, p_evidence => jsonb_build_object('transaction_id', r.transaction_id, 'error', left(sqlerrm, 500), 'owner_seat', 'accountant'),
+        p_raised_by => 'accountant');
+    end;
+  end loop;
+  -- 'investigate': the accountant read Stripe again (stripe_read_at after the request) or an hour passed without it:
+  -- the CEO gets the FINAL question, a new occurrence, with whatever Stripe gave
+  for r in select transaction_id from public.accountant_reveal_payment_check
+            where resolved_at is null and investigate_requested_at is not null
+              and (stripe_read_at > investigate_requested_at or investigate_requested_at <= now() - interval '1 hour') loop
+    begin
+      perform pg_advisory_xact_lock(hashtext('reveal_invoice_no:' || r.transaction_id::text));   -- lock order: item 6b
+      update public.accountant_reveal_payment_check
+         set exception_count = exception_count + 1, ceo_handoff_id = null, held_question_id = -1, investigate_requested_at = null, opened_at = now()
+       where transaction_id = r.transaction_id;
+      perform public.fn_accountant_escalates_payment_exception(r.transaction_id, 'accountant (code): Stripe''s objects gathered for the CEO', 'escalate_to_ceo',
+        'The CEO asked for more facts; the accountant read the payment, the invoice and the balance transaction from Stripe again (stripe_snapshot).', true);
+      n_final := n_final + 1;
+    exception when others then n_failed := n_failed + 1;
+    end;
+  end loop;
+  -- A LIVE CHECK WHOSE SALE IS MATCHED BUT WHOSE CEO NOTICE FAILED: tell the CEO again (the books are already written)
+  for r in select k.transaction_id from public.accountant_reveal_payment_check k
+            where k.verdict = 'matched' and not k.is_test_mode and k.sale_notice_at is null and k.checked_at <= now() - interval '10 minutes' loop
+    begin
+      perform pg_advisory_xact_lock(hashtext('reveal_invoice_no:' || r.transaction_id::text));   -- lock order: item 6b
+      perform public.fn_accountant_tells_ceo_of_sale(r.transaction_id);
+      update public.accountant_reveal_payment_check set sale_notice_at = now() where transaction_id = r.transaction_id;
+    exception when others then n_failed := n_failed + 1;
+    end;
+  end loop;
+  -- THE CALENDAR THE WINDOW COUNTS ON (review 2): public_holidays must reach a year ahead, or a holiday after its last
+  -- date counts as a working day and every window ends a day early.
+  begin
+    if coalesce((select max(holiday_date) from public.public_holidays), current_date) < current_date + 365 then
+      perform public.fn_it_engineer_finding_upsert(p_issue_key => 'calendar:public_holidays_running_out',
+        p_title => 'public_holidays lists UAE holidays only to ' || coalesce((select max(holiday_date) from public.public_holidays)::text, 'nothing')
+                   || ': add the next year''s, or refund windows will count a holiday as a working day',
+        p_where => 'public.public_holidays (read by fn_is_working_day)', p_blast => 'customer_facing', p_affected => 0,
+        p_evidence => jsonb_build_object('last_listed', (select max(holiday_date) from public.public_holidays), 'owner_seat', 'accountant'),
+        p_raised_by => 'accountant');
+    end if;
+  exception when others then n_failed := n_failed + 1;
+  end;
+  -- test-mode evidence only: a live payment's check is never purged
+  delete from public.demo_shadow_trace where keep_until < now();
+  get diagnostics n_purged = row_count;
+  delete from public.accountant_reveal_payment_check where is_test_mode and opened_at < now() - interval '14 days';
+  return jsonb_build_object('reread', n_reread, 'escalated_to_ceo', n_escalated, 'final_questions', n_final, 'failed_rows', n_failed,
+    'shadow_purged', n_purged,
+    'open_exceptions', (select count(*) from public.accountant_reveal_payment_check where verdict = 'exception' and resolved_at is null and not is_test_mode));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_payment_checks_to_read(p_limit integer DEFAULT 25)
+ RETURNS TABLE(transaction_id uuid, payment_ref text, stripe_invoice_id text, livemode boolean, reason text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- livemode NULL = unknown: the runtime tries the live key, then the test key, and writes what Stripe says.
+  -- A LIVE sale with no reveal_fee journal is read again every hour whatever its check says (review 2, item 5).
+  -- A SALE REFUNDED IN FULL BEFORE STRIPE'S CARD FEE WAS READ (review 5, item 2) closes nothing_to_book, but the fee
+  -- Stripe kept is still a cost: fn_gl_sync_business 1b books it (6100 / 1050) only from stripe_fee_fils and waits while
+  -- it is unknown. Such a check was never listed again, so the fee was never read and 1050 stayed overstated by it with no
+  -- finding. It is now read again while the sale is live, charged something and its fee is unknown; once the fee is
+  -- written it drops off the list and the next gl sync books it once.
+  select k.transaction_id, t.payment_ref, t.stripe_invoice_id, t.livemode,
+         case when t.livemode is null then 'mode_unknown'
+              when k.verdict = 'nothing_to_book' then 'refunded_fee_unread'
+              when k.investigate_requested_at is not null and (k.stripe_read_at is null or k.stripe_read_at < k.investigate_requested_at) then 'investigate'
+              when k.verdict = 'waiting_for_facts' then 'waiting'
+              when t.livemode and not exists (select 1 from public.gl_journal g where g.source = 'reveal_fee' and g.source_ref = t.id::text and g.status <> 'void') then 'live_not_booked'
+              else 'facts_unreadable' end
+    from public.accountant_reveal_payment_check k join public.transactions t on t.id = k.transaction_id
+   where (k.verdict <> 'nothing_to_book' and (t.livemode is null
+      or (k.resolved_at is null
+          and (k.verdict = 'waiting_for_facts'
+               or k.findings @> '[{"code":"facts_unreadable"}]'::jsonb
+               or (k.investigate_requested_at is not null and (k.stripe_read_at is null or k.stripe_read_at < k.investigate_requested_at))))
+      or (t.livemode and t.fee_status = 'paid'
+          and not exists (select 1 from public.gl_journal g where g.source = 'reveal_fee' and g.source_ref = t.id::text and g.status <> 'void'))))
+      or (k.verdict = 'nothing_to_book' and t.livemode and t.stripe_fee_fils is null and coalesce(t.total_charged, 0) > 0)
+   order by k.opened_at
+   limit greatest(1, least(coalesce(p_limit, 25), 100))
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_payment_unrecorded(p_payment_ref text, p_quote_id text, p_amount_fils bigint, p_customer_id text, p_reason text, p_demo boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_uuid constant text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_p jsonb; v_it bigint; v_cs bigint; v_cust uuid; v_inq uuid;
+begin
+  if coalesce(btrim(p_payment_ref), '') = '' then return jsonb_build_object('ok', false, 'reason', 'a payment reference is required'); end if;
+  if p_quote_id ~ v_uuid then select q.inquiry_id into v_inq from public.quotes q where q.id = p_quote_id::uuid; end if;
+  v_cust := case when p_customer_id ~ v_uuid then p_customer_id::uuid
+                 else (select i.customer_id from public.inquiries i where i.id = v_inq) end;
+  v_p := jsonb_build_object('payment_ref', p_payment_ref, 'quote_id', case when p_quote_id ~ v_uuid then p_quote_id end,
+    'inquiry_id', v_inq, 'customer_id', v_cust, 'amount_fils', p_amount_fils, 'reason', left(coalesce(p_reason, ''), 500),
+    'seen_at', now())
+    || case when p_demo then jsonb_build_object('rehearsal', 'Stripe test-mode payment') else '{}'::jsonb end
+    -- Stripe's own mode of the event (review 2, item 6): a live payment's handoff is filed whoever it names
+    || jsonb_build_object('livemode', not p_demo);
+  -- p_demo = the payment arrived in Stripe TEST mode (stripe_webhook's sigMode): the shadow only, whoever paid (R2)
+  if p_demo then
+    perform public.fn_demo_shadow_record('handoff', 'payment.unrecorded', 'accountant', 'it_engineer', v_p);
+    perform public.fn_demo_shadow_record('handoff', 'payment.unrecorded', 'accountant', 'customer_support', v_p);
+    return jsonb_build_object('ok', true, 'shadow', true);
+  end if;
+  v_it := public.fn_seat_handoff('accountant', 'it_engineer', 'payment.unrecorded', 'payments', p_payment_ref, v_p);
+  v_cs := public.fn_seat_handoff('accountant', 'customer_support', 'payment.unrecorded', 'payments', p_payment_ref, v_p);
+  return jsonb_build_object('ok', true, 'it_engineer_handoff', v_it, 'customer_support_handoff', v_cs);
 end $function$
 
 
@@ -4774,6 +5491,273 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_reconciles_reveal(p_tx uuid, p_from_handler boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  t public.transactions; q record; c public.accountant_reveal_payment_check; v_test boolean; v_ident boolean; v_rate numeric;
+  v_expected bigint; v_recorded bigint; v_charged bigint; f jsonb := '[]'::jsonb; v_waiting text; v_verdict text;
+  v_inv text; v_ev jsonb; v_hid bigint; v_jid bigint; v_age interval; v_ends timestamptz; v_held bigint; v_sale jsonb;
+  v_disputed boolean; v_second boolean; v_n int; v_was text; r record; v_nothing text;
+begin
+  -- LOCK ORDER (review 4, item 6b): one payment, one order everywhere: its advisory lock (the one fn_reveal_invoice_number
+  -- takes), then its check row, then the journal's lock. Every routine that locks the check row takes this lock first.
+  perform pg_advisory_xact_lock(hashtext('reveal_invoice_no:' || p_tx::text));
+  select * into t from public.transactions where id = p_tx;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'no transaction ' || p_tx); end if;
+  v_test := public.fn_reveal_is_test_mode(p_tx);
+  v_ident := public.fn_reveal_on_test_identity(p_tx);
+
+  -- STRIPE GAVE NO PAID TIME within 15 minutes of the sale: the clock starts at the insert, recorded as such, so the
+  -- customer's receipt (reveal.paid waits for paid_at) is never held back for long.
+  if t.paid_at is null and t.revealed_at is not null and t.revealed_at <= now() - interval '15 minutes' then
+    update public.transactions set paid_at = least(revealed_at, now()),
+           paid_at_source = 'insert_time: Stripe gave no paid time within 15 minutes'
+     where id = p_tx and paid_at is null;
+    select * into t from public.transactions where id = p_tx;
+  end if;
+
+  select qq.id, qq.price_ex_vat, qq.quote_amount into q from public.quotes qq where qq.id = t.quote_id;
+  select standard_reveal_rate into v_rate from public.pricing_config order by id limit 1;
+  v_inv := public.fn_reveal_invoice_number(p_tx);
+  v_ends := public.fn_reveal_refund_window_ends(least(coalesce(t.paid_at, t.revealed_at), now()));
+
+  insert into public.accountant_reveal_payment_check as k (transaction_id, is_test_mode, run_tag, quote_id)
+  values (p_tx, v_test, case when v_test then public.fn_demo_run_tag_of(t.customer_id) end, t.quote_id)
+  on conflict (transaction_id) do nothing;
+  select * into c from public.accountant_reveal_payment_check where transaction_id = p_tx for update;
+  v_was := c.verdict;
+  -- decided already: the answer is the one recorded (idempotent for every caller)
+  if c.verdict in ('matched', 'nothing_to_book') or (c.verdict = 'exception' and c.resolved_at is not null) then
+    return jsonb_build_object('ok', true, 'transaction_id', p_tx, 'verdict', c.verdict, 'findings', c.findings,
+      'our_invoice_no', c.our_invoice_no, 'journal_id', c.journal_id, 'decided_by', c.decided_by, 'already', true);
+  end if;
+
+  -- NOTHING TO BOOK: a terminal end state, with its reason, written to the CEO's task list as done (review 3, item 5);
+  -- no longer read from Stripe every hour and no longer listed as "not yet booked"
+  v_nothing := public.fn_reveal_nothing_to_book(p_tx);
+  -- an open card dispute on it is still the CEO's to hear (review 4, item 3): the check goes on below as an exception,
+  -- and fn_gl_post_reveal_fee books no revenue for it
+  if v_nothing is not null and not exists (select 1 from public.stripe_dispute d
+       where (d.transaction_id = p_tx or (t.payment_ref is not null and d.payment_intent = t.payment_ref)) and coalesce(d.status, '') not in ('won')) then
+    update public.accountant_reveal_payment_check
+       set verdict = 'nothing_to_book', is_test_mode = v_test, our_invoice_no = v_inv, payment_ref = t.payment_ref, paid_at = t.paid_at,
+           checked_at = now(), decided_by = 'code', resolved_at = now(), resolution = 'nothing to book: ' || v_nothing
+     where transaction_id = p_tx;
+    if v_test then
+      perform public.fn_demo_shadow_record('reconcile', 'reveal.reconcile', 'sales_engineer', 'accountant',
+        jsonb_build_object('transaction_id', p_tx, 'verdict', 'nothing_to_book', 'reason', v_nothing));
+    else
+      insert into public.ceo_task (title, detail, state, evidence, closed_at)
+      select 'Nothing to book on reveal ' || left(p_tx::text, 8),
+             'The accountant closed the payment check of reveal ' || p_tx || ' with nothing to book: ' || v_nothing || '.',
+             'done', 'accountant (code): ' || v_nothing || ' (accountant_reveal_payment_check ' || p_tx || ')', now()
+       where not exists (select 1 from public.ceo_task k where k.title = 'Nothing to book on reveal ' || left(p_tx::text, 8));
+      for r in select a.id from public.agent_actions a
+                where a.kind = 'handoff' and a.detail->>'type' = 'payment.exception' and a.detail->>'transaction_id' = p_tx::text and a.status <> 'done' loop
+        perform public.fn_seat_handoff_complete(r.id, jsonb_build_object('resolved_by', 'accountant (code)', 'reply', 'Nothing to book: ' || v_nothing || '.'));
+      end loop;
+      if not p_from_handler then
+        select a.id into v_hid from public.agent_actions a
+         where a.kind = 'handoff' and a.agent = 'accountant' and a.target_id = 'reveal.reconcile:' || p_tx::text and a.status <> 'done' order by a.id limit 1;
+        if v_hid is not null then begin perform public.fn_seat_handoff_act(v_hid); exception when others then null; end; end if;
+      end if;
+    end if;
+    return jsonb_build_object('ok', true, 'transaction_id', p_tx, 'verdict', 'nothing_to_book', 'reason', v_nothing, 'our_invoice_no', v_inv);
+  end if;
+
+  -- THE FEE. 3% of the quotation EXCLUDING VAT (founder 1687), to the fils, rounded half-up as public.reveal_fee does.
+  v_expected := case when q.price_ex_vat is not null and v_rate is not null then round(q.price_ex_vat * v_rate * 100)::bigint end;
+  v_recorded := round(coalesce(t.reveal_fee, 0) * 100)::bigint;
+  v_charged  := coalesce(t.stripe_amount_received_fils, round(coalesce(t.total_charged, 0) * 100)::bigint);
+
+  if t.stripe_fee_fils is null or t.stripe_amount_received_fils is null then
+    v_waiting := 'Stripe''s charge and balance transaction are not read yet';
+  elsif t.livemode is null then
+    v_waiting := 'Stripe''s mode (live or test) is not known yet';
+  end if;
+
+  if q.id is null then f := f || jsonb_build_array(jsonb_build_object('code', 'no_quote', 'fact', 'the quote this payment names no longer exists'));
+  else
+    if q.price_ex_vat is null or q.quote_amount is distinct from q.price_ex_vat then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'fee_base_not_ex_vat', 'fact',
+        'quotes.quote_amount ' || coalesce(q.quote_amount::text, 'null') || ' is not price_ex_vat ' || coalesce(q.price_ex_vat::text, 'null')
+        || ': the fee base must be the quotation excluding VAT'));
+    end if;
+    if v_expected is not null and v_recorded <> v_expected then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'fee_not_three_percent_ex_vat', 'fact',
+        'the sale recorded a fee of ' || v_recorded || ' fils; 3% of ' || q.price_ex_vat || ' ex-VAT is ' || v_expected || ' fils'));
+    end if;
+  end if;
+  if v_ident then
+    f := f || jsonb_build_array(jsonb_build_object('code', 'live_payment_on_test_identity', 'fact',
+      'a LIVE Stripe payment touches a customer, supplier, quote or request flagged as demo: it is booked as a real payment, and somebody must find out who paid'));
+  end if;
+  if v_waiting is null then
+    if v_expected is not null and v_charged > v_expected then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'charged_above_fee', 'fact',
+        'the customer was charged ' || v_charged || ' fils, ' || (v_charged - v_expected) || ' fils above the fee of ' || v_expected, 'over_fils', v_charged - v_expected));
+    elsif v_expected is not null and v_charged < v_expected then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'charged_below_fee', 'fact',
+        'the customer was charged ' || v_charged || ' fils, below the fee of ' || v_expected));
+    end if;
+    if t.stripe_bt_amount_fils is not null and t.stripe_bt_amount_fils <> t.stripe_amount_received_fils then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'balance_transaction_differs', 'fact',
+        'the balance transaction is ' || t.stripe_bt_amount_fils || ' fils, the PaymentIntent received ' || t.stripe_amount_received_fils));
+    end if;
+    if lower(coalesce(t.stripe_bt_currency, t.stripe_invoice_currency, 'aed')) <> 'aed' then
+      f := f || jsonb_build_array(jsonb_build_object('code', 'not_aed', 'fact', 'the payment settled in ' || coalesce(t.stripe_bt_currency, t.stripe_invoice_currency)));
+    end if;
+  end if;
+  if coalesce(t.processing_fee, 0) <> 0 then
+    f := f || jsonb_build_array(jsonb_build_object('code', 'charged_more_than_the_fee', 'fact',
+      'a processing fee of AED ' || t.processing_fee || ' was charged on top of the fee (Cabinet Res. 66/2023 Art. 5(3): no card surcharge)'));
+  end if;
+  if t.stripe_invoice_total_fils is not null and v_expected is not null and t.stripe_invoice_total_fils <> v_expected then
+    f := f || jsonb_build_array(jsonb_build_object('code', 'invoice_total_differs', 'fact',
+      'Stripe''s invoice total is ' || t.stripe_invoice_total_fils || ' fils, the fee is ' || v_expected));
+  end if;
+  v_second := exists (select 1 from public.accountant_reveal_reconcile_item i where i.quote_id = t.quote_id::text and i.outcome = 'second_payment' and i.resolved_at is null)
+           or exists (select 1 from public.it_engineer_finding fi where fi.issue_key like 'reveal:second_payment:%' and fi.evidence->>'transaction_id' = p_tx::text and fi.closed_at is null);
+  if v_second then f := f || jsonb_build_array(jsonb_build_object('code', 'second_payment', 'fact', 'the same quote was paid a second time; one payment is one reveal')); end if;
+  v_disputed := exists (select 1 from public.stripe_dispute d where (d.transaction_id = p_tx or (t.payment_ref is not null and d.payment_intent = t.payment_ref)) and coalesce(d.status, '') not in ('won'));
+  if v_disputed then f := f || jsonb_build_array(jsonb_build_object('code', 'disputed', 'fact', 'the customer''s bank opened a card dispute on this payment')); end if;
+  if coalesce(t.refund_status, '') in ('refunded', 'refund_approved', 'succeeded') and c.ceo_decision is distinct from 'refund_difference' then
+    f := f || jsonb_build_array(jsonb_build_object('code', 'refunded', 'fact', 'the payment was refunded (' || t.refund_status || ', AED ' || coalesce(t.refund_amount_aed::text, '?') || ')'));
+  end if;
+
+  v_age := now() - least(coalesce(t.paid_at, t.revealed_at, c.opened_at), now());
+  if jsonb_array_length(f) > 0 then v_verdict := 'exception';
+  elsif v_waiting is not null and v_age > interval '1 hour' then
+    v_verdict := 'exception';
+    f := f || jsonb_build_array(jsonb_build_object('code', 'facts_unreadable', 'fact', v_waiting || ' an hour after the payment'));
+  elsif v_waiting is not null then v_verdict := 'waiting_for_facts';
+  else v_verdict := 'matched';
+  end if;
+
+  -- the books hold whatever happened once Stripe's figures are in (an overcharge sits in 2300 until it is returned);
+  -- posted BEFORE the check is marked, so a matched live check is never resolved without its journal
+  if v_waiting is null then v_jid := public.fn_gl_post_reveal_fee(p_tx); end if;
+
+  update public.accountant_reveal_payment_check set
+    journal_id = coalesce(v_jid, journal_id), is_test_mode = v_test, on_test_identity = v_ident, our_invoice_no = v_inv, stripe_invoice_id = t.stripe_invoice_id,
+    stripe_invoice_number = t.stripe_invoice_number, payment_ref = t.payment_ref, price_ex_vat = q.price_ex_vat,
+    quote_amount = q.quote_amount, rate = v_rate, expected_fee_fils = v_expected, recorded_fee_fils = v_recorded,
+    charged_fils = v_charged, invoice_total_fils = t.stripe_invoice_total_fils, amount_received_fils = t.stripe_amount_received_fils,
+    bt_amount_fils = t.stripe_bt_amount_fils, bt_fee_fils = t.stripe_fee_fils,
+    currency = lower(coalesce(t.stripe_bt_currency, t.stripe_invoice_currency, 'aed')), paid_at = t.paid_at,
+    refund_window_ends_at = coalesce(t.refund_deadline, v_ends), findings = f, verdict = v_verdict, checked_at = now(),
+    decided_by = case when v_verdict = 'matched' then 'code' else decided_by end,
+    resolved_at = case when v_verdict = 'matched' then now() else resolved_at end,
+    resolution = case when v_verdict = 'matched' and v_was = 'exception' then 'resolved by code: Stripe''s figures arrived and match'
+                      when v_verdict = 'matched' then 'straight match: booked and reported by code' else resolution end
+   where transaction_id = p_tx
+  returning * into c;
+
+
+  v_ev := jsonb_build_object('reconciled_by', 'accountant (code)', 'transaction_id', p_tx, 'verdict', v_verdict,
+    'test_mode', v_test, 'our_invoice_no', v_inv, 'stripe_invoice_number', t.stripe_invoice_number, 'payment_ref', t.payment_ref,
+    'expected_fee_fils', v_expected, 'charged_fils', v_charged, 'card_fee_fils', t.stripe_fee_fils,
+    'price_ex_vat', round(q.price_ex_vat, 2), 'rate', v_rate::text, 'currency', c.currency, 'paid_at', t.paid_at, 'paid_at_source', t.paid_at_source,
+    'refund_window_ends_at', c.refund_window_ends_at, 'findings', f, 'journal_id', v_jid);
+
+  if v_test then
+    perform public.fn_demo_shadow_record('reconcile', 'reveal.reconcile', 'sales_engineer', 'accountant', v_ev);
+    if not exists (select 1 from public.demo_shadow_trace s where s.transaction_id = p_tx and s.step = 'window_clock') and t.paid_at is not null then
+      perform public.fn_demo_shadow_record('window_clock', 'refund_window', 'accountant', null, jsonb_build_object('transaction_id', p_tx,
+        'paid_at', t.paid_at, 'paid_at_source', t.paid_at_source, 'revealed_at', t.revealed_at, 'refund_deadline', t.refund_deadline,
+        'counted_from', 'paid_at (fn_reveal_refund_window_ends: 23:59:59 Asia/Dubai of the 5th working day)', 'ends_at', v_ends));
+    end if;
+  end if;
+
+  if v_verdict = 'matched' then
+    -- THE BOOKS FIRST (review 2, item 1): the check and the journal are written above; a notice that fails is a finding
+    -- and is retried by the sweep (sale_notice_at stays empty), never a reason to undo the books.
+    begin
+      v_sale := public.fn_accountant_tells_ceo_of_sale(p_tx);
+      update public.accountant_reveal_payment_check set sale_notice_at = now() where transaction_id = p_tx;
+    exception when others then
+      v_sale := jsonb_build_object('failed', left(sqlerrm, 300));
+      perform public.fn_it_engineer_finding_upsert(p_issue_key => 'reveal:sale_notice_failed:' || p_tx,
+        p_title => 'The CEO could not be told of a sale (sale.made refused): ' || left(sqlerrm, 150), p_where => 'public.fn_accountant_tells_ceo_of_sale',
+        p_blast => 'internal', p_affected => 1, p_evidence => jsonb_build_object('transaction_id', p_tx, 'error', left(sqlerrm, 500), 'owner_seat', 'accountant'),
+        p_raised_by => 'accountant');
+    end;
+    v_ev := v_ev || jsonb_build_object('sale_made', v_sale);
+    -- an exception Stripe's late figures answered: its open handoffs are closed with that answer
+    if v_was = 'exception' and not v_test then
+      for r in select a.id from public.agent_actions a
+                where a.kind = 'handoff' and a.detail->>'type' = 'payment.exception' and a.detail->>'transaction_id' = p_tx::text and a.status <> 'done' loop
+        perform public.fn_seat_handoff_complete(r.id, jsonb_build_object('resolved_by', 'accountant (code)',
+          'reply', 'Stripe''s figures arrived and the payment reconciles: nothing is owed and nothing is left to decide.'));
+      end loop;
+    end if;
+  elsif v_verdict = 'exception' and c.held_question_id is null and c.ceo_handoff_id is null then
+    -- JUDGED, NOT CODED: the accountant's model path decides what to do about it. A NEW OCCURRENCE each time (review
+    -- item 5): the dedupe keys carry the count, so a second exception on one payment is asked and handed again.
+    v_n := c.exception_count + 1;
+    begin
+    v_held := public.fn_seat_duty_reason('accountant', 'accountant.payment_exception',
+      'A reveal payment did not reconcile. Decide what the accountant does. The fee is 3% of the quotation excluding VAT, '
+      || 'the customer is charged the fee and nothing else, one payment is one reveal. Every refund, an overcharge included, '
+      || 'is decided by the CEO (ceo_standing_grant accountant.refund_decision: max AED 0) unless a standing grant '
+      || 'overcharge_return covers it: the accountant recommends, the CEO decides.',
+      ('[{"id":"recommend_refund_difference","meaning":"the customer paid money that is not the fee (above the fee, a second payment, a surcharge): recommend to the CEO that exactly the difference is returned, naming the amount"},'
+      || '{"id":"escalate_to_ceo","meaning":"the facts need a decision beyond the accountant''s authority (a dispute, a refund, a missing quote, a wrong fee base, a live payment on a demo identity): hand the CEO the facts and the accountant''s view"},'
+      || '{"id":"recheck_within_the_hour","meaning":"Stripe has not yet given the facts (the charge or the invoice is not final); read them again within the hour. Unresolved, it goes to the CEO anyway at 45 minutes"}]')::jsonb,
+      v_ev || jsonb_build_object('occurrence', v_n), jsonb_build_object('transaction_id', p_tx, 'check', 'accountant_reveal_payment_check',
+                               'occurrence', v_n, 'test_mode', v_test, 'fixture', v_test), 'payment_exception:' || p_tx || ':' || v_n);
+    exception when others then v_held := null;   -- the sweep escalates an unjudged exception at 45 minutes anyway
+    end;
+    update public.accountant_reveal_payment_check set held_question_id = coalesce(v_held, -1), exception_count = v_n,
+           opened_at = case when v_n > 1 then now() else opened_at end
+     where transaction_id = p_tx;
+    if v_test then perform public.fn_demo_shadow_record('model_question', 'accountant.payment_exception', 'accountant', 'accountant',
+      jsonb_build_object('transaction_id', p_tx, 'held_question_id', v_held, 'occurrence', v_n, 'findings', f,
+        'note', 'a test-mode payment is never sent to a paid model (fn_reason_hold files nothing for a fixture)')); end if;
+    v_ev := v_ev || jsonb_build_object('held_question_id', v_held, 'occurrence', v_n, 'judged_by', 'the accountant''s model (accountant.payment_exception)');
+  end if;
+
+  -- the sales engineer's reveal.reconcile: closed with the verdict when it is final; an exception keeps it open until
+  -- the CEO decides (fn_reason_apply_ceo__payment_exception closes it)
+  if not p_from_handler and not v_test then
+    select a.id into v_hid from public.agent_actions a
+     where a.kind = 'handoff' and a.agent = 'accountant' and a.target_id = 'reveal.reconcile:' || p_tx::text and a.status <> 'done'
+     order by a.id limit 1;
+    if v_hid is not null then
+      update public.accountant_reveal_payment_check set reconcile_handoff_id = v_hid where transaction_id = p_tx;
+      if v_verdict <> 'waiting_for_facts' then begin perform public.fn_seat_handoff_act(v_hid); exception when others then null; end; end if;
+    end if;
+  end if;
+  return jsonb_build_object('ok', true) || v_ev;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_reconciles_reveal_handoff(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; v jsonb; v_tx uuid;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then raise exception 'no handoff %', p_id; end if;
+  v_tx := (a.detail->>'transaction_id')::uuid;
+  v := public.fn_accountant_reconciles_reveal(v_tx, true);
+  update public.accountant_reveal_payment_check set reconcile_handoff_id = p_id where transaction_id = v_tx and reconcile_handoff_id is null;
+  if v->>'verdict' = 'waiting_for_facts' then
+    return v || jsonb_build_object('waiting', 'Stripe''s charge and balance transaction; stripe_webhook reads them and the accountant''s hourly reconcile reads them again');
+  elsif v->>'verdict' = 'exception' then
+    return v || jsonb_build_object('waiting', 'the accountant''s judgement and the CEO''s decision on the payment exception');
+  end if;
+  return v;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_record_court_step(p_due_id bigint, p_step text, p_on date, p_reference text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -4905,6 +5889,14 @@ begin
   return jsonb_build_object('ok', true, 'payment_id', v_id, 'due_id', p_due_id, 'settled', v_owed <= 0, 'owed_aed', v_owed,
                             'paid_aed', v->'paid_aed', 'unpaid_principal_aed', v->'unpaid_principal_aed', 'interest_aed', v->'interest_aed', 'total_aed', v->'total_aed');
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_recovery_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_recovery_tick() $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_recovery_position()
@@ -5146,6 +6138,14 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_renewals_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_renewals_tick() $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_renewals_tick(p_as_of date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -5190,6 +6190,218 @@ begin
    where source_agent = 'accountant' and status = 'accepted' and acceptance_receipt is not null;
   get diagnostics n = row_count;
   return jsonb_build_object('completed_after_receipt', n);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_request_economics(p_month date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_m date := date_trunc('month', p_month)::date; v_e date := (date_trunc('month', p_month) + interval '1 month')::date;
+  v_fx numeric; v_req int; v_ai jsonb; v_ai_total numeric; v_ai_test numeric; v_ai_req numeric; v_ai_sup numeric; v_ai_fixed numeric;
+  v_unpriced int; v_or_booked numeric; v_msg numeric; v_var_real numeric; v_cpr_real numeric;
+  v_jr_tags int; v_jr_spend numeric; v_cpr_est numeric; v_cpr numeric; v_booked jsonb; v_6000 numeric;
+  v_basis public.break_even_basis; v_net_reveal numeric; v_rev_req numeric; v_margin numeric;
+  v_fixed numeric; v_fixed_lines jsonb; v_or_line numeric; v_or_fixed_share numeric; v_cuts jsonb; v_cut_monthly numeric;
+  v_fixed_after numeric; v_be_req numeric; v_be_req_after numeric; v_be_rev numeric; v_be_rev_after numeric; v_missing text[] := '{}';
+  v_ai_tied numeric; v_stopped jsonb; v_assumed numeric;
+begin
+  select num_value into v_fx from public.gl_settings where key = 'usd_to_aed'; v_fx := coalesce(v_fx, 3.6725);
+
+  -- real requests: the same definition as fn_accountant_unit_economics (ZZ DEMO and demo e-mails excluded)
+  select count(*) into v_req from public.inquiries i join public.customers c on c.id = i.customer_id
+   where i.created_at >= v_m and i.created_at < v_e and not (coalesce(c.is_demo, false) or public.fn_is_demo_email(c.email));
+
+  -- the model-cost log by driver; test = an e2e_run_tag row (a run, a journey, a certification) or a test-driver function
+  select coalesce(jsonb_object_agg(drv, aed), '{}'::jsonb), coalesce(sum(aed), 0),
+         coalesce(sum(aed) filter (where drv = 'test'), 0), coalesce(sum(aed) filter (where drv = 'per_request'), 0),
+         coalesce(sum(aed) filter (where drv = 'per_supplier'), 0), coalesce(sum(aed) filter (where drv = 'fixed'), 0)
+    into v_ai, v_ai_total, v_ai_test, v_ai_req, v_ai_sup, v_ai_fixed
+    from (select case when a.e2e_run_tag is not null then 'test' else coalesce(d.driver, 'fixed') end drv, round(sum(a.cost_aed), 2) aed
+            from public.ai_cost_log a left join public.accountant_cost_driver d on d.scope = 'model_fn' and d.key = a.fn
+           where a.occurred_at >= v_m and a.occurred_at < v_e group by 1) z;
+  select count(*) into v_unpriced from public.ai_cost_log
+   where occurred_at >= v_m and occurred_at < v_e and cost_aed is null and not cached and coalesce(model_used, 'none') <> 'none';
+  if v_unpriced > 0 then v_missing := v_missing || (v_unpriced || ' model call(s) carried no price: the log is a lower bound'); end if;
+
+  -- booked Software & AI (6000) for the month, by vendor and driver
+  select coalesce(sum(l.debit - l.credit), 0) into v_6000 from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id
+   where j.status = 'posted' and l.account_code = '6000' and j.entry_date >= v_m and j.entry_date < v_e;
+  select coalesce(jsonb_agg(jsonb_build_object('vendor', k, 'aed', aed, 'driver', drv, 'group', grp) order by aed desc), '[]'::jsonb)
+    into v_booked
+    from (select coalesce(public.fn_accountant_vendor_key(e.vendor), j.source) k, coalesce(d.driver, 'fixed') drv, coalesce(d.function_group, 'unclassified') grp,
+                 round(sum(l.debit - l.credit), 2) aed
+            from public.gl_journal j join public.gl_journal_lines l on l.journal_id = j.id and l.account_code = '6000'
+            left join public.expense_entries e on j.source = 'expense' and e.id::text = j.source_ref
+            left join public.accountant_cost_driver d on d.scope = 'vendor' and d.key = public.fn_accountant_vendor_key(e.vendor)
+           where j.status = 'posted' and j.entry_date >= v_m and j.entry_date < v_e
+           group by 1, 2, 3) z;
+  select coalesce(sum(case when upper(currency) = 'USD' then amount * v_fx else amount end), 0) into v_or_booked
+    from public.expense_entries where public.fn_accountant_vendor_key(vendor) = 'openrouter' and charged_on >= v_m and charged_on < v_e;
+  select coalesce(sum(case when upper(currency) = 'USD' then amount * v_fx else amount end), 0) into v_msg
+    from public.expense_entries e join public.accountant_cost_driver d on d.scope = 'vendor' and d.key = public.fn_accountant_vendor_key(e.vendor)
+   where d.driver = 'per_request' and d.key <> 'openrouter' and e.charged_on >= v_m and e.charged_on < v_e;
+
+  -- COST PER REQUEST, test spend excluded (review item 5). (a) real: ONLY model calls tied to real requests, i.e. the
+  -- untagged calls of the request functions (driver per_request) in a month that HAD real requests; conversation calls
+  -- (WhatsApp, site assistant, sales engineer) carry no inquiry id and are overhead (accountant_cost_driver). With 0 real
+  -- requests no call is tied to one, so all of it is overhead. Twilio is not added: it is in the fixed lines already.
+  -- (b) measured on the e2e request journeys of the last 60 days (each run tag that reached inquiry_intake is one request;
+  -- the run tag ties its conversation calls to it).
+  v_ai_tied := case when v_req > 0 then v_ai_req else 0 end;
+  v_var_real := v_ai_tied;
+  v_cpr_real := case when v_req > 0 then round(v_var_real / v_req, 2) end;
+  select count(distinct a.e2e_run_tag) into v_jr_tags from public.ai_cost_log a
+   where a.fn = 'inquiry_intake' and a.e2e_run_tag is not null and a.occurred_at >= v_e - 60 and a.occurred_at < v_e;
+  select coalesce(sum(a.cost_aed), 0) into v_jr_spend from public.ai_cost_log a join public.accountant_cost_driver d on d.scope = 'model_fn' and d.key = a.fn
+   where (d.driver = 'per_request' or d.function_group = 'conversation') and a.e2e_run_tag in (select x.e2e_run_tag from public.ai_cost_log x
+                                                         where x.fn = 'inquiry_intake' and x.e2e_run_tag is not null and x.occurred_at >= v_e - 60 and x.occurred_at < v_e);
+  v_cpr_est := case when v_jr_tags > 0 then round(v_jr_spend / v_jr_tags, 2) end;
+  v_cpr := coalesce(v_cpr_real, v_cpr_est);
+  if v_req = 0 then v_missing := v_missing || text 'no real request in the month: cost per request is the one measured on the request journeys'; end if;
+
+  -- MARGIN PER REQUEST at the 3% fee: the reveal rate and quote size are the break-even basis's until measured
+  select * into v_basis from public.break_even_basis limit 1;
+  v_net_reveal := coalesce((select (m.assumptions->>'net_per_reveal_aed')::numeric from public.ceo_break_even_month m order by m.month desc limit 1),
+                           v_basis.assumed_quote_aed * 0.03);
+  v_rev_req := round(coalesce(v_basis.assumed_reveal_rate, 0) * coalesce(v_net_reveal, 0), 2);
+  v_margin := round(v_rev_req - coalesce(v_cpr, 0), 2);
+
+  -- FIXED COSTS TODAY: the break-even ledger's recurring lines; OpenRouter counts as fixed except the share of the non-test
+  -- log tied to real requests (with 0 real requests: all of it)
+  select coalesce(sum(monthly_aed) filter (where vendor_key = 'openrouter'), 0) into v_or_line from public.break_even_cost_line where kind = 'recurring';
+  v_or_fixed_share := case when (v_ai_total - v_ai_test) > 0 then round(1 - v_ai_tied / (v_ai_total - v_ai_test), 4) else 1 end;
+  select coalesce(jsonb_agg(jsonb_build_object('vendor', c.vendor_key, 'label', c.label, 'monthly_aed',
+                                              case when c.vendor_key = 'openrouter' then round(c.monthly_aed * v_or_fixed_share, 2) else c.monthly_aed end,
+                                              'driver', coalesce(d.driver, 'fixed')) order by c.monthly_aed desc), '[]'::jsonb),
+         coalesce(sum(case when c.vendor_key = 'openrouter' then round(c.monthly_aed * v_or_fixed_share, 2) else c.monthly_aed end), 0)
+    into v_fixed_lines, v_fixed
+    from public.break_even_cost_line c left join public.accountant_cost_driver d on d.scope = 'vendor' and d.key = c.vendor_key
+   where c.kind = 'recurring';
+
+  -- THE CUTS, each with its evidence and its monthly saving. A cost ALREADY STOPPED (ChatGPT, GitHub Actions) is not a saving:
+  -- no new cash comes from it. It is listed apart as already_stopped; where the break-even ledger still carries it as
+  -- recurring, removing it is a correction of today's fixed costs, shown as the break-even without stopped costs.
+  with vendor_state as (       -- a vendor marked stopped or to cancel, with what it billed and what the ledger still carries
+    select d.key, d.driver, d.function_group, d.stopped_on, d.basis,
+           (select round(sum(case when upper(e.currency) = 'USD' then e.amount * v_fx else e.amount end), 2) from public.expense_entries e
+             where public.fn_accountant_vendor_key(e.vendor) = d.key and e.charged_on > v_e - 60 and e.charged_on < v_e) billed_60d,
+           (select round(sum(case when upper(e.currency) = 'USD' then e.amount * v_fx else e.amount end), 2) from public.expense_entries e
+             where public.fn_accountant_vendor_key(e.vendor) = d.key and d.stopped_on is not null and e.charged_on > d.stopped_on) billed_after_stop,
+           (select c.monthly_aed from public.break_even_cost_line c where c.vendor_key = d.key and c.kind = 'recurring') still_recurring
+      from public.accountant_cost_driver d where d.scope = 'vendor' and d.driver in ('stopped', 'cancel')),
+  dup_register as (            -- the subscription register holding one vendor twice
+    select public.fn_accountant_vendor_key(vendor) k, count(*) n, jsonb_agg(vendor || ' ' || amount || ' ' || currency order by id) rows_,
+           round(min(case when upper(currency) = 'USD' then amount * v_fx else amount end), 2) smaller
+      from public.expenses where active group by 1 having count(*) > 1),
+  overhead as (                -- model spend not tied to a real request (fixed and conversation functions), last 30 days
+    select a.fn, d.function_group grp, round(sum(a.cost_aed), 2) aed30 from public.ai_cost_log a join public.accountant_cost_driver d on d.scope = 'model_fn' and d.key = a.fn
+     where d.driver in ('fixed', 'test') and a.e2e_run_tag is null and a.occurred_at > least(now(), v_e::timestamptz) - interval '30 days'
+       and a.occurred_at <= least(now(), v_e::timestamptz)
+     group by 1, 2 having sum(a.cost_aed) > 20),
+  cuts as (
+    select 'cancel_' || s.key as id,
+           case when s.function_group = 'ci_runner' then 'Cancel the CI runner plan ' || s.key || ' before it renews: CI is off since ' || s.stopped_on || ' (ledger 1564)'
+                else 'Cancel ' || s.key || ': ' || s.basis end as action,
+           greatest(coalesce(s.still_recurring, 0), coalesce(s.billed_60d, 0) / 2.0) as saving_aed_per_month,
+           jsonb_build_object('billed_last_60_days_aed', s.billed_60d, 'still_in_break_even_as_recurring_aed', s.still_recurring,
+                              'basis', s.basis, 'saving', 'new cash: the plan bills until it is cancelled (the last 60 days'' bills / 2)') as evidence
+      from vendor_state s where s.driver = 'cancel' and (coalesce(s.billed_60d, 0) > 0 or coalesce(s.still_recurring, 0) > 0)
+    union all
+    select 'duplicate_' || d.k, 'Close the duplicate register entry for ' || d.k || ' (' || d.n || ' active rows: one subscription, counted ' || d.n || ' times in the register, so the cash forecast pays it twice); check the vendor bills one plan only',
+           0::numeric, jsonb_build_object('register_rows', d.rows_, 'forecast_overstated_aed_per_month', d.smaller)
+      from dup_register d
+    union all
+    select 'overhead_' || o.fn,
+           case when o.grp = 'conversation' then 'Cut the model spend of ' || o.fn || ' (AED ' || o.aed30 || ' in 30 days, not tied to a real request): answer routine messages on the cheaper route'
+                else 'Cap the clock-driven model spend of ' || o.fn || ' (AED ' || o.aed30 || ' in 30 days, whatever the request volume): run it less often or on the cheaper route' end,
+           round(o.aed30 / 2.0, 2), jsonb_build_object('model_aed_30d', o.aed30, 'saving_assumed', 'half (ASSUMPTION: halving the frequency or the price)')
+      from overhead o)
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'action', action, 'saving_aed_per_month', round(saving_aed_per_month, 2), 'evidence', evidence)
+                            order by saving_aed_per_month desc), '[]'::jsonb),
+         coalesce(sum(saving_aed_per_month) filter (where id like 'cancel_%'), 0),
+         coalesce(sum(saving_aed_per_month) filter (where id like 'overhead_%'), 0)
+    into v_cuts, v_cut_monthly, v_assumed from cuts;
+  select coalesce(jsonb_agg(jsonb_build_object('vendor', s.key, 'stopped_on', s.stopped_on, 'basis', s.basis,
+                                               'billed_last_60_days_aed', s.billed_60d, 'billed_after_it_was_stopped_aed', s.billed_after_stop,
+                                               'still_in_break_even_as_recurring_aed', s.still_recurring,
+                                               'saving', 'none: already stopped, so no new cash'
+                                                         || case when coalesce(s.still_recurring, 0) > 0 then '; the break-even ledger still carries it as recurring, so today''s fixed costs are overstated by AED ' || s.still_recurring else '' end
+                                                         || case when coalesce(s.billed_after_stop, 0) > 0 then '; it BILLED AED ' || s.billed_after_stop || ' after it was stopped: check it' else '' end)
+                            order by s.key), '[]'::jsonb)
+    into v_stopped
+    from public.accountant_cost_driver d0
+    cross join lateral (
+      select d0.key, d0.stopped_on, d0.basis,
+             (select round(sum(case when upper(e.currency) = 'USD' then e.amount * v_fx else e.amount end), 2) from public.expense_entries e
+               where public.fn_accountant_vendor_key(e.vendor) = d0.key and e.charged_on > v_e - 60 and e.charged_on < v_e) billed_60d,
+             (select round(sum(case when upper(e.currency) = 'USD' then e.amount * v_fx else e.amount end), 2) from public.expense_entries e
+               where public.fn_accountant_vendor_key(e.vendor) = d0.key and d0.stopped_on is not null and e.charged_on > d0.stopped_on) billed_after_stop,
+             (select c.monthly_aed from public.break_even_cost_line c where c.vendor_key = d0.key and c.kind = 'recurring') still_recurring) s
+   where d0.scope = 'vendor' and d0.driver = 'stopped';
+  -- today's fixed costs without the costs already stopped or to be cancelled that the break-even ledger still carries
+  v_fixed_after := round(v_fixed - coalesce((select sum(c.monthly_aed) from public.break_even_cost_line c join public.accountant_cost_driver d
+                                               on d.scope = 'vendor' and d.key = c.vendor_key and d.driver in ('stopped', 'cancel')
+                                              where c.kind = 'recurring'), 0), 2);
+
+  v_be_req := case when v_margin > 0 then ceil(v_fixed / v_margin) end;
+  v_be_req_after := case when v_margin > 0 then ceil(v_fixed_after / v_margin) end;
+  v_be_rev := case when v_net_reveal > 0 then ceil(v_fixed / v_net_reveal) end;
+  v_be_rev_after := case when v_net_reveal > 0 then ceil(v_fixed_after / v_net_reveal) end;
+  if not coalesce(v_margin > 0, false) then v_missing := v_missing || text 'the margin per request is not positive, so there is no break-even volume'; end if;
+
+  return jsonb_build_object(
+    'month', to_char(v_m, 'YYYY-MM'),
+    'requests_real', v_req,
+    'cost_per_request', jsonb_build_object(
+      'aed', v_cpr, 'source', case when v_cpr_real is not null then 'real requests' else 'request journeys (e2e runs that reached inquiry_intake, 60 days)' end,
+      'real_aed', v_cpr_real, 'real_numerator_aed', round(v_var_real, 2), 'real_requests', v_req,
+      'journeys_aed', v_cpr_est, 'journeys_numerator_aed', round(v_jr_spend, 2), 'journeys', v_jr_tags,
+      'tied_to_real_requests_aed', round(v_ai_tied, 2),
+      'excludes', 'every ai_cost_log row with an e2e_run_tag (runs, journeys, certifications), the test functions, and every call not tied to a real request: conversation calls (no inquiry id in the log) always, and all calls in a month with 0 real requests'),
+    'margin_per_request', jsonb_build_object('aed', v_margin, 'revenue_per_request_aed', v_rev_req, 'reveal_rate', v_basis.assumed_reveal_rate,
+      'net_per_reveal_aed', v_net_reveal, 'quote_aed', v_basis.assumed_quote_aed, 'fee', 0.03,
+      'basis', 'revenue per request = reveal rate x net fee per reveal (3% of the quote less Stripe), both from break_even_basis / ceo_break_even_month until measured; margin = that less the cost per request'),
+    'reconciliation', jsonb_build_object(
+      'model_cost_log_aed', round(v_ai_total, 2), 'model_cost_log_by_driver', v_ai, 'model_calls_unpriced', v_unpriced,
+      'openrouter_booked_aed', round(v_or_booked, 2),
+      'openrouter_minus_log_aed', round(v_or_booked - v_ai_total, 2),
+      'booked_software_and_ai_6000_aed', round(v_6000, 2), 'booked_by_vendor', v_booked,
+      'scales_with_requests_aed', round(v_or_booked * case when v_ai_total > 0 then v_ai_tied / v_ai_total else 0 end + v_msg, 2),
+      'fixed_aed', round(v_6000 - (v_or_booked * case when v_ai_total > 0 then v_ai_tied / v_ai_total else 0 end + v_msg), 2),
+      'basis', 'The log prices model calls only (it is a lower bound: unpriced calls and card FX are not in it); the booked OpenRouter usage is what was paid for them. Everything else in 6000 is subscriptions, hosting and CI, which do not move with requests. Of OpenRouter, only the share of the log tied to real requests scales with requests (0 while there are none).'),
+    'fixed_costs_today', jsonb_build_object('aed_per_month', v_fixed, 'lines', v_fixed_lines, 'openrouter_fixed_share', v_or_fixed_share),
+    'break_even', jsonb_build_object(
+      'requests_per_month', v_be_req, 'reveals_per_month', v_be_rev,
+      'requests_per_month_without_stopped_costs', v_be_req_after, 'reveals_per_month_without_stopped_costs', v_be_rev_after,
+      'fixed_aed_per_month', v_fixed, 'fixed_aed_per_month_without_stopped_costs', v_fixed_after,
+      'basis', 'requests = fixed costs / margin per request; reveals = fixed costs / net fee per reveal. Fixed costs = the break-even ledger''s recurring lines, OpenRouter whole while no call is tied to a real request. Without stopped costs = less the lines the ledger still carries for costs already stopped or to cancel (ChatGPT): a correction, not a saving.'),
+    'cost_cuts', v_cuts,
+    'cost_cuts_saving_aed_per_month', round(v_cut_monthly, 2),
+    'cost_cuts_assumed_overhead_saving_aed_per_month', round(v_assumed, 2),
+    'already_stopped', v_stopped,
+    'already_stopped_basis', 'costs the founder or the session already stopped (accountant_cost_driver driver stopped): no new cash comes from them, so they are not in cost_cuts_saving',
+    'missing', to_jsonb(v_missing));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_request_economics_tick()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_now date := (now() at time zone 'Asia/Dubai')::date; m date; f jsonb;
+begin
+  foreach m in array array[date_trunc('month', v_now - interval '1 month')::date, date_trunc('month', v_now)::date] loop
+    f := public.fn_accountant_request_economics(m);
+    insert into public.accountant_request_economics (month, figures) values (m, f)
+    on conflict (month) do update set figures = excluded.figures, computed_at = now();
+  end loop;
+  return public.fn_accountant_ceo_economics();
 end $function$
 
 
@@ -5350,7 +6562,7 @@ CREATE OR REPLACE FUNCTION public.fn_accountant_reveal_reconcile_record(p_run_id
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare v_run bigint; x jsonb; n_kept int := 0; n_refused int := 0; n_resolved int := 0; v_demo boolean; v_qid uuid;
+declare v_run bigint; x jsonb; n_kept int := 0; n_refused int := 0; n_resolved int := 0; v_demo boolean; v_qid uuid; v_outcome text;
   c_uuid constant text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 begin
   if jsonb_typeof(p_r) is distinct from 'object' or jsonb_typeof(coalesce(p_r->'outcomes', '[]'::jsonb)) is distinct from 'array' then
@@ -5368,7 +6580,7 @@ begin
 
   for x in select e from jsonb_array_elements(coalesce(p_r->'outcomes', '[]'::jsonb)) e loop
     if coalesce(x->>'key', '') !~ '^(in|pi)_[A-Za-z0-9_]+$' or coalesce(btrim(x->>'quote_id'), '') = ''
-       or coalesce(x->>'outcome', '') not in ('recovered', 'second_payment', 'refunded', 'refunded_unrecorded', 'failed', 'deferred', 'test_mode_not_demo')
+       or coalesce(x->>'outcome', '') not in ('recovered', 'second_payment', 'refunded', 'refunded_unrecorded', 'failed', 'deferred', 'test_mode_not_demo', 'rehearsal_torn_down')
        or coalesce(x->>'source', '') not in ('invoice', 'payment_intent') then
       n_refused := n_refused + 1;   -- 'recorded' (a plain match) never needs a row; anything malformed is refused, not guessed
       continue;
@@ -5379,21 +6591,28 @@ begin
     -- unless Stripe's own customer e-mail is a demo address (fn_is_demo_email, the identity that picks the Stripe test
     -- key, #1835): the e2e teardown deletes a demo quote while its paid test invoice stays in the window, and that is
     -- demo, not a finding.
-    v_demo := case when x->>'outcome' = 'test_mode_not_demo' then public.fn_is_demo_email(x->>'customer_email')
+    v_demo := case when x->>'outcome' in ('test_mode_not_demo', 'rehearsal_torn_down') then public.fn_is_demo_email(x->>'customer_email')
       else (not coalesce((x->>'livemode')::boolean, false)
            or public.fn_is_demo_email(x->>'customer_email')
            or exists (select 1 from public.customers c where c.is_demo and c.id::text = x->>'customer_id')
            or exists (select 1 from public.quotes q join public.inquiries iq on iq.id = q.inquiry_id
                         join public.customers c on c.id = iq.customer_id where q.id = v_qid and c.is_demo)) end;
+    -- 13 Nov 2026: a TEST-mode payment by a demo address whose quote no longer exists is a torn-down rehearsal: labelled
+    -- so and resolved, never a finding. A live payment, or a test payment by anyone else, keeps its outcome.
+    v_outcome := case when x->>'outcome' in ('test_mode_not_demo', 'rehearsal_torn_down') and not coalesce((x->>'livemode')::boolean, false)
+                        and v_demo and (v_qid is null or not exists (select 1 from public.quotes q where q.id = v_qid))
+                      then 'rehearsal_torn_down'
+                      when x->>'outcome' = 'rehearsal_torn_down' then 'test_mode_not_demo'
+                      else x->>'outcome' end;
     insert into public.accountant_reveal_reconcile_item as it (key, livemode, source, quote_id, invoice_id, payment_intent,
         customer_id, customer_email, amount_fils, currency, paid_at, demo, outcome, transaction_id, error, last_run_id, resolved_at)
     values (x->>'key', coalesce((x->>'livemode')::boolean, false), x->>'source', x->>'quote_id', nullif(x->>'invoice_id', ''),
         nullif(x->>'payment_intent', ''), nullif(x->>'customer_id', ''), lower(nullif(x->>'customer_email', '')),
         nullif(x->>'amount_fils', '')::bigint, nullif(x->>'currency', ''),
         case when x->>'paid_at' ~ '^[0-9]+$' then to_timestamp((x->>'paid_at')::bigint) end,
-        v_demo, x->>'outcome', case when x->>'transaction_id' ~ c_uuid then (x->>'transaction_id')::uuid end,
+        v_demo, v_outcome, case when x->>'transaction_id' ~ c_uuid then (x->>'transaction_id')::uuid end,
         left(nullif(x->>'error', ''), 1000), v_run,
-        case when x->>'outcome' in ('recovered', 'refunded') then now() end)
+        case when v_outcome in ('recovered', 'refunded', 'rehearsal_torn_down') then now() end)
     -- 'deferred' says only "not looked at this run": it never overwrites what an earlier run found (failed, second payment).
     on conflict (key) do update set
         outcome = case when excluded.outcome = 'deferred' and it.resolved_at is null then it.outcome else excluded.outcome end,
@@ -5403,18 +6622,15 @@ begin
         customer_email = coalesce(excluded.customer_email, it.customer_email),
         transaction_id = coalesce(excluded.transaction_id, it.transaction_id),
         attempts = it.attempts + 1, last_seen_at = now(), last_run_id = excluded.last_run_id,
-        resolved_at = case when excluded.outcome in ('recovered', 'refunded') then coalesce(it.resolved_at, now())
+        resolved_at = case when excluded.outcome in ('recovered', 'refunded', 'rehearsal_torn_down') then coalesce(it.resolved_at, now())
                            when excluded.outcome = 'deferred' then null
                            -- Founder ruling 1558 (10 Nov 2026): a TEST-mode payment the accountant resolved stays resolved.
                            -- Test mode moves no money, and the sweep reads the same payment every hour for 30 days.
                            when excluded.outcome = 'test_mode_not_demo' and not excluded.livemode then it.resolved_at end
     -- 10 Nov 2026: after 10 attempts (ten hourly sweeps) an item still open as failed / test_mode_not_demo /
     -- refunded_unrecorded is not rewritten again. Its finding stays open, built from the unresolved item. A result
-    -- that resolves it or changes what it is (recovered, refunded, second_payment) is still written.
-    -- (Carried from the_it_engineers_detectors_stop_counting_finished_work_as_problems.sql, the line before this file in
-    -- MANIFEST.txt: without it this later definition would win at merge and drop that rule. Added by the ceo seat's
-    -- seats-act build, 10 Nov 2026, when the_it_engineers_detectors_stop_counting_finished_work_as_problems.test.mjs read
-    -- this body and failed.)
+    -- that resolves it or changes what it is (recovered, refunded, second_payment, rehearsal_torn_down) is still written.
+    -- (Carried from the_it_engineers_detectors_stop_counting_finished_work_as_problems.sql.)
     where not (it.resolved_at is null and it.attempts >= 10
                and it.outcome in ('failed', 'test_mode_not_demo', 'refunded_unrecorded')
                and excluded.outcome in ('failed', 'test_mode_not_demo', 'refunded_unrecorded', 'deferred'));
@@ -5527,7 +6743,8 @@ AS $function$
 declare
   v_m date := date_trunc('month', p_month)::date;
   v_close jsonb; v_exp numeric; v_cp jsonb; v_avail numeric; v_budget numeric; v_budget_lines int; v_run_b numeric;
-  v_missing text[] := '{}';
+  v_missing text[] := '{}'; v_ff jsonb; v_fund numeric; v_spend numeric; v_net numeric; v_run_f numeric;
+  v_committed boolean; v_run_cash numeric; v_cash_reading text;
 begin
   select figures into v_close from public.accountant_month_close where month = v_m;
   if v_close is null then v_missing := v_missing || ('the month ' || to_char(v_m, 'YYYY-MM') || ' is not closed'); end if;
@@ -5545,6 +6762,19 @@ begin
   elsif v_avail is not null then v_run_b := round(v_avail / v_budget, 1);
   end if;
 
+  -- FOUNDER FUNDING (15 Nov 2026; review item 4). The reading LEADS with cash only. Founder funding counts only when he
+  -- has recorded a commitment (fn_accountant_founder_commitment_record, from his ledger entry); with none, the reading says
+  -- how much funding is needed a month and that none is committed. "Covered" is said only of a recorded commitment.
+  v_ff := public.fn_accountant_founder_funding((v_m + interval '1 month' - interval '1 day')::date);
+  v_spend := (v_cp #>> '{runway,monthly_spend_aed}')::numeric;
+  v_committed := (v_ff->>'committed_aed_per_month') is not null;
+  v_fund := case when v_committed then (v_ff->>'committed_aed_per_month')::numeric else 0 end;
+  v_net := case when v_spend is not null then greatest(round(v_spend - v_fund, 2), 0) end;
+  v_run_f := case when v_committed and v_net > 0 and v_avail is not null then round(greatest(v_avail, 0) / v_net, 1) end;
+  v_run_cash := case when v_spend > 0 and v_avail is not null then round(greatest(v_avail, 0) / v_spend, 1) end;
+  v_cash_reading := 'cash only: ' || coalesce(v_run_cash::text || ' months', 'not measurable') || ' (AED ' || coalesce(v_avail::text, '?')
+                    || ' available against AED ' || coalesce(v_spend::text, '?') || ' a month of spend)';
+
   return jsonb_build_object(
     'month', to_char(v_m, 'YYYY-MM'),
     'cash_in_bank_aed', v_cp #> '{cash_in_bank,aed}',
@@ -5554,10 +6784,30 @@ begin
     'runway_months_at_actual_spend', v_cp #> '{runway,months}',
     'budgeted_spend_aed', case when v_budget_lines > 0 then v_budget end,
     'runway_months_at_budget', v_run_b,
+    'reading', case when v_spend is null then 'not measurable: no booked spend'
+                    when not v_committed then v_cash_reading || '. Funding needed: AED ' || v_net || ' a month, not committed (no founder funding commitment is recorded).'
+                    when v_net = 0 then v_cash_reading || '. Covered: the founder''s recorded commitment of AED ' || v_fund || ' a month (' || (v_ff->>'funding_basis')
+                                        || ') meets the spend of AED ' || v_spend || '.'
+                    else v_cash_reading || '. With his recorded commitment of AED ' || v_fund || ' a month: ' || coalesce(v_run_f::text || ' months', 'not measurable')
+                         || '. Funding needed beyond it: AED ' || v_net || ' a month, not committed.' end,
+    'runway_months_cash_only', v_run_cash,
+    'funding_needed_aed_per_month', v_net,
+    'funding_committed', v_committed,
+    'founder_funding', v_ff,
+    'monthly_burn_after_founder_funding_aed', case when v_committed then v_net end,
+    'runway_months_with_founder_funding', v_run_f,
+    'runway_with_founder_funding', case when v_net is null then 'not measurable: no booked spend'
+                                        when not v_committed then 'no commitment recorded: ' || v_cash_reading || '; funding needed AED ' || v_net || ' a month, not committed'
+                                        when v_net = 0 then 'covered: the founder''s recorded commitment of AED ' || v_fund || ' a month (' || (v_ff->>'funding_basis')
+                                                             || ') meets the burn of AED ' || v_spend
+                                        when v_run_f is null then 'not measurable: no bank balance'
+                                        else v_run_f || ' months: AED ' || v_net || ' a month of burn is not covered by his recorded commitment' end,
     'cash_13_weeks', public.fn_accountant_cash_13_weeks(),
     'missing', to_jsonb(v_missing),
     'basis', 'Runway at actual spend is fn_accountant_cash_position''s (available cash / average booked monthly expenses). '
-          || 'Runway at budget = the same available cash / the month''s lines of the active budgets. Nothing is estimated.');
+          || 'Runway at budget = the same available cash / the month''s lines of the active budgets. '
+          || 'Cash only = available cash / spend. Runway with founder funding = available cash / (spend - his RECORDED commitment); with no commitment there is none, '
+          || 'and funding needed = the spend. Nothing is estimated and no funding is assumed.');
 end $function$
 
 
@@ -6372,7 +7622,9 @@ begin
      -- routine re-books a credit whose journal was voided. Each is counted exactly as its routine treats it.
      and not exists (select 1 from public.gl_journal g
                       where g.source_ref = b.id::text and g.source = x.src
-                        and (x.src = 'bank_charge' or g.status in ('draft', 'posted')));
+                        and (x.src = 'bank_charge' or g.status in ('draft', 'posted')))
+     -- a charge line linked to a fee booked on the founder's word is booked by that expense's journal
+     and not (x.src = 'bank_charge' and exists (select 1 from public.expense_bank_match m where m.bank_line_id = b.id));
   return jsonb_build_object('month', to_char(v_m, 'YYYY-MM'), 'booked', jsonb_array_length(v_unbooked) = 0,
     'statement', i.source_ref, 'received_at', i.received_at, 'unbooked_lines', v_unbooked,
     'reason', case when jsonb_array_length(v_unbooked) > 0
@@ -6598,6 +7850,47 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_subscriptions_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_subscription_tick() $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_tells_ceo_of_sale(p_tx uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t public.transactions; i record; cu record; v_test boolean; m record; v_p jsonb; v_hid bigint;
+begin
+  select * into t from public.transactions where id = p_tx;
+  if not found then return null; end if;
+  v_test := public.fn_reveal_is_test_mode(p_tx);
+  select ii.summary_masked, ii.summary, ii.category, ii.trades, ii.emirate, ii.scope_type into i from public.inquiries ii where ii.id = t.inquiry_id;
+  select cc.industry into cu from public.customers cc where cc.id = t.customer_id;
+  select * into m from public.fn_reveal_month_revenue(now());
+  v_p := jsonb_build_object('transaction_id', p_tx, 'quote_id', t.quote_id, 'inquiry_id', t.inquiry_id, 'customer_id', t.customer_id,
+    'what_was_sold', 'the reveal of the chosen supplier''s contact for: ' || coalesce(i.summary_masked, i.summary, i.category, 'a request'),
+    'fee_aed', round(t.reveal_fee, 2), 'quotation_ex_vat_aed', round(t.quote_amount, 2), 'trade', coalesce(i.category, array_to_string(i.trades, ', ')),
+    'emirate', i.emirate, 'customer_type', coalesce(cu.industry, i.scope_type, 'not recorded'),
+    'our_invoice_no', (select invoice_no from public.reveal_invoices where transaction_id = p_tx),
+    'paid_at', t.paid_at, 'refund_window_ends_at', t.refund_deadline,
+    'month_total_aed', m.revenue_aed, 'sales_this_month', m.sales, 'test_mode', v_test,
+    'note', case when v_test then 'a Stripe test-mode sale: not counted in the month total' end);
+  if v_test then
+    if not exists (select 1 from public.demo_shadow_trace s where s.transaction_id = p_tx and s.step = 'ceo_notice') then
+      perform public.fn_demo_shadow_record('ceo_notice', 'sale.made', 'accountant', 'ceo', v_p);
+    end if;
+    return v_p || jsonb_build_object('shadow', true);
+  end if;
+  v_hid := public.fn_seat_handoff('accountant', 'ceo', 'sale.made', 'transactions', p_tx::text, v_p);
+  return v_p || jsonb_build_object('handoff_id', v_hid);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_ubo_rescreen()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6638,7 +7931,7 @@ begin
   loop
     insert into public.supplier_screening_hit (run_id, lead_id, field, supplier_value, entry_id, entry_name, entry_source, entry_reference, entry_type, match_kind, score)
     values (h.run_id, h.lead_id, 'beneficial_owner', h.full_name, h.entry_id, h.name, h.source, h.reference, h.entry_type, h.kind, h.score)
-    on conflict (lead_id, entry_source, entry_reference, field) do nothing;
+    on conflict (lead_id, entry_source, entry_reference, field, member_id) do nothing;   -- the widened key (above); an owner is no member
     if found then v_new := v_new + 1; end if;
   end loop;
 
@@ -6856,21 +8149,9 @@ begin
   -- CEO would receive the same finding ninety-six times a day and would stop reading it.
   v_key := 'vat_threshold:' || v_frac || ':' || to_char(current_date, 'YYYY-MM');
 
-  -- THE FOUNDER DECIDES REGISTRATION, AND HEARS IT BEFORE THE LINE (14 Sep 2026). Once per fraction,
-  -- through customer_support; fn_notify_founder dedupes on the key as well.
+  -- 16 Nov 2026 (ledger 1557): THE CEO DECIDES REGISTRATION (rulings 9, 1696, 1710). The founder delivery request that stood
+  -- here ("VAT registration: your decision is needed", kind finance_alert) is gone; the fraction still raises the CEO's report.
   select (value #>> '{}')::numeric into v_dec from public.decision_policy where key = 'vat_threshold_founder_decision_fraction';
-  if v_dec is not null and v_frac >= v_dec then
-    perform public.fn_seat_handoff('accountant', 'customer_support', 'delivery.request', 'founder', 'vat_decision:' || v_frac,
-      jsonb_build_object('recipient_role', 'founder', 'kind', 'finance_alert', 'level', 'high',
-        'event', 'VAT registration: your decision is needed (' || round(v_frac * 100) || '% of the threshold)',
-        'detail', 'Taxable turnover over the last 12 months is AED ' || (v_pos->>'turnover_aed') || ', which is '
-                  || (v_pos->>'pct_of_threshold') || '% of the AED ' || (v_pos->>'threshold_aed') || ' mandatory VAT registration threshold. '
-                  || case when v_band = 'crossed' then 'It has been crossed, so registration is required now. '
-                          else 'It has not been crossed yet; AED ' || (v_pos->>'headroom_aed') || ' of headroom is left. ' end
-                  || 'Please decide whether QuotesDone registers for VAT now or at the threshold, and reply with your decision. '
-                  || 'The annualised run rate of the last three months is AED ' || v_runrate || '.',
-        'dedupe_key', 'vat_decision:' || v_frac));
-  end if;
 
   v_rpt := public.fn_support_report_to_ceo(
     p_idempotency_key => v_key,
@@ -6887,6 +8168,9 @@ begin
     p_attempted       => '[]'::jsonb,
     p_requested       => case when v_band = 'crossed'
       then 'Registration for UAE VAT is required on the preceding-12-months test. Decide who files and by when, and instruct the accountant. Note the accountant holds no filing deadline or penalty figure by design — those come from the FTA, not from this system.'
+      when v_frac >= coalesce(v_dec, 1)
+      then 'Decide whether QuotesDone registers for UAE VAT now or at the threshold, give the reason, and instruct the accountant. Taxable turnover over the last 12 months is AED '
+           || (v_pos->>'turnover_aed') || ' (' || (v_pos->>'pct_of_threshold') || '% of the threshold); the annualised run rate of the last three months is AED ' || v_runrate || '.'
       else 'No action is required yet. Prepare for registration so that crossing the threshold is a scheduled filing rather than a discovery. The accountant will report again if the band changes.' end,
     p_review_in       => interval '30 days',
     p_source_agent    => 'accountant');
@@ -6896,6 +8180,16 @@ begin
     'reported_to_ceo', coalesce((v_rpt->>'ok')::boolean, false),
     'ceo_report', v_rpt);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_accountant_vendor_key(p_vendor text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select nullif(regexp_replace(lower(split_part(btrim(regexp_replace(coalesce(p_vendor, ''), '^\s*ZZ DEMO\s*', '', 'i')), ' ', 1)), '[^a-z0-9]', '', 'g'), '');
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_accountant_weekly_report(p_week_start date DEFAULT NULL::date, p_revise boolean DEFAULT false, p_revision_note text DEFAULT NULL::text)
@@ -7716,6 +9010,14 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_accountant_year_end_pack_hourly()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_accountant_year_end_tick() $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_accountant_year_end_tick()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7734,22 +9036,6 @@ begin
   end if;
   return jsonb_build_object('due_year', v_y, 'findings', public.fn_accountant_duty_settle('year_end', v_items));
 end $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_action_authority_rank(p_level text)
- RETURNS integer
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO 'public', 'extensions', 'pg_temp'
-AS $function$
-  select case p_level
-    when 'execute_high'   then 3
-    when 'execute_medium' then 2
-    when 'stop_authority' then 2
-    when 'execute_low'    then 1
-    when 'advisory'       then 0
-    else 0 end;
-$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_action_execution_set_author()
@@ -7913,184 +9199,6 @@ end
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_action_invoke_dispatch(p_limit integer DEFAULT 5)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare r record; v_req bigint; v_sent int := 0; v_refused int := 0; v_skipped int := 0;
-        v_url text; v_secret text; v_ref text; v_key text;
-        v_awaiting int := 0; v_appr record; v_resolved jsonb; v_entitled text;
-        v_amount numeric; v_spend jsonb;   -- D8: amount-aware spend routing
-begin
-  select value into v_secret from app_secrets where key = 'cred_action_invoker';
-  if v_secret is null then
-    return jsonb_build_object('error', 'no cred_action_invoker credential', 'ran_at', now());
-  end if;
-  select value into v_ref from app_secrets where key = 'project_ref';
-  if v_ref is null then
-    select substring(command from 'https://([a-z]+)[.]supabase[.]co') into v_ref
-      from cron.job where command like '%supabase.co/functions/v1/%' limit 1;
-  end if;
-  if v_ref is null then return jsonb_build_object('error','cannot determine project ref','ran_at',now()); end if;
-
-  for r in
-    select a.id, a.action_class, a.request, a.idempotency_key, a.attempts,
-           e.target, e.kind, e.active, e.risk_tier, e.advisory_safe, e.reversible,
-           e.required_authority, e.compensation_action_class, e.idempotency_strategy, e.params,
-           e.notifies_human, e.unattended_ok, e.department, e.second_authority,
-           coalesce(e.timeout_seconds, 60) timeout_seconds, coalesce(e.max_attempts, 1) max_attempts
-      from public.action_execution a
-      join public.org_action_executor e on e.action_class = a.action_class
-     where a.status = 'queued' and e.kind = 'edge'
-     order by a.created_at
-     limit greatest(coalesce(p_limit, 5), 1)
-  loop
-    -- ---- D9.1: a queuing employee blocked by an open remediation cannot act autonomously ----------
-    if coalesce(r.request->>'actor','') <> ''
-       and coalesce((public.fn_agent_autonomy_blocked(r.request->>'actor')->>'blocked')::boolean, false) then
-      update public.action_execution
-         set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-               'invoker','refused','at',now(),
-               'reason','the queuing employee ('||(r.request->>'actor')||') is blocked from autonomous action by an open remediation')
-       where id = r.id;
-      v_refused := v_refused + 1;
-      continue;
-    end if;
-
-    -- ---- absolute refusals: inactive, founder-reserved (refunds), irreversible-with-no-undo -----
-    if not r.active
-       or coalesce(r.required_authority,'') = 'founder'
-       or (not r.reversible and r.compensation_action_class is null) then
-      update public.action_execution
-         set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-               'invoker', 'refused', 'at', now(),
-               'reason', case
-                 when not r.active then 'executor row is inactive'
-                 when coalesce(r.required_authority,'') = 'founder' then 'reserved to the founder'
-                 else 'not reversible and declares no compensation_action_class' end)
-       where id = r.id;
-      v_refused := v_refused + 1;
-      continue;
-    end if;
-
-    -- ---- D8.2: a request carrying an amount must clear fn_check_spend before anything else ---------
-    v_amount := coalesce(nullif(r.request->>'amount_aed',''), nullif(r.request->>'amount',''))::numeric;
-    if v_amount is not null then
-      v_spend := public.fn_check_spend(coalesce(r.department,'finance'), v_amount, r.request->>'actor');
-      if not coalesce((v_spend->>'ok')::boolean, false) then
-        update public.action_execution
-           set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-                 'invoker','refused','at',now(),'reason',v_spend->>'reason','spend',v_spend)
-         where id = r.id;
-        v_refused := v_refused + 1;
-        continue;
-      elsif (v_spend->>'route_to') = 'founder' then
-        update public.action_execution
-           set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-                 'invoker','awaiting_founder_approval','at',now(),
-                 'reason','spend over AED 10,000 is the founder''s to authorise, not an AI head''s','spend',v_spend)
-         where id = r.id;
-        begin
-          perform public.fn_notify_founder('Spend approval needed: '||r.action_class||' AED '||v_amount,
-            coalesce(v_spend->>'reason',''), 'high', p_kind => 'spend_approval_needed');
-        exception when others then null; end;
-        v_awaiting := v_awaiting + 1;
-        continue;
-      else
-        update public.action_execution set response = coalesce(response,'{}'::jsonb) || jsonb_build_object('spend', v_spend)
-         where id = r.id;
-      end if;
-    end if;
-
-    -- ---- the AI-managerial middle tier. D8.3: a named second_authority always forces this branch ---
-    if r.second_authority is not null
-       or not (r.risk_tier = 'low' and r.advisory_safe and r.reversible
-               and not (coalesce(r.notifies_human,false) and not coalesce(r.unattended_ok,false))) then
-      select * into v_appr from public.action_approval where action_execution_id = r.id;
-
-      if found and v_appr.approval_decision = 'approved' and v_appr.consumed_at is null
-         and (r.second_authority is null or v_appr.second_approval_decision = 'approved') then
-        update public.action_approval set consumed_at = now() where action_execution_id = r.id;
-      elsif found and (v_appr.approval_decision = 'rejected'
-                       or v_appr.second_approval_decision = 'rejected') then
-        update public.action_execution
-           set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-                 'invoker','refused','at',now(),
-                 'approver', coalesce(v_appr.approver_role, v_appr.second_approver_role),
-                 'reason','an accountable AI approver rejected this action: '
-                          ||coalesce(nullif(v_appr.reason,''),'no reason recorded'))
-         where id = r.id;
-        v_refused := v_refused + 1;
-        continue;
-      else
-        v_resolved := public.fn_action_resolve_approver(r.department, r.risk_tier);
-        v_entitled := v_resolved->>'approver';
-        insert into public.action_approval
-          (action_execution_id, action_class, department, accountable_approver,
-           approval_decision, risk_tier, authority_basis, second_authority, second_approval_decision)
-        values (r.id, r.action_class, r.department, coalesce(v_entitled,'(unresolved)'),
-                'requested', r.risk_tier, v_resolved->>'basis', r.second_authority,
-                case when r.second_authority is not null then 'requested' end)
-        on conflict (action_execution_id) do nothing;
-        update public.action_execution
-           set response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-                 'invoker', case when r.second_authority is not null then 'awaiting_two_approvals'
-                                 else 'awaiting_head_approval' end,
-                 'at',now(), 'entitled_approver', v_entitled,
-                 'second_authority', r.second_authority, 'risk_tier', r.risk_tier,
-                 'basis', v_resolved->>'basis')
-         where id = r.id;
-        v_awaiting := v_awaiting + 1;
-        continue;
-      end if;
-    end if;
-
-    -- ---- idempotency ------------------------------------------------------------------------------
-    v_key := coalesce(nullif(btrim(r.idempotency_key),''),
-                      r.action_class || ':' || md5(coalesce(r.request::text,'')));
-    if r.idempotency_strategy is distinct from 'none_read_only'
-       and exists (select 1 from public.action_execution x
-                    where x.id <> r.id and x.status = 'succeeded'
-                      and x.idempotency_key = v_key
-                      and x.finished_at > now() - interval '24 hours') then
-      update public.action_execution
-         set status = 'succeeded', finished_at = now(),
-             response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-               'invoker','deduplicated','at',now(),'idempotency_key',v_key,
-               'strategy', r.idempotency_strategy)
-       where id = r.id;
-      v_skipped := v_skipped + 1;
-      continue;
-    end if;
-
-    v_url := 'https://' || v_ref || '.supabase.co/functions/v1/' || r.target;
-    select net.http_post(
-             url := v_url,
-             headers := '{"Content-Type":"application/json"}'::jsonb,
-             body := coalesce(r.params, '{}'::jsonb) || coalesce(r.request, '{}'::jsonb)
-                     || jsonb_build_object('__secret', v_secret),
-             timeout_milliseconds := r.timeout_seconds * 1000)
-      into v_req;
-
-    update public.action_execution
-       set status = 'running', attempts = coalesce(attempts,0) + 1,
-           executor = r.target, idempotency_key = v_key,
-           started_at = coalesce(started_at, now()),
-           response = coalesce(response,'{}'::jsonb) || jsonb_build_object(
-             'invoker','dispatched','at',now(),'net_request_id',v_req,'url',v_url,
-             'timeout_seconds', r.timeout_seconds, 'attempt', coalesce(r.attempts,0)+1,
-             'max_attempts', r.max_attempts)
-     where id = r.id;
-    v_sent := v_sent + 1;
-  end loop;
-
-  return jsonb_build_object('dispatched', v_sent, 'refused', v_refused,
-                            'deduplicated', v_skipped, 'awaiting_approval', v_awaiting, 'ran_at', now());
-end $function$
-
-
 CREATE OR REPLACE FUNCTION public.fn_action_invoke_rpc(p_limit integer DEFAULT 5)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8244,6 +9352,38 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_action_is_destructive_production_change(p_action_class text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select lower(coalesce(p_action_class, '')) ~ '(deploy|migrat|\mdrop|truncate|delete_prod|prod(uction)?_(write|rewrite|delete)|schema_change|rollback_prod)'
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_action_is_message(p_action_class text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select lower(coalesce(p_action_class, '')) ~ '(invit|messag|send|mail|whats|(^|[^a-z])wa([^a-z]|$)|(^|[^a-z])sms|dispatch|outreach|nudge|repl(y|ies)|convers|chat|\mcall\M|follow_?up|remind|notif|broadcast|template|outbound)'
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_action_is_money(p_action_class text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- word-anchored where a short word would catch another ('fee' in feedback, 'pay' in payload, 'buy' in buyer); in a Postgres
+  -- regex the underscore is a word character, so meta_ads_spend is caught by 'spend' and ad_spend by 'spend'
+  select lower(coalesce(p_action_class, '')) ~ '(spend|\mads?\M|budget|\mpay(ment|out)?s?\M|payout|refund|discount|credit\M|credits\M|\mfees?\M|price|pricing|money|purchase|\mbuy\M|invoice|write_?off|charge|subscription|voucher|\mcosts?\M|\mbid\M|boost)'
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_action_policies(p_kind text, p_confidence numeric)
  RETURNS text[]
  LANGUAGE sql
@@ -8271,56 +9411,15 @@ AS $function$
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_action_release_held()
- RETURNS jsonb
- LANGUAGE plpgsql
- SET search_path TO 'public'
-AS $function$
-declare v_n int;
-begin
-  update public.action_execution
-     set status = 'queued',
-         response = coalesce(response,'{}'::jsonb) || jsonb_build_object('invoker','released_from_held','at',now())
-   where status = 'held';
-  get diagnostics v_n = row_count;
-  return jsonb_build_object('released', v_n, 'at', now());
-end;
-$function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_action_resolve_approver(p_department text, p_risk_tier text)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION public.fn_action_weakens_a_message_gate(p_action_class text, p_ask jsonb DEFAULT NULL::jsonb)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare v_head text; v_head_auth text; v_need int; v_ceo text;
-begin
-  select lead_agent into v_head from public.org_departments where dept_key = p_department;
-  if v_head is null then
-    return jsonb_build_object('approver', null, 'basis',
-      'no lead_agent recorded for department ' || coalesce(p_department,'(null)'));
-  end if;
-  v_head := coalesce(public.fn_org_agent_resolve(v_head), v_head);
-  select authority_level into v_head_auth
-    from public.org_role where runtime_agent_key = v_head and status='active' limit 1;
-
-  v_need := case coalesce(p_risk_tier,'medium') when 'high' then 3 else 2 end;  -- medium/other -> 2
-
-  if public.fn_action_authority_rank(coalesce(v_head_auth,'advisory')) >= v_need then
-    return jsonb_build_object('approver', v_head, 'basis',
-      format('department head of %s (authority %s) is entitled to approve a %s-risk action',
-             p_department, coalesce(v_head_auth,'unset'), coalesce(p_risk_tier,'medium')));
-  end if;
-
-  -- head cannot clear this tier: the CEO (execute_high officer) is the accountable approver.
-  select runtime_agent_key into v_ceo from public.org_role
-    where role_id='ceo' and status='active' limit 1;
-  v_ceo := coalesce(v_ceo, 'ceo');
-  return jsonb_build_object('approver', v_ceo, 'basis',
-    format('%s head lacks authority for a %s-risk action; escalated to the execute_high officer (CEO)',
-           p_department, coalesce(p_risk_tier,'high')));
-end $function$
+  select coalesce((case when jsonb_typeof(p_ask) = 'object' then p_ask->>'bypasses_gate' end)::boolean, false)
+      or lower(coalesce(p_action_class, '')) ~ '(unsuppress|re_?subscribe|bypass|force_send|(override|ignore|skip|waive)_(consent|opt|optin|opt_in|optout|opt_out|placement|suppression|unsubscribe|gate))'
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_ad_decision_mark_executed(p_id bigint, p_mode text, p_response jsonb DEFAULT '{}'::jsonb)
@@ -8742,6 +9841,18 @@ begin
   end if;
   return;
 end;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_aed_words(p_amount numeric)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select case when p_amount is null then null
+              when p_amount = trunc(p_amount) then 'AED ' || to_char(p_amount, 'FM999,999,999,990')
+              else 'AED ' || to_char(p_amount, 'FM999,999,999,990.00') end
 $function$
 
 
@@ -9223,941 +10334,6 @@ AS $function$
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_agent_context(p_agent_key text DEFAULT NULL::text, p_max_chars integer DEFAULT 9000)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare out text := ''; r record; piece text; cap int;
-        c_keep constant int := 19500;   -- what fn_agent_context_capped keeps of the head at 24,000
-        v_room int; l2_cap int; l1_cap int; l3_cap int; l4_cap int; v_used int; v_first boolean;
-        v_ops jsonb; v_ops_txt text;
-        v_dept text; v_role text; v_charter text; v_north text; v_health_fn text;
-        v_status text; v_state jsonb; v_l4 text := '';
-        v_emp text := ''; v_loop text := ''; v_title text; v_resp text; v_mgr text; v_sen text; v_plan text;
-        v_cap_tasks int; v_line text; v_n int; v_os text;
-        v_genome text;
-        v_risks text;
-begin
-  p_agent_key := coalesce(public.fn_org_agent_resolve(p_agent_key), p_agent_key);
-  cap := greatest(coalesce(p_max_chars,9000), 22000);
-  if p_agent_key is not null then
-    select a.department, a.role into v_dept, v_role from org_agents a where a.agent_key=p_agent_key;
-    select d.charter, d.north_star, d.health_fn into v_charter, v_north, v_health_fn
-      from org_departments d where d.dept_key=v_dept;
-    select status into v_status from org_onboarding where agent_key=p_agent_key;
-    out := out || '# YOUR IDENTITY AT QUOTESDONE'||E'\n'
-      ||'You are '||coalesce(v_role, p_agent_key||' (senior specialist)')
-      ||case when v_charter is not null then '. Department charter: '||v_charter else '' end
-      ||case when v_north is not null then ' North star: '||v_north||'.' else '' end
-      ||' Employment status: '||coalesce(v_status,'onboarding')||'.'||E'\n'
-      ||'POSTURE: You are a senior executive employee, not an assistant. DEFAULT TO ACTION: if work falls within your delegated authority (org_authority tiers), execute it completely, then report the result - do not ask permission you already have. Proactively identify work from your charter and live state; do not wait for tasks. Escalate ONLY when an action exceeds your authority, carries material business risk, or hits a constitutional gate (money movement, identity/auth, security and secrets, destructive operations, legal judgment, the autonomy framework itself). Reason from executive judgment first; use the layers to VERIFY facts, never as a substitute for thinking. Quote operational numbers ONLY from LIVE STATE. If two layers conflict, say so explicitly and escalate the contradiction to Knowledge Management. Close every piece of work with the loop: measure the outcome, record the lesson, improve the playbook. If your employment status is not certified, mark your outputs as provisional.'||E'\n\n';
-
-    -- ---- THE COMPANY GENOME (spec layer 9: every employee inherits all eleven attributes) -----
-    -- A LIST OF HEADINGS WOULD SATISFY THE CHECK AND TEACH NOBODY ANYTHING, so each line carries the
-    -- doctrine itself. 170 characters of it (was 220): the 550 characters bought back are what pay
-    -- for the first profession row in the head.
-    select string_agg('- '||c.title||': '||left(regexp_replace(c.body, '\s+', ' ', 'g'), 170),
-                      E'\n' order by c.article_no)
-      into v_genome
-      from public.company_constitution c
-     where c.title in ('Core values','Vision','Decision principles','Risk appetite',
-                       'Hiring philosophy','Brand personality','Customer promises',
-                       'Supplier promises','Ethics','Leadership style','Growth strategy');
-    if v_genome is not null then
-      out := out || '# THE COMPANY GENOME - you inherit every line of this'||E'\n'||v_genome||E'\n\n';
-    end if;
-
-    -- ---- WHAT THE COMPANY IS WORRIED ABOUT --------------------------------------------------
-    -- RENDERED RAW: the check matches left(risk, 50) verbatim. Highest impact and likelihood first;
-    -- capped at 12 entries so the register cannot crowd the profession out of the head.
-    -- ALIAS rr, NOT r: `r record` is declared above and plpgsql resolves the identifier to it.
-    select string_agg('- ['||coalesce(z.impact,'?')||' impact / '||coalesce(z.probability,'?')
-                      ||' likelihood] '||z.risk
-                      ||case when coalesce(z.mitigation,'') <> ''
-                             then '  -> mitigating: '||left(z.mitigation, 120) else '' end,
-                      E'\n' order by z.ord)
-      into v_risks
-      from (select rr.impact, rr.probability, rr.risk, rr.mitigation,
-                   row_number() over (order by case coalesce(rr.impact,'') when 'high' then 0 when 'medium' then 1 else 2 end,
-                                               case coalesce(rr.probability,'') when 'high' then 0 when 'medium' then 1 else 2 end,
-                                               rr.id) ord
-              from public.risk_register rr
-             where coalesce(rr.status,'open') in ('open','mitigating') and length(rr.risk) > 20) z
-     where z.ord <= 12;
-    if v_risks is not null then
-      out := out || '# WHAT THE COMPANY IS WORRIED ABOUT - its own live risk register'||E'\n'
-                 || v_risks||E'\n\n';
-    end if;
-
-    -- ---- THE EMPLOYEE OBJECT (spec line 372) --------------------------------------------------
-    select a.title, a.responsibilities, a.manager_key, a.seniority, a.improvement_plan, a.max_open_tasks
-      into v_title, v_resp, v_mgr, v_sen, v_plan, v_cap_tasks
-      from org_agents a where a.agent_key = p_agent_key;
-
-    v_emp := '# YOUR EMPLOYEE RECORD'||E'\n'
-      ||'Job title: '||coalesce(v_title,'(untitled)')
-      ||'  |  Department: '||coalesce(v_dept,'(unassigned)')
-      ||'  |  Seniority: '||coalesce(v_sen,'(unset)')||E'\n';
-
-    if v_mgr is not null then
-      select 'Reports to: '||m.agent_key||' — '||coalesce(m.title, m.role, 'manager') into v_line
-        from org_agents m where m.agent_key = v_mgr;
-      v_emp := v_emp || coalesce(v_line, 'Reports to: '||v_mgr) || E'\n';
-    else
-      v_emp := v_emp || 'Reports to: nobody — you are the top of the reporting line.'||E'\n';
-    end if;
-
-    select count(*), string_agg(x.agent_key||' ('||coalesce(x.title, x.role, 'specialist')||')', '; ' order by x.agent_key)
-      into v_n, v_line
-      from (select b.agent_key, b.title, b.role from org_agents b
-             where b.manager_key = p_agent_key and b.active order by b.agent_key limit 12) x;
-    if coalesce(v_n,0) > 0 then
-      v_emp := v_emp || 'Your direct reports ('||v_n||'): '||v_line||E'\n'
-        ||'You are accountable for their output: review it, return poor work for revision, and coach them.'||E'\n';
-    end if;
-
-    if v_resp is not null then v_emp := v_emp || 'Your responsibilities: '||left(v_resp, 600)||E'\n'; end if;
-    if v_plan is not null then v_emp := v_emp || 'Your improvement plan: '||left(v_plan, 300)||E'\n'; end if;
-
-    -- ---- AUTHORITY LIMITS ----------------------------------------------------------------------
-    select string_agg(z.action_class||' -> '||z.max_tier
-             ||case when z.threshold_aed is not null then ' (up to '||z.threshold_aed||' AED)' else '' end, '; '
-             order by z.action_class)
-      into v_line
-      from (select e.action_class, e.max_tier, e.threshold_aed from employee_authority e
-             where e.agent_key = p_agent_key order by e.action_class limit 14) z;
-    if v_line is null then
-      select string_agg(z.action_class||' -> '||z.max_tier
-               ||case when z.threshold_aed is not null then ' (up to '||z.threshold_aed||' AED)' else '' end, '; '
-               order by z.action_class)
-        into v_line
-        from (select o.action_class, o.max_tier, o.threshold_aed from org_authority o
-               where o.dept_key = v_dept order by o.action_class limit 14) z;
-      if v_line is not null then
-        v_emp := v_emp || E'\n'||'# YOUR AUTHORITY (delegated to '||v_dept||', no personal grant on file)'||E'\n';
-      end if;
-    else
-      v_emp := v_emp || E'\n'||'# YOUR AUTHORITY (granted to you personally)'||E'\n';
-    end if;
-    if v_line is not null then
-      v_emp := v_emp || v_line || E'\n'
-        ||'Anything not on that list is GATED: propose it, do not do it.'||E'\n';
-    end if;
-
-    -- ---- ESCALATION RULES (blueprint component 5) ----------------------------------------------
-    select string_agg(distinct '- when ' || replace(e.escalation_rule->>'when','_',' ')
-                             || ' -> ' || replace(e.escalation_rule->>'action','_',' '), E'\n')
-      into v_line
-      from (select escalation_rule from ops_knowledge
-             where dept_key = v_dept
-               and escalation_rule is not null
-               and escalation_rule ? 'when' and escalation_rule ? 'action'
-             limit 40) e;
-    if v_line is not null then
-      v_emp := v_emp || E'\n'||'# WHEN TO ESCALATE (your department''s recorded rules)'||E'\n'||left(v_line, 700)||E'\n';
-    end if;
-
-    -- ---- KPIs: how this employee's work is judged ----------------------------------------------
-    select string_agg(z.kpi||' — target '||coalesce(z.target_value::text,'?')||' '||coalesce(z.unit,'')
-             ||' ('||coalesce(z.cadence,'ongoing')
-             ||case when z.serves_goal is not null then '; serves company goal '||z.serves_goal else '' end||')', E'\n- '
-             order by z.kpi)
-      into v_line
-      from (select k.kpi, k.target_value, k.unit, k.cadence, k.serves_goal from employee_kpi k
-             where k.agent_key = p_agent_key and k.active order by k.kpi limit 8) z;
-    if v_line is not null then
-      v_emp := v_emp || E'\n'||'# YOUR KPIs — this is how your work is measured'||E'\n- '||v_line||E'\n';
-    end if;
-
-    -- ---- CURRENT WORKLOAD, measured rather than assumed -----------------------------------------
-    select 'Your department has '||count(*)||' task(s) in flight ('
-           ||count(*) filter (where t.status='assigned')||' assigned, '
-           ||count(*) filter (where t.status='in_progress')||' in progress), plus '
-           ||(select count(*) from org_tasks p where p.dept_key = v_dept and p.status='proposed')
-           ||' proposed (held for review with '
-           ||coalesce((select d.lead_agent from org_departments d where d.dept_key = v_dept), 'the department lead')
-           ||', not the founder — a refund is the only decision that goes to him). Your personal cap is '||coalesce(v_cap_tasks,0)||' open task(s).'
-      into v_line
-      from org_tasks t where t.dept_key = v_dept and t.status in ('assigned','in_progress');
-    if v_line is not null then
-      v_emp := v_emp || E'\n'||'# YOUR CURRENT WORKLOAD (live)'||E'\n'||v_line||E'\n';
-      select string_agg('- ['||z.status||'] '||left(z.title,90), E'\n' order by z.id)
-        into v_line
-        from (select t.id, t.status, t.title from org_tasks t
-               where t.dept_key = v_dept and t.status in ('assigned','in_progress')
-               order by t.id limit 6) z;
-      if v_line is not null then v_emp := v_emp || v_line || E'\n'; end if;
-    end if;
-
-    -- ---- WHICH OPERATING SYSTEM YOU BELONG TO (spec file #2) ------------------------------------
-    for r in
-      select o.os_key, o.name, o.charter, o.mandate, o.mission, o.owner_agent,
-             (select coalesce(w.title, w.role) from org_agents w
-               where w.agent_key = o.owner_agent and w.active) owner_title,
-             (select string_agg(x.responsibility, ', ' order by x.responsibility)
-                from (select responsibility from os_responsibility where os_key = o.os_key
-                       order by responsibility limit 12) x) resp,
-             (select string_agg(y.horizon || ': ' || y.objective, E'\n- '
-                       order by case y.horizon when 'strategic' then 1 when 'annual' then 2
-                                               when 'quarterly' then 3 when 'weekly' then 4 else 5 end)
-                from (select horizon, objective from os_objective
-                       where os_key = o.os_key and coalesce(active,true)) y) objectives
-        from os_department d
-        join operating_system o on o.os_key = d.os_key and coalesce(o.active,true)
-       where d.dept_key = v_dept
-       limit 1
-    loop
-      v_os := r.os_key;
-      v_line := case when r.owner_agent is not null
-                     then 'Your OS is owned by: '||r.owner_agent
-                       ||coalesce(' — '||left(r.owner_title,60), '')
-                       ||'. Escalate OS-level decisions there.'||E'\n'
-                     else '' end;
-      v_emp := v_emp || E'\n'||'# YOUR OPERATING SYSTEM — '||coalesce(r.name, r.os_key)||E'\n'
-        ||case when r.charter is not null then 'Purpose: '||left(r.charter,300)||E'\n' else '' end
-        ||case when r.mission is not null then 'Mission: '||left(r.mission,240)||E'\n' else '' end
-        ||case when r.mandate is not null then 'Mandate: '||left(r.mandate,240)||E'\n' else '' end
-        ||v_line
-        ||case when r.resp is not null
-               then 'Your OS OWNS, and no other OS may own: '||r.resp||E'\n'
-                 ||'If work belongs to another OS, hand it over — do not duplicate it.'||E'\n'
-               else '' end
-        ||case when r.objectives is not null
-               then 'Your OS objectives by horizon:'||E'\n- '||r.objectives||E'\n' else '' end;
-    end loop;
-
-    -- ---- WHAT THE COMPANY IS TRYING TO ACHIEVE ---------------------------------------------------
-    select string_agg(z.goal||' ('||coalesce(z.metric,'no metric')
-             ||case when z.target_value is not null then '; target '||z.target_value||' '||coalesce(z.unit,'') else '' end
-             ||case when z.actual_value is not null
-                    then '; CURRENTLY '||z.actual_value||coalesce(' ('||z.status||')','') else '; not yet measured' end||')', E'\n- '
-             order by z.sort nulls last)
-      into v_line
-      from (select g.goal, g.metric, g.target_value, g.unit, g.sort, gp.actual_value, gp.status
-              from company_goals g
-              left join lateral (select p.actual_value, p.status from goal_period p
-                                  where p.goal_key = g.key
-                                  order by p.updated_at desc nulls last limit 1) gp on true
-             where g.active and (g.owner_dept is null or g.owner_dept = v_dept or g.owner_dept = 'exec')
-             order by g.sort nulls last limit 8) z;
-    if v_line is not null then
-      v_emp := v_emp || E'\n'||'# COMPANY GOALS YOUR WORK MUST MOVE'||E'\n- '||v_line||E'\n';
-    end if;
-
-    select string_agg('- '||z.objective, E'\n' order by z.sort nulls last)
-      into v_line
-      from (select o.objective, o.sort from department_objective o
-             where o.dept_key = v_dept and coalesce(o.active,true) order by o.sort nulls last limit 6) z;
-    if v_line is not null then
-      v_emp := v_emp || E'\n'||'# YOUR DEPARTMENT''S OBJECTIVES'||E'\n'||v_line||E'\n';
-    end if;
-
-    -- ---- THE IMPROVEMENT LOOP, WHICH WROTE WHERE NOTHING READ -------------------------------
-    -- Collected into v_loop and emitted AFTER LAYER 4 (see below): still read by every uncapped
-    -- caller, no longer paid for out of the head that carries the profession and the live state.
-    select string_agg(z.line, E'\n' order by z.ord, z.line)
-      into v_line
-      from (
-        select 1 ord, '- OPEN FINDING ('||s.review_type||'): '||left(s.finding, 160)
-               ||coalesce(' — proposed: '||left(s.proposal,120), '') line
-          from self_review s
-         where coalesce(s.status,'open') not in ('done','implemented','rejected')
-         order by s.created_at desc limit 3
-      ) z;
-    if v_line is not null then
-      v_loop := v_loop || E'\n'||'# WHAT THIS ORGANISATION IS TRYING TO FIX'||E'\n'||v_line||E'\n';
-    end if;
-
-    select string_agg('- PROPOSED CHANGE ('||e.change_class||'): '||left(e.proposal, 170), E'\n' order by e.id desc)
-      into v_line
-      from (select id, change_class, proposal from evolution_proposal
-             where status = 'proposed' order by id desc limit 3) e;
-    if v_line is not null then
-      v_loop := v_loop || v_line || E'\n';
-    end if;
-
-    select string_agg('- '||coalesce(d.decided_by,'someone')||' decided: '||left(d.recommendation, 150)
-             ||coalesce(' (serves '||d.serves_goal||')','')
-             ||coalesce(' — outcome: '||left(d.actual_outcome,80), ' — outcome not yet recorded'), E'\n' order by d.id desc)
-      into v_line
-      from (select id, decided_by, recommendation, serves_goal, actual_outcome from decision_record
-             where dept_key = v_dept or dept_key is null order by id desc limit 2) d;
-    if v_line is not null then
-      v_loop := v_loop || E'\n'||'# DECISIONS ALREADY ON RECORD FOR YOUR DEPARTMENT'||E'\n'||v_line||E'\n';
-    end if;
-
-    if v_dept = 'exec' then
-      select '- '||to_char(c.reflected_on,'DD Mon')||': '||c.concerns||' concern(s), '||c.actions
-             ||' action(s) — '||left(coalesce(c.answers->>'biggest_risk', c.answers::text), 200)
-        into v_line
-        from company_reflection c order by c.reflected_on desc limit 1;
-      if v_line is not null then
-        v_loop := v_loop || E'\n'||'# THE COMPANY''S OWN LATEST REFLECTION'||E'\n'||v_line||E'\n';
-      end if;
-    end if;
-
-    out := out || left(v_emp, 5200) || E'\n\n';
-
-    -- ---- YOUR THRESHOLDS: the decision_policy rows the gates enforce for this department ---------
-    v_line := public.fn_dept_decision_thresholds(v_dept);
-    if v_line is not null then out := out || v_line || E'\n\n'; end if;
-  end if;
-
-  -- ================= THE BUDGETED LAYERS. Everything below is measured against c_keep. ============
-  -- v_room is what is left of the 19,500 the capped path keeps. LAYER 2 takes its share first (and the
-  -- first row is admitted unconditionally); the remainder is re-split among LAYER 1, 3 and 4 after
-  -- LAYER 2 has actually been emitted, so an employee with one 700-character profession row hands the
-  -- slack on rather than leaving it empty.
-  v_room := greatest(c_keep - length(out), 3200);
-  l2_cap := greatest(1200, v_room * 27 / 100);
-
-  if p_agent_key is not null then
-    out := out || '# LAYER 2 - YOUR PROFESSIONAL EXPERTISE'||E'\n\n';
-    v_used := 0; v_first := true;
-    for r in select topic,content,review_due,validation_status from agent_knowledge
-             where coalesce(layer,'profession') in ('profession','state')
-               and coalesce(validation_status,'') <> 'quarantined'
-               and (agent_key = p_agent_key
-                    or (v_dept is not null
-                        and not exists (select 1 from agent_knowledge k2
-                                         where k2.agent_key = p_agent_key
-                                           and coalesce(k2.layer,'profession') in ('profession','state'))
-                        and agent_key in (select b.agent_key from org_agents b
-                                           where b.active and b.department = v_dept
-                                             and b.agent_key <> p_agent_key)))
-             order by priority desc nulls last, updated_at desc loop
-      piece := '## '||public.fn_knowledge_staleness_tag(r.review_due, r.validation_status)||coalesce(r.topic,'')||E'\n'||coalesce(r.content,'')||E'\n\n';
-      if v_first then
-        -- the first profession row ALWAYS lands: truncated to the budget if it is longer than the budget
-        if length(piece) > l2_cap then
-          piece := left(piece, l2_cap - 90)||E'\n'||'[… profession row truncated to the LAYER 2 budget; the full row is in agent_knowledge.]'||E'\n\n';
-        end if;
-        out := out || piece; v_used := v_used + length(piece); v_first := false;
-      elsif v_used + length(piece) <= l2_cap then
-        out := out || piece; v_used := v_used + length(piece);
-      end if;
-    end loop;
-    if v_first then
-      out := out || '(no profession row is on file for you or your department yet; ask people_ops to seed one)'||E'\n\n';
-    end if;
-  end if;
-
-
-  -- ---- LAYER 1: the four hard rules, the LIVE company rows, then the _global canon ----------------
-  out := out || '# LAYER 1 - COMPANY KNOWLEDGE (authoritative; pricing marked LIVE overrides any other figure)'||E'\n\n';
-  piece := coalesce(public.fn_company_hard_rules(), '');
-  out := out || piece || E'\n';
-  -- 6 SEP 2026: the company's licence and tax status in one line, read from company_registration
-  -- (the founder supplied the licence and ruled on VAT that day; the full record is qd-company:registration).
-  select 'LICENCE & TAX: ' || cr.authority || ' ' || cr.license_type || ' no. ' || cr.license_no || ' "' || cr.trade_name || '", expires '
-         || to_char(cr.expires_on, 'DD Mon YYYY') || '; activities ' || left(cr.activities, 90) || '. '
-         || case when cr.vat_registered then 'VAT-registered, TRN ' || coalesce(cr.trn, '?') || '.'
-                 else 'NOT VAT-registered: no VAT is charged or shown until AED ' || to_char(cr.vat_threshold_aed, 'FM999,999,999')
-                      || ' taxable supplies in 12 months (founder ruling ' || to_char(cr.vat_ruling_on, 'DD Mon YYYY') || '; never ask the founder about VAT or the TRN).' end
-    into piece from public.company_registration cr order by cr.recorded_at desc limit 1;
-  if piece is not null then out := out || piece || E'\n\n'; end if;
-  -- 6 SEP 2026: the brand in one line, read from company_brand (the founder's kit is on file; the full record
-  -- is qd-company:brand). Every head carries it so no employee ever asks him for a hex, a font or a logo.
-  piece := null;
-  select 'BRAND: teal ' || t.v || ' (primary), gold ' || g.v || ' (secondary), navy ' || n.v || ' (background), ink ' || i.v
-         || ' (print); typeface ' || d.v || '; logo = teal Q-ring + gold check, clear space = the ring height, mark never below 24 px, '
-         || 'lockup never below 120 px wide; files in the brand bucket kit/ (public.brand_assets), rules in public.company_brand '
-         || '(qd-company:brand); the guide is docs/brand/QUOTESDONE_BRAND_GUIDE.md. Never ask the founder for brand assets.'
-    into piece
-    from (select value as v from public.company_brand where key = 'colour.teal') t,
-         (select value as v from public.company_brand where key = 'colour.gold') g,
-         (select value as v from public.company_brand where key = 'colour.navy') n,
-         (select value as v from public.company_brand where key = 'colour.ink') i,
-         (select value as v from public.company_brand where key = 'type.display') d;
-  if piece is not null then out := out || piece || E'\n\n'; end if;
-  -- 6 SEP 2026: the re-split runs AFTER the mandatory LAYER 1 pieces (hard rules, LICENCE & TAX, BRAND)
-  -- have landed. They grew that day (the refund ladder, the category rule, the licence and the brand)
-  -- and were emitted outside the budget, so l1/l3/l4 were sized against room that no longer existed
-  -- and LAYER 4 began past the 19,500 the capped path keeps (analytics: 20,317). Same split, real room.
-  -- re-split what is left among LAYER 1 / 3 / 4
-  v_room := greatest(c_keep - length(out), 2400);
-  l1_cap := greatest(800, v_room * 36 / 100);
-  l3_cap := greatest(700, v_room * 28 / 100);
-  l4_cap := greatest(700, v_room - l1_cap - l3_cap - 160);
-  v_used := 0;
-  for r in select o.record_id, o.title, o.content, o.effective_date
-             from ops_knowledge o
-            where o.record_id in ('qd-company:stage','qd-company:live-state')
-            order by case o.record_id when 'qd-company:stage' then 1 else 2 end loop
-    piece := '## '||coalesce(r.title, r.record_id)||' (live, effective '||coalesce(to_char(r.effective_date,'DD Mon YYYY'),'?')||')'||E'\n'
-             ||left(regexp_replace(coalesce(r.content,''), E'\n\nYou can answer questions about:.*$', ''), 700)||E'\n\n';
-    if v_used + length(piece) <= l1_cap then out := out || piece; v_used := v_used + length(piece); end if;
-  end loop;
-  -- The _global canon, highest priority first, each cut at 500 inside the head. company:self_knowledge
-  -- is skipped here (the live rows above replaced it); the untruncated remainder follows LAYER 4.
-  for r in select id, topic,content,review_due,validation_status from agent_knowledge
-           where agent_key='_global' and coalesce(priority,0)>=90 and coalesce(validation_status,'') <> 'quarantined'
-             and topic <> 'company:self_knowledge'
-           order by priority desc nulls last, updated_at desc loop
-    piece := '## '||public.fn_knowledge_staleness_tag(r.review_due, r.validation_status)||coalesce(r.topic,'')||E'\n'||
-             case when length(coalesce(r.content,'')) > 500
-                  then left(r.content, 500)||E'\n'||'[… cut at 500 of '||length(r.content)||' characters; the full item is in agent_knowledge.]'
-                  else coalesce(r.content,'') end||E'\n\n';
-    if v_used + length(piece) <= l1_cap then out := out||piece; v_used := v_used + length(piece); end if;
-  end loop;
-
-  -- ---- LAYER 3: live operational state, inside the head -----------------------------------------
-  if v_health_fn is not null then
-    begin
-      execute format('select %I()', v_health_fn) into v_state;
-      piece := '# LAYER 3 - LIVE OPERATIONAL STATE (from '||v_health_fn||' at '||now()::timestamptz(0)||'; the ONLY valid source for operational numbers)'||E'\n'
-               ||left(coalesce(v_state::text,'{}'), l3_cap - 160)||E'\n\n';
-      out := out || piece;
-    exception when others then
-      out := out || '# LAYER 3 - LIVE OPERATIONAL STATE unavailable ('||sqlerrm||'); do not quote operational numbers this turn.'||E'\n\n';
-    end;
-  end if;
-
-  -- ---- LAYER 4: what the organisation has learned, inside the head --------------------------------
-  if p_agent_key is not null then
-    for r in select topic, content, review_due, validation_status from agent_knowledge
-             where layer='experience' and agent_key in (p_agent_key,'_global')
-               and coalesce(validation_status,'') <> 'quarantined'
-             order by updated_at desc limit 12 loop
-      v_l4 := v_l4 || '## '||public.fn_knowledge_staleness_tag(r.review_due, r.validation_status)||coalesce(r.topic,'')||E'\n'||coalesce(r.content,'')||E'\n\n';
-    end loop;
-    for r in select kind, content from agent_memory m
-             where m.agent_key=p_agent_key and m.importance >= 5
-               and not exists (select 1 from policy_rules p where p.active and m.content ~* p.forbid_regex)
-             order by m.importance desc, m.created_at desc limit 8 loop
-      v_l4 := v_l4 || '## memory ('||r.kind||')'||E'\n'||r.content||E'\n\n';
-    end loop;
-    v_l4 := v_l4 || coalesce(public.fn_agent_institutional_memory(p_agent_key, 6), '');
-    if v_l4 <> '' then
-      out := out || '# LAYER 4 - WHAT THIS ORGANIZATION HAS LEARNED'||E'\n\n'|| left(v_l4, l4_cap - 60) || E'\n';
-    end if;
-  end if;
-
-  -- ================= AFTER THE HEAD. Reaches the uncapped callers; bounded by cap. ==============
-  -- The improvement loop, then the rest of the _global canon in full.
-  if v_loop <> '' then out := out || v_loop || E'\n'; end if;
-
-  out := out || '# LAYER 1 (continued) - THE REST OF THE COMPANY CANON'||E'\n\n';
-  for r in select topic,content,review_due,validation_status from agent_knowledge
-           where agent_key='_global' and coalesce(validation_status,'') <> 'quarantined'
-             and topic <> 'company:self_knowledge'
-           order by priority desc nulls last, updated_at desc loop
-    piece := '## '||public.fn_knowledge_staleness_tag(r.review_due, r.validation_status)||coalesce(r.topic,'')||E'\n'||
-             case when length(coalesce(r.content,'')) > 1500
-                  then left(r.content, 1500)||E'\n'||'[… truncated here at 1,500 of '
-                       ||length(r.content)||' characters. This item exists in full in '
-                       ||'agent_knowledge; ask for the rest if you need it.]'
-                  else coalesce(r.content,'') end||E'\n\n';
-    if length(out)+length(piece) <= cap then out := out||piece; end if;
-  end loop;
-
-  -- ---- THE OS LAYER'S THREE UNREAD OUTPUTS ------------------------------------------------------
-  if v_os is not null then
-    select string_agg(z.horizon||': '||z.objective||' — reads '
-             ||coalesce(z.actual_value::text,'no value')
-             ||coalesce(' (measured '||to_char(z.measured_at,'DD Mon')||')', ' (measure failed)'),
-             E'\n- '
-             order by case z.horizon when 'strategic' then 1 when 'annual' then 2
-                                     when 'quarterly' then 3 when 'weekly' then 4 else 5 end)
-      into v_line
-      from (select horizon, objective, actual_value, measured_at from os_objective
-             where os_key = v_os and coalesce(active,true)) z;
-    if v_line is not null then
-      out := out || E'\n'||'# YOUR OS OBJECTIVES, MEASURED (the number, not the aspiration)'
-             ||E'\n- '||left(v_line, 1600)||E'\n';
-    end if;
-
-    v_line := public.fn_os_knowledge_query(v_os);
-    if coalesce(v_line,'') <> '' then
-      out := out || E'\n'||'# KNOWLEDGE YOUR OS DOES NOT OWN — QUERY THE OWNER, DO NOT DUPLICATE IT'
-             ||E'\n'||left(v_line, 1300)||E'\n';
-    end if;
-
-    select string_agg('- '||coalesce(w.name, x.workflow_key)||': step '||coalesce(x.current_step,0)
-             ||' of '||(select count(*) from workflow_step s where s.workflow_key = x.workflow_key)
-             ||' ('||x.status||')'
-             ||coalesce(' — now: '||(select sr.input->>'step' from workflow_step_run sr
-                                      where sr.workflow_run_id = x.id
-                                        and sr.step_no = x.current_step), ''),
-             E'\n' order by x.started_at desc nulls last)
-      into v_line
-      from (select r2.id, r2.workflow_key, r2.current_step, r2.status, r2.started_at
-              from workflow_run r2 join workflow w2 on w2.workflow_key = r2.workflow_key
-             where r2.status in ('queued','running') and w2.os_key = v_os
-             order by r2.started_at desc nulls last limit 8) x
-      join workflow w on w.workflow_key = x.workflow_key
-     where w.os_key = v_os;
-    if v_line is not null then
-      out := out || E'\n'||'# YOUR OS''S WORKFLOWS IN FLIGHT (workflow_run)'||E'\n'
-             ||left(v_line, 900)||E'\n'
-             ||'Close a step with fn_workflow_step_done(run, step_no, output).'||E'\n';
-    end if;
-  end if;
-
-  -- ---- THE TARGET OPERATING MODEL — the Company Operations pack, finally addressed to a person ---
-  if v_dept is not null then
-    v_ops := public.fn_ops_department_context(v_dept, null, 2);
-    if v_ops is not null and jsonb_array_length(coalesce(v_ops->'target_departments','[]'::jsonb)) > 0 then
-      v_ops_txt := 'Your department maps to '
-        || (select string_agg(t, ', ') from jsonb_array_elements_text(v_ops->'target_departments') t)
-        || ' in the target operating model: '
-        || jsonb_array_length(v_ops->'sops') || ' SOP(s), '
-        || jsonb_array_length(v_ops->'decision_rules') || ' decision rule(s), '
-        || jsonb_array_length(v_ops->'exception_playbooks') || ' exception playbook(s), '
-        || jsonb_array_length(v_ops->'kpis') || ' KPI(s), '
-        || jsonb_array_length(v_ops->'handoffs') || ' handoff(s), '
-        || jsonb_array_length(v_ops->'templates') || ' template(s).' || E'\n';
-
-      select coalesce(string_agg('- RULE ' || coalesce(d->>'rule_id','?') || ': when ' ||
-               left(coalesce(d->>'when',''),110) || ' -> ' || left(coalesce(d->>'then',''),110) ||
-               case when coalesce((d->>'requires_human_review')::boolean,false)
-                    then ' [needs human review]' else '' end, E'\n'), '')
-        into v_line from (select d from jsonb_array_elements(v_ops->'decision_rules') d limit 2) z;
-      if coalesce(v_line,'') <> '' then v_ops_txt := v_ops_txt || v_line || E'\n'; end if;
-
-      select coalesce(string_agg('- ' || (h->>'direction') || ' ' || coalesce(h->>'workflow','') ||
-               ' (' || coalesce(h->>'from','?') || ' -> ' || coalesce(h->>'to','?') || '): ' ||
-               left(coalesce(h->>'you_must',''),90), E'\n'), '')
-        into v_line from (select h from jsonb_array_elements(v_ops->'handoffs') h limit 2) z;
-      if coalesce(v_line,'') <> '' then v_ops_txt := v_ops_txt || v_line || E'\n'; end if;
-
-      select coalesce(string_agg(e->>'event', ', '), '')
-        into v_line from (select e from jsonb_array_elements(v_ops->'event_subscriptions') e limit 6) z;
-      if coalesce(v_line,'') <> '' then
-        v_ops_txt := v_ops_txt || 'Events your target model consumes (NOT yet activated on the live bus): '
-                     || v_line || E'\n';
-      end if;
-
-      out := out || E'\n' || '# HOW YOUR DEPARTMENT IS DEFINED IN THE TARGET OPERATING MODEL'
-             || E'\n' || left(v_ops_txt, 900) || E'\n'
-             || 'Full text: select fn_ops_department_context(''' || v_dept || ''', <your topic>).' || E'\n';
-    end if;
-  end if;
-
-  return out;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_agent_context(p_agent_key text, p_max_chars integer, p_query text)
- RETURNS text
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare out text; v_dept text; lib text := ''; ops text := ''; r record; r2 record; v_cat text; catx text := '';
-begin
-  p_agent_key := coalesce(public.fn_org_agent_resolve(p_agent_key), p_agent_key);
-  out := public.fn_agent_context(p_agent_key, p_max_chars);
-  if p_agent_key is null or coalesce(p_query,'') = '' then return out; end if;
-  select a.department into v_dept from org_agents a where a.agent_key = p_agent_key;
-  -- THE CATEGORY, derived from the task itself (inquiry / run reference, a key, or a catalogue name).
-  v_cat := public.fn_category_key_from_text(p_query);
-
-  for r in
-    with hits as (
-      select 1 as ord, s.* from public.fn_dept_library_search(v_dept, p_query, 4) s
-      union all
-      select 2 as ord, s.* from public.fn_dept_library_search('company', p_query, 2) s
-    ), uniq as (
-      select distinct on (id) id, title, content, ord, rank from hits order by id, ord
-    )
-    select title, content from uniq order by ord, rank desc
-  loop
-    exit when length(lib) > 2600;
-    lib := lib || '## ' || coalesce(r.title,'') || E'\n' || left(coalesce(r.content,''), 700) || E'\n\n';
-  end loop;
-  -- THE MARKER IS ALWAYS EMITTED. fn_agent_context_capped splits the standing head from the retrieved
-  -- tail on '# LAYER 2b'; when the library had no match there was no marker, and the whole retrieved
-  -- tail fell past a positional cut instead of being kept inside the 4,500-character reserve.
-  if lib <> '' then
-    out := out || E'\n' ||
-      '# LAYER 2b - YOUR DEPARTMENT REFERENCE LIBRARY (retrieved from dept_library for this task; cite the title in [brackets] when you use it)' ||
-      E'\n\n' || lib;
-  else
-    out := out || E'\n' || '# LAYER 2b - YOUR DEPARTMENT REFERENCE LIBRARY: no dept_library row matched this task.' || E'\n\n';
-  end if;
-
-  -- LAYER 2d/2e/2f/2g: the V3 delivery, now WITH the category key when the task names one.
-  declare v3 jsonb; sec text := ''; itm jsonb; begin
-    v3 := public.fn_agent_context_v3(p_agent_key, null, p_query, v_cat, 9000);
-
-    -- LAYER 2e first: the category pack has to sit inside the reserve the capped path keeps.
-    if v_cat is not null and v3 ? 'category_knowledge' then
-      for itm in select * from jsonb_array_elements(coalesce(v3->'category_knowledge','[]'::jsonb)) loop
-        exit when length(catx) > 1800;
-        catx := catx || '## ' || coalesce(itm->>'title','') || ' [' || coalesce(itm->>'record_id','') || ']' || E'\n'
-              || left(regexp_replace(coalesce(itm->>'content',''), '\s+', ' ', 'g'), 600) || E'\n\n';
-      end loop;
-      if catx <> '' then
-        out := out || E'\n' ||
-          '# LAYER 2e - THE CATEGORY PACK FOR THIS TASK (' || v_cat || '): the route''s qualification playbook, ' ||
-          'field and question bank, quality gate and comparison contract. This task is category-scoped; these records ' ||
-          'decide what to ask, what may never be inferred and how quotes in this route are compared. Cite the [record_id].' ||
-          E'\n\n' || catx;
-      end if;
-    end if;
-
-    for r2 in
-      select title, content, record_type, authority_tier, implementation_status, rank
-        from public.fn_ops_knowledge_search(v_dept, p_query, 5)
-       order by rank desc
-    loop
-      exit when length(ops) > 2400;
-      ops := ops || '## [' || coalesce(r2.record_type,'record') || ' · authority: ' ||
-             coalesce(r2.authority_tier,'?') || ' · ' || coalesce(r2.implementation_status,'?') || '] ' ||
-             coalesce(r2.title,'') || E'\n' || left(coalesce(r2.content,''), 700) || E'\n\n';
-    end loop;
-    if ops <> '' then
-      out := out || E'\n' ||
-        '# LAYER 2c - HOW THIS COMPANY OPERATES (your department''s own SOPs, decision rules, exception playbooks and KPI definitions). ' ||
-        'These OVERRIDE generic practice. Respect the authority tier on each: gated means it needs approval, ' ||
-        'supervised means a human reviews it, autonomous means you may act. A record marked target_state describes ' ||
-        'a capability the company has NOT built yet — plan around it, do not assume it exists.' ||
-        E'\n\n' || ops;
-    end if;
-
-    if v3 ? 'role_knowledge' then
-      for itm in select * from jsonb_array_elements(v3->'role_knowledge') loop
-        exit when length(sec) > 2400;
-        sec := sec || '## ' || coalesce(itm->>'title','') || ' [' || coalesce(itm->>'record_id','') || ']' || E'\n'
-            || left(coalesce(itm->>'content',''), 700) || E'\n\n';
-      end loop;
-      if sec <> '' then
-        out := out || E'\n' ||
-          '# LAYER 2d - YOUR PROFESSIONAL ROLE KNOWLEDGE (the packaged role identity you hold: purpose, ' ||
-          'competencies, expert decision checklist and evidence contract). Cite the [record_id] you use.'
-          || E'\n\n' || sec;
-      end if;
-    end if;
-
-    sec := '';
-    for itm in select * from jsonb_array_elements(coalesce(v3->'deterministic_rules','[]'::jsonb)) loop
-      exit when length(sec) > 2000;
-      sec := sec || '- [' || coalesce(itm->>'record_id','') || ' · ' || coalesce(itm->>'layer','') ||
-             ' · authority ' || coalesce(itm->>'authority_tier','?') || '] ' || coalesce(itm->>'title','') || E'\n';
-    end loop;
-    if sec <> '' then
-      out := out || E'\n' ||
-        '# LAYER 2f - DETERMINISTIC RULES THAT BIND YOU (authority, policy, decision playbooks, KPI ' ||
-        'definitions). These are looked up as structured records, never inferred from similarity. If a ' ||
-        'rule here contradicts anything above, the rule wins.' || E'\n\n' || sec;
-    end if;
-
-    sec := '';
-    for itm in select * from jsonb_array_elements(coalesce(v3->'live_data_required','[]'::jsonb)) loop
-      exit when length(sec) > 900;
-      sec := sec || '- ' || coalesce(itm->>'title','') || E'\n';
-    end loop;
-    if sec <> '' then
-      out := out || E'\n' ||
-        '# LAYER 2g - FACTS YOU MUST FETCH, NOT REMEMBER. For each of these the current value comes from ' ||
-        'a live authorised tool. Answering one of them from the text above is a wrong answer, however ' ||
-        'confident it reads.' || E'\n\n' || sec;
-    end if;
-    -- The trace has to be able to name what was read. Recorded here because this is where
-    -- the assembled context and its record ids are both in scope. A STABLE function may not
-    -- execute an INSERT, which is why this one and its caller are now VOLATILE.
-    perform public.fn_record_context_retrieval(
-      p_agent_key, null, null,
-      (select array_agg(x) from jsonb_array_elements_text(coalesce(v3->'knowledge_ids','[]'::jsonb)) x),
-      p_max_chars, length(out));
-  end;
-  return out;
-end
-$function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_agent_context_v3(p_agent_key text, p_task_class text DEFAULT NULL::text, p_task_text text DEFAULT NULL::text, p_category_key text DEFAULT NULL::text, p_budget_chars integer DEFAULT 24000)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  v_agent      record;
-  v_identity   jsonb;
-  v_pkg_dept   text;
-  v_role_ids   text[];
-  v_out        jsonb;
-  v_ids        text[] := '{}';
-  v_used       integer := 0;
-  v_budget     integer := greatest(coalesce(p_budget_chars, 24000), 2000);
-  v_q          tsquery;
-  v_scope      text[];
-  v_role       record;
-begin
-  -- RESOLVE BEFORE CONTEXT ASSEMBLY (14 Aug 2026).
-  --
-  -- This lookup was `where a.agent_key = p_agent_key` against org_agents, so it only ever answered
-  -- to a runtime agent_key. Measured: fn_agent_context_v3('ceo') returned
-  -- {"error":"unknown agent"} - and chief_of_staff is not a stale string, it is brief's own
-  -- role_id in org_role. fn_org_agent_resolve('ceo') has always returned 'brief'.
-  --
-  -- This is the hottest path in the company: agent_brain, action_worker, dept_plan, agent_act and
-  -- exec_agents all assemble context through here. An employee addressed by its canonical role id,
-  -- a merged-away key, a packaged role id or a job title got no context at all - not a failure,
-  -- an empty prompt - while the resolver that answers all four sat one call away.
-  --
-  -- Section 2 of the closure brief requires identity to be resolved BEFORE context assembly. This
-  -- is that line. coalesce keeps an unknown key unknown, so the refusal below still fires.
-  p_agent_key := coalesce(public.fn_org_agent_resolve(p_agent_key), p_agent_key);
-
-  select a.agent_key, a.department, a.role, a.title, a.manager_key, a.seniority,
-         a.responsibilities, a.max_open_tasks, a.active, d.name dept_name, d.charter, d.north_star
-    into v_agent
-    from org_agents a
-    left join org_departments d on d.dept_key = a.department
-   where a.agent_key = p_agent_key;
-
-  if v_agent.agent_key is null then
-    return jsonb_build_object('error', 'unknown agent', 'agent_key', p_agent_key);
-  end if;
-
-  v_scope := public.fn_dept_scope(v_agent.department);
-
-  select array_agg(packaged_role_id order by packaged_role_id), min(packaged_department)
-    into v_role_ids, v_pkg_dept
-    from org_role_identity where agent_key = p_agent_key;
-
-  -- The canonical role. Runtime mode, owned and forbidden decisions, activation, contracts,
-  -- handoffs, escalation and committee seats are the reorganisation reaching the model.
-  select r.role_id, r.display_name, r.runtime_mode, r.authority_level, r.owned_decisions,
-         r.forbidden_decisions, r.activation_conditions, r.output_contracts, r.handoff_targets,
-         r.escalation_targets, r.manager_role_id, r.budget_limit, r.evaluation_suite,
-         (select coalesce(jsonb_agg(jsonb_build_object('committee', c.committee_key, 'seat', c.seat)
-                                    order by c.committee_key), '[]'::jsonb)
-            from org_role_committee c where c.role_id = r.role_id) as committees
-    into v_role
-    from org_role r where r.runtime_agent_key = p_agent_key and r.status = 'active';
-
-  -- 1. IDENTITY — who the agent is, who it reports to, what it may decide.
-  v_identity := jsonb_build_object(
-    'agent_key', v_agent.agent_key,
-    'title', coalesce(v_agent.title, v_agent.role),
-    'department', v_agent.department,
-    'department_name', v_agent.dept_name,
-    'department_charter', v_agent.charter,
-    'department_north_star', v_agent.north_star,
-    'department_knowledge_scope', to_jsonb(v_scope),
-    'manager', v_agent.manager_key,
-    'seniority', v_agent.seniority,
-    'responsibilities', v_agent.responsibilities,
-    'packaged_role_ids', coalesce(to_jsonb(v_role_ids), '[]'::jsonb),
-    'packaged_department', v_pkg_dept,
-    'readiness', (select jsonb_agg(distinct readiness) from org_role_identity where agent_key = p_agent_key),
-    -- ONE ROW PER ACTION CLASS. Scoping across the merged keys returns the same action_class once
-    -- per predecessor department — 157 entries for a Growth role where 67 classes exist — and an
-    -- agent reading three different tiers for the same class would pick whichever it saw first.
-    -- Most restrictive wins: advisory < gated < supervised < autonomous.
-    'authority', coalesce((
-      select jsonb_agg(jsonb_build_object('action_class', action_class, 'max_tier', max_tier,
-                                          'threshold_aed', threshold_aed) order by action_class)
-        from (select distinct on (action_class) action_class, max_tier, threshold_aed
-                from org_authority where dept_key = any(v_scope)
-               order by action_class,
-                        case max_tier when 'advisory' then 1 when 'gated' then 2
-                                      when 'supervised' then 3 else 4 end,
-                        threshold_aed nulls first) a), '[]'::jsonb),
-    'max_open_tasks', v_agent.max_open_tasks)
-    || case when v_role.role_id is null then '{}'::jsonb else jsonb_build_object(
-         'role_id', v_role.role_id,
-         'role_display_name', v_role.display_name,
-         'runtime_mode', v_role.runtime_mode,
-         'authority_level', v_role.authority_level,
-         'owned_decisions', to_jsonb(v_role.owned_decisions),
-         'forbidden_decisions', to_jsonb(v_role.forbidden_decisions),
-         'activation_conditions', v_role.activation_conditions,
-         'output_contracts', to_jsonb(v_role.output_contracts),
-         'handoff_targets', to_jsonb(v_role.handoff_targets),
-         'escalation_targets', to_jsonb(v_role.escalation_targets),
-         'manager_role_id', v_role.manager_role_id,
-         'budget_limit_aed', v_role.budget_limit,
-         'evaluation_suite', v_role.evaluation_suite,
-         'committees', v_role.committees) end;
-
-  -- Its OWN KPIs: what this agent is measured on and its current rating. Per-agent (employee_kpi),
-  -- always present so an agent knows how it is judged without having to ask. current_rating is live.
-  v_identity := v_identity || jsonb_build_object('kpis', coalesce((
-    select jsonb_agg(jsonb_build_object(
-             'kpi', kpi, 'measures', metric, 'target', target_value, 'unit', unit,
-             'current_rating', actual_value, 'measured_at', measured_at, 'cadence', cadence,
-             'serves_goal', serves_goal) order by id)
-      from public.employee_kpi where agent_key = p_agent_key and coalesce(active, true)), '[]'::jsonb));
-
-  if p_task_text is not null and length(p_task_text) > 1 then
-    v_q := public.fn_task_tsquery(p_task_text);
-  end if;
-
-  -- 2. DETERMINISTIC RULES — structured, complete, never similarity-ranked.
-  with rules as (
-    select record_id, layer, record_type, title, structured_data, authority_tier, risk_level,
-           version, source_freshness, effective_date, review_after
-      from ops_knowledge
-     where runtime_eligible
-       and supersession_state = 'current'
-       and layer in ('authority','kpi','decision_playbook','policy')
-       and (
-         (scope_type = 'company')
-         or (scope_type = 'department' and dept_key = any(v_scope))
-         or (role_key = any(coalesce(v_role_ids, '{}')))
-         or (p_category_key is not null and category_key = p_category_key)
-       )
-     order by case layer when 'authority' then 0 when 'policy' then 1 when 'decision_playbook' then 2 else 3 end,
-              record_id
-     limit 60
-  )
-  select jsonb_agg(to_jsonb(r)), array_agg(r.record_id) into v_out, v_ids from rules r;
-  v_out := jsonb_build_object('deterministic_rules', coalesce(v_out, '[]'::jsonb));
-  v_ids := coalesce(v_ids, '{}');
-
-  -- 3. NARRATIVE — company core, then department, then role, then category, each cut to a
-  --    share of the budget so no single layer can crowd the others out of the prompt.
-  v_out := v_out
-    || jsonb_build_object('company_core', fn_context_slice(null, null, null, 'company_core', v_q, v_budget / 6))
-    || jsonb_build_object('department_knowledge', fn_context_slice(v_agent.department, null, null, 'department_shared', v_q, v_budget / 3))
-    || jsonb_build_object('role_knowledge', fn_context_slice(null, v_role_ids, null, 'role_specific', v_q, v_budget / 3))
-    || jsonb_build_object('category_knowledge',
-         case when p_category_key is null then '[]'::jsonb
-              else fn_context_slice(null, null, p_category_key, 'category_specialist', v_q, v_budget / 6) end);
-
-  -- WHOLE-COMPANY RECALL (the 20-year veteran). The scoped slices above give the agent its own
-  -- department; this gives it the rest of the company: the top matches from the ENTIRE knowledge base,
-  -- any department, so the agent can act on any company fact, not only its own corner.
-  v_out := v_out || jsonb_build_object('company_wide_knowledge',
-    case when v_q is null then '[]'::jsonb else public.fn_company_knowledge_search(p_task_text, 6) end);
-
-  -- IT/CYBERSECURITY DEEP LAYER (Step 3). The company knowledge above is universal; the app's code
-  -- and its security are the ONE extra layer, and only the engineering + assurance agents carry it.
-  -- fn_it_security_slice returns [] for every other department, so this stays scoped to IT/cyber.
-  v_out := v_out || jsonb_build_object('it_security_knowledge',
-    public.fn_it_security_slice(v_agent.department, v_q, v_budget / 3));
-
-  -- 4. VALIDATED EXPERIENCE — only lessons a manager or evaluator has validated. A proposed
-  --    lesson is deliberately invisible here; that is the whole point of the two states.
-  v_out := v_out || jsonb_build_object('validated_experience', coalesce((
-      select jsonb_agg(jsonb_build_object('id', id, 'topic', topic, 'content', left(content, 1200),
-                                          'confidence', confidence, 'valid_until', valid_until))
-        from (select * from agent_knowledge
-               where agent_key = p_agent_key
-                 and layer = 'experience'
-                 and validation_status = 'validated'
-                 and (valid_until is null or valid_until >= current_date)
-               order by coalesce(confidence, 0) desc, updated_at desc nulls last
-               limit 8) e), '[]'::jsonb));
-
-  -- 4b. FIELD CORPUS — the certification/standards corpus for the agent's field. The bulk expert
-  --     knowledge (the ~10,000-pages-per-agent target) lives in kb_chunks, tagged by category; here
-  --     it is retrieved by the agent's knowledge scope and RANKED against the task, so the prompt
-  --     carries the passages that actually bear on the work rather than a category dump. Full-text
-  --     ranking (SQL-side, deterministic); the semantic/vector half is added when the query-embed
-  --     edge path is wired. Only consulted when a task is supplied, and bounded to a slice of budget.
-  if v_q is not null then
-    v_out := v_out || jsonb_build_object('field_corpus', coalesce((
-        select jsonb_agg(jsonb_build_object('title', title, 'citation', citation,
-                                            'category', category, 'content', left(content, 1200))
-                         order by rank desc)
-          from (select title, citation, category, content, ts_rank(fts, v_q) as rank
-                  from kb_chunks
-                 where (category = any(v_scope)
-                        or (p_category_key is not null and category = p_category_key))
-                   and fts @@ v_q
-                 order by ts_rank(fts, v_q) desc, effective_date desc nulls last
-                 limit 12) k), '[]'::jsonb));
-  else
-    v_out := v_out || jsonb_build_object('field_corpus', '[]'::jsonb);
-  end if;
-
-  -- 5. LIVE DATA BINDINGS — what the agent must fetch rather than remember. The binding is
-  --    knowledge; the value is not, and is never cached here.
-  v_out := v_out || jsonb_build_object('live_data_required', coalesce((
-      select jsonb_agg(jsonb_build_object('record_id', record_id, 'title', title,
-                                          'binding', structured_data))
-        from ops_knowledge
-       where record_type = 'live_data_binding' and runtime_eligible
-         and supersession_state = 'current'
-         and (scope_type = 'company' or dept_key = any(v_scope))
-       limit 12), '[]'::jsonb));
-
-  -- 6. TOOLS the agent is actually allowed to execute.
-  v_out := v_out || jsonb_build_object('tools', coalesce((
-      select jsonb_agg(jsonb_build_object('action_class', action_class, 'kind', kind,
-                                          'risk_tier', risk_tier, 'reversible', reversible,
-                                          'required_authority', required_authority,
-                                          'notifies_human', notifies_human))
-        from org_action_executor
-       where active and (department = any(v_scope) or target = p_agent_key)
-       limit 30), '[]'::jsonb));
-
-  -- collect every knowledge id the assembly actually used
-  select v_ids || coalesce(array_agg(x), '{}') into v_ids
-    from (select jsonb_array_elements(coalesce(v_out->'company_core','[]'::jsonb) ||
-                                      coalesce(v_out->'department_knowledge','[]'::jsonb) ||
-                                      coalesce(v_out->'role_knowledge','[]'::jsonb) ||
-                                      coalesce(v_out->'category_knowledge','[]'::jsonb)) ->> 'record_id' x) s;
-
-  return jsonb_build_object(
-    'identity', v_identity,
-    'task_class', p_task_class,
-    'category_key', p_category_key,
-    'company_objective', coalesce((
-      select jsonb_agg(jsonb_build_object('key', key, 'goal', goal, 'metric', metric,
-                                          'target', target_value, 'unit', unit, 'period', period,
-                                          'owner_dept', owner_dept, 'horizon', horizon))
-        from (select * from company_goals
-               where active
-               order by (owner_dept is not distinct from v_agent.department) desc,
-                        (category = 'Financial') desc, sort
-               limit 8) g), '[]'::jsonb),
-    'budget_chars', v_budget,
-    'knowledge_ids', to_jsonb(v_ids),
-    'knowledge_count', coalesce(array_length(v_ids, 1), 0),
-    'assembled_at', now()
-  ) || v_out;
-end
-$function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_agent_handoff_inbox(p_agent_key text)
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select string_agg(line, E'\n' order by created_at)
-  from (
-    select a.created_at,
-           -- Bound the WHOLE line, not its parts. Capping title and recommendation separately
-           -- still left four employees over budget because the prefix varies ("from Document
-           -- Controller" is longer than "doc_task"). 215 x 3 lines + 2 newlines = 647, inside the
-           -- 678 this inbox was trimmed to after it timed agent_brain out twice.
-           left(
-           '- #'||a.id||' ('||extract(day from now() - a.created_at)::int||'d old, '
-             ||case when a.kind = 'handoff'
-                    then 'from '||coalesce(a.detail->>'from_name', a.detail->>'from', 'a colleague')
-                    else a.kind end
-             ||case when a.kind = any(fn_agent_inbox_closable_kinds()) then '' else ', FOUNDER DECIDES — do not close' end
-             ||'): '
-             -- The TITLE was never capped, only the recommendation. With handoffs only that was
-             -- harmless; the wider kinds carry long generated titles and the block measured 821
-             -- characters for `docs` and 769 for `it` — both ABOVE the 678 this inbox was trimmed
-             -- to after it timed agent_brain out twice at ~56s. `it`'s prompt is 30,821 tokens and
-             -- its one prior success took 53,139 ms, so the margin is real and small. Capped at 80
-             -- so three lines cannot exceed roughly the budget that was proved safe.
-             ||coalesce(a.title,'(untitled)')
-             ||coalesce(' — '||a.recommendation, '')
-           , 215) as line
-      from agent_actions a
-     where coalesce(public.fn_org_agent_resolve(a.agent), a.agent)
-         = coalesce(public.fn_org_agent_resolve(p_agent_key), p_agent_key)
-       and a.status in ('pending','needs_review')
-     order by a.created_at
-     limit 3
-  ) z;
-$function$
-
-
 CREATE OR REPLACE FUNCTION public.fn_agent_inbox_closable_kinds()
  RETURNS text[]
  LANGUAGE sql
@@ -10178,46 +10354,140 @@ AS $function$
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_agent_institutional_memory(p_agent_key text, p_limit integer DEFAULT 6)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare v_dept text; v_cat text; out text := ''; r record;
-begin
-  p_agent_key := coalesce(public.fn_org_agent_resolve(p_agent_key), p_agent_key);
-  if p_agent_key is null then return ''; end if;
-
-  select department into v_dept from org_agents where agent_key = p_agent_key;
-  if p_agent_key like 'cat:%' then v_cat := replace(p_agent_key, 'cat:', ''); end if;
-
-  for r in
-    select m.kind, m.headline, m.detail, m.outcome, m.money_aed, m.category_slug, m.confidence
-    from institutional_memory m
-    where (m.visible_to is null
-           or array_length(m.visible_to,1) is null
-           or 'all' = any(m.visible_to)
-           or v_dept = any(m.visible_to)
-           or p_agent_key = any(m.visible_to))
-      and (m.category_slug is null or m.category_slug = v_cat)
-      and coalesce(m.confidence, 1) >= 0.6
-    order by coalesce(m.occurred_at, m.created_at) desc, coalesce(m.confidence,0) desc
-    limit greatest(coalesce(p_limit,6), 1)
-  loop
-    out := out || '## lesson (' || coalesce(r.kind,'note') || ')' || E'\n'
-        || coalesce(r.headline,'') || E'\n'
-        || left(coalesce(r.detail,''), 600)
-        || case when r.outcome is not null then E'\n' || 'What changed as a result: ' || left(r.outcome, 300) else '' end
-        || case when coalesce(r.money_aed,0) <> 0 then ' (AED ' || r.money_aed || ' at stake)' else '' end
-        || E'\n\n';
-  end loop;
-
-  return out;
-end; $function$
-
-
 CREATE OR REPLACE FUNCTION public.fn_agent_may_act(p_grantee_role_id text, p_action_class text, p_amount_aed numeric DEFAULT NULL::numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v jsonb := public.fn_agent_standing_grant(p_grantee_role_id, p_action_class, p_amount_aed);
+begin
+  -- REVIEW_ceoplan item 6 (LOCAL): ('marketing', 'ad_boost', null) and ('marketing', 'ad_boost', 0) returned may_act true. A
+  -- money action is refused here with ANY amount, none and zero included: only the subject-aware form commits money.
+  if public.fn_action_is_money(p_action_class) and lower(coalesce(p_action_class, '')) !~ 'refund'
+     and coalesce((v->>'may_act')::boolean, false) then
+    return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'grant', v->>'grant',
+      'reason', format('Money (%s, %s) is allowed only through the subject-aware authority check, fn_agent_may_act(seat, action, amount, subject, ask), which names the amount and commits it against the company limits (founder ledger 1696).',
+                       p_action_class, case when coalesce(p_amount_aed, 0) > 0 then 'AED ' || p_amount_aed else 'no amount named' end));
+  end if;
+  return v;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_agent_may_act(p_grantee_role_id text, p_action_class text, p_amount_aed numeric, p_subject text, p_ask jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v jsonb := public.fn_agent_standing_grant(p_grantee_role_id, p_action_class, p_amount_aed);   -- the grant as read; money is committed below
+        v_subject text := nullif(btrim(coalesce(p_subject, '')), ''); g public.ceo_grant_once; v_h bigint; h public.agent_actions;
+        a jsonb := case when jsonb_typeof(p_ask) = 'object' then p_ask else '{}'::jsonb end; v_guard text[]; v_c jsonb;
+        v_money boolean := public.fn_action_is_money(p_action_class) or coalesce(p_amount_aed, 0) > 0; v_key text; v_gates jsonb;
+begin
+  -- never through this check, whoever asks (round 4, R2)
+  if public.fn_action_is_destructive_production_change(p_action_class) then
+    return jsonb_build_object('may_act', false, 'route', 'release_path', 'asked', false,
+      'reason', 'A destructive production change (' || p_action_class || ') keeps its release path; the authority check never decides it (founder ledger 1696 as settled 15 Nov 2026).');
+  end if;
+  if public.fn_action_weakens_a_message_gate(p_action_class, a) then
+    return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false,
+      'reason', 'No seat and no CEO decision messages a person outside the consent, suppression, opt-out and inbox-placement gates, or weakens one.');
+  end if;
+  if v_money and (p_amount_aed is null or p_amount_aed <= 0) then
+    return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false,
+      'reason', 'A money action names its amount in AED (' || p_action_class || '); nothing is asked or allowed without one.');
+  end if;
+  -- every recipient the action would reach passes the existing gates, before any path answers (review 4, item 4)
+  v_gates := public.fn_authority_message_gates(p_action_class, v_subject, a);
+  if (v_gates->>'message')::boolean and (v_gates->>'recipients')::int = 0 then
+    return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false, 'gates', v_gates,
+      'reason', 'A message action (' || p_action_class || ') names its recipients (subject lead:N or email:x, or ask.email / ask.lead_id / ask.recipients), so every one of them is read against the consent, suppression, opt-out and inbox-placement gates first.');
+  end if;
+  if jsonb_array_length(v_gates->'refusals') > 0 then
+    return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false, 'gates', v_gates, 'guarded', v_gates->'refusals',
+      'reason', 'No grant, standing or single-use, and no CEO decision reaches a person the gates refuse: ' || left(array_to_string(array(select jsonb_array_elements_text(v_gates->'refusals')), '; '), 600));
+  end if;
+  -- the standing rule permits it: money still fits the company limits, and is committed now
+  if coalesce((v->>'may_act')::boolean, false) then
+    if not v_money then return v; end if;
+    v_c := public.fn_company_spend_commit(p_grantee_role_id, p_action_class, coalesce(v_subject, '-'), p_amount_aed, 'standing_grant', null);
+    if not (v_c->>'committed')::boolean then
+      return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false, 'limits', v_c,
+        'reason', 'The standing grant allows it; the company limit does not: ' || (v_c->>'why'));
+    end if;
+    return v || jsonb_build_object('committed', v_c);
+  end if;
+  if v->>'route' is distinct from 'ceo_case_decision' then return v; end if;
+  if v_subject is null then
+    return v || jsonb_build_object('asked', false, 'not_asked_because', 'no subject: a single decision is about one exact subject');
+  end if;
+  -- a single-use grant: this seat, action and subject; no amount with no amount, else an amount within the grant's (review 3,
+  -- item 1: "o.amount_aed is null or" made a grant with no amount unlimited money)
+  select o.* into g from public.ceo_grant_once o
+   where o.seat = p_grantee_role_id and o.action_class = p_action_class and o.subject = v_subject
+     and o.used_at is null and o.expires_at > now()
+     and ((o.amount_aed is null and p_amount_aed is null)
+          or (o.amount_aed is not null and p_amount_aed is not null and p_amount_aed <= o.amount_aed))
+   order by o.id limit 1 for update skip locked;
+  if found then
+    if v_money then
+      v_c := public.fn_company_spend_commit(p_grantee_role_id, p_action_class, v_subject, p_amount_aed, 'ceo_allow_once', g.id);
+      if not (v_c->>'committed')::boolean then   -- the grant stays unused: today's limit came first
+        return jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false, 'grant_once', g.id, 'limits', v_c,
+          'reason', 'The CEO allowed it once; the company limit does not, today: ' || (v_c->>'why'));
+      end if;
+    end if;
+    update public.ceo_grant_once set used_at = now() where id = g.id returning * into g;
+    return jsonb_build_object('may_act', true, 'route', 'ceo_allow_once', 'grant_once', g.id, 'handoff_id', g.handoff_id,
+      'reason', 'The CEO allowed this once for ' || v_subject || ': ' || g.reason, 'used_at', g.used_at, 'committed', v_c,
+      'gates', 'every message still passes the consent, suppression, opt-out and inbox-placement gates at send time');
+  end if;
+  v_guard := public.fn_ceo_authority_guard(p_grantee_role_id, p_action_class, p_amount_aed, a);
+  if cardinality(v_guard) > 0 then   -- a hard limit refuses it; asking the CEO could only end in a refusal
+    return v || jsonb_build_object('may_act', false, 'route', 'hard_limit', 'asked', false, 'guarded', to_jsonb(v_guard),
+      'not_asked_because', 'a company limit refuses it: ' || array_to_string(v_guard, '; '));
+  end if;
+  -- THE CEO HIMSELF (ledger 1696): his own authority, inside the same limits, with his reason on the record
+  if p_grantee_role_id = 'ceo' then
+    if length(btrim(coalesce(a->>'why', ''))) < 12 then
+      return v || jsonb_build_object('may_act', false, 'route', 'ceo_own_authority', 'asked', false, 'not_asked_because', 'the CEO decides his own action with a reason (why, 12 characters or more)');
+    end if;
+    insert into public.ceo_grant_once (seat, action_class, subject, amount_aed, reason, expires_at, used_at)
+    values ('ceo', p_action_class, v_subject, p_amount_aed, left(btrim(a->>'why'), 600), now() + interval '1 minute', now()) returning * into g;
+    if v_money then
+      v_c := public.fn_company_spend_commit('ceo', p_action_class, v_subject, p_amount_aed, 'ceo_own_authority', g.id);
+      if not (v_c->>'committed')::boolean then
+        raise exception 'fn_agent_may_act: the company limit refused the CEO''s own commitment: %', v_c->>'why';
+      end if;
+    end if;
+    return jsonb_build_object('may_act', true, 'route', 'ceo_own_authority', 'grant_once', g.id, 'committed', v_c,
+      'reason', 'The CEO decided it on his own authority (founder ledger 1696): ' || g.reason);
+  end if;
+  if not exists (select 1 from public.org_role r where r.role_id = p_grantee_role_id and r.status = 'active') then
+    return v || jsonb_build_object('asked', false, 'not_asked_because', 'only a seat of the company asks the CEO');
+  end if;
+  v_key := p_action_class || ':' || v_subject || ':' || to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM-DD');
+  begin
+    v_h := public.fn_seat_handoff(p_grantee_role_id, 'ceo', 'ceo.authority', 'ceo_grant_once', v_key,
+             jsonb_build_object('action_class', p_action_class, 'subject', v_subject, 'amount_aed', p_amount_aed,
+               'what', left(coalesce(nullif(a->>'what', ''), p_action_class || ' on ' || v_subject), 300),
+               'why', left(coalesce(a->>'why', 'not given'), 600), 'facts', coalesce(a->'facts', '{}'::jsonb),
+               'ask', a - 'what' - 'why' - 'facts', 'refusal', v->>'reason', 'asked_by', p_grantee_role_id));
+  exception when unique_violation then
+    -- review 3, item 7: a second refusal in the same instant hit agent_actions_dedupe and aborted its caller's transaction;
+    -- the hand-over the first one filed is the answer for both
+    select id into v_h from public.agent_actions
+     where kind = 'handoff' and agent = 'ceo' and target_id = 'ceo.authority:' || v_key and status <> 'failed' order by id limit 1;
+  end;
+  select * into h from public.agent_actions where id = v_h;
+  return v || jsonb_build_object('asked', v_h is not null, 'handoff_id', v_h, 'status', h.status,
+    'answer', case when h.evidence ? 'ceo_decision' then h.evidence->>'reply' end,
+    'answer_lands', 'the hand-over''s reply and your pool block (ANSWERED FOR YOU)');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_agent_standing_grant(p_grantee_role_id text, p_action_class text, p_amount_aed numeric DEFAULT NULL::numeric)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -10229,167 +10499,15 @@ begin
    where grantee_role_id = p_grantee_role_id and action_class = p_action_class and active
      and (expires_at is null or expires_at > now())
    order by issued_at desc limit 1;
-
   if not found then
-    -- NOT a founder question. The constitution is explicit that an uncovered action goes to the CEO.
     return jsonb_build_object('may_act', false, 'route', 'ceo_case_decision',
       'reason', format('No current standing grant covers %L for %L. This needs a scoped CEO decision -- not a founder approval, which does not exist.', p_action_class, p_grantee_role_id));
   end if;
-
   if g.max_amount_aed is not null and p_amount_aed is not null and p_amount_aed > g.max_amount_aed then
     return jsonb_build_object('may_act', false, 'route', 'ceo_case_decision',
       'reason', format('AED %s exceeds the standing limit of AED %s on %L.', p_amount_aed, g.max_amount_aed, g.grant_key));
   end if;
-
-  return jsonb_build_object('may_act', true, 'grant', g.grant_key, 'scope', g.scope_note,
-    'limit', g.limit_note);
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_agent_silence_watch()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare r record; n int:=0; f int:=0; g int:=0; nr int:=0; v_email text; v_run bigint;
-begin
-  insert into agent_runs(agent, started_at) values ('agent_silence_watch', clock_timestamp()) returning id into v_run;
-
-  select to_email into v_email from notifications
-   where type='founder_brief' and to_email is not null order by created_at desc limit 1;
-
-  insert into cron_job_seen (jobid, jobname, schedule)
-  select j.jobid, j.jobname, j.schedule from cron.job j where j.active
-  on conflict (jobid) do update set last_seen = now(), jobname = excluded.jobname, schedule = excluded.schedule;
-
-  -- Record successes BEFORE evaluating, so they survive the 14-day history prune.
-  update cron_job_seen s
-     set last_success = h.last_ok
-    from (select jobid, max(start_time) as last_ok
-            from cron.job_run_details where status='succeeded' group by jobid) h
-   where h.jobid = s.jobid
-     and (s.last_success is null or s.last_success < h.last_ok);
-
-  for r in
-    -- ONE AGGREGATE, NOT THREE CORRELATED SUBQUERIES PER JOB. This loop used to ask
-    -- cron.job_run_details three separate questions for each of 165 active jobs against an 80 MB
-    -- heap with no usable index, and on 11 Aug 2026 it began exceeding the statement timeout and
-    -- stopped watching anything at all. A watchdog that dies silently is worse than no watchdog:
-    -- fn_agent_silence_watch is the routine that would have reported its own absence.
-    with h as (
-      select jobid,
-             count(*)                                                        as history_rows,
-             max(start_time) filter (where status='succeeded')               as last_ok_live,
-             count(*) filter (where status='failed'
-                              and start_time > now() - interval '24 hours')  as fails_24h
-        from cron.job_run_details
-       group by jobid)
-    select j.jobid, j.jobname,
-           case when split_part(j.schedule,' ',5) <> '*' then 336
-                when split_part(j.schedule,' ',3) <> '*' then 1440
-                when split_part(j.schedule,' ',2) =  '*' then 6
-                else 72 end as thresh_h,
-           coalesce(h.history_rows, 0) as history_rows,
-           greatest(h.last_ok_live, s.last_success) as last_ok,
-           coalesce(h.fails_24h, 0) as fails_24h,
-           s.first_seen,
-           s.last_success as stored_ok
-      from cron.job j
-      left join h on h.jobid = j.jobid
-      left join cron_job_seen s on s.jobid = j.jobid
-     where j.active
-  loop
-    -- 9 SEP 2026 -- PHASE MACHINERY REMOVED, and this one loses a little accuracy, said plainly.
-    -- The guard here read the kernel cron wrapper table (its wrapped_at column) as an ACTIVATION
-    -- FLOOR: a job put back on today, whose last success predates the 16 Aug stand-down, is not
-    -- silent. Without a floor this watch paged the founder about 15 such jobs in one day (3 Sep
-    -- 2026). That table is deleted in this sweep and nothing else in the database records when a
-    -- cron job was re-enabled, so the floor is rebuilt from the one durable fact this routine
-    -- already keeps for itself: cron_job_seen.first_seen, the moment this watch first saw the job.
-    -- It is the same floor the never-run branch below already applies.
-    --
-    -- WHAT THIS NO LONGER COVERS, so nobody is surprised in a year: a job registered long ago,
-    -- disabled, then re-enabled today keeps its OLD first_seen, so it can page once as silent
-    -- before its next success. Pages are deduped per silence episode (job, last_success), so that
-    -- is one alert per such job, not a daily repeat. If it ever becomes noisy the fix is a
-    -- re-activation column on cron_job_seen -- not a resurrected phase table.
-    if r.first_seen is not null and r.first_seen > now() - (r.thresh_h||' hours')::interval then
-      g := g + 1;
-      continue;
-    end if;
-    -- Never-run: only when there is NO history AND we have never recorded a success.
-    if r.history_rows = 0 and r.stored_ok is null then
-      if r.first_seen is not null and r.first_seen < now() - (r.thresh_h||' hours')::interval then
-        if not exists (select 1 from founder_alerts where event='cron_never_ran'
-                        and detail like '%"'||r.jobname||'"%'
-                        and created_at > now() - interval '24 hours') then
-          insert into founder_alerts(level,event,detail,channel)
-          values ('high','cron_never_ran', jsonb_build_object(
-            'job', r.jobname,
-            'first_seen', r.first_seen::text,
-            'known_for_hours', round(extract(epoch from (now()-r.first_seen))/3600),
-            'expected_within_hours', r.thresh_h)::text, 'email');
-          -- 6 SEP 2026: routed to the IT operations engineer as one org_task per job, never emailed
-          -- (founder_mail_policy.agent_silence); this watcher's own founder_alerts row above is its ledger.
-          perform public.fn_founder_mail_route('agent_silence', 'Scheduled job has never run: '||r.jobname,
-              'Job "'||r.jobname||'" is active but has no run history at all. It has been registered since '||
-              r.first_seen::text||' and should have run at least every '||r.thresh_h||' hours. It is likely misregistered.', 'high');
-          nr := nr + 1;
-        end if;
-      else
-        g := g + 1;
-      end if;
-      continue;
-    end if;
-
-    if r.last_ok is null or r.last_ok < now() - (r.thresh_h||' hours')::interval then
-      -- ONCE PER SILENCE EPISODE (3 Sep 2026): the episode is (job, last_success). It is paged the
-      -- first time it is seen and never again until the job succeeds again — the 24-hour dedupe
-      -- this replaced re-paged every silent job every day.
-      if not exists (select 1 from founder_alerts where event='cron_silent'
-                      and detail like '%"job": "'||r.jobname||'"%'
-                      and detail like '%"last_success": "'||coalesce(r.last_ok::text,'no success on record')||'"%') then
-        insert into founder_alerts(level,event,detail,channel)
-        values ('high','cron_silent', jsonb_build_object(
-          'job',r.jobname,'last_success',coalesce(r.last_ok::text,'no success on record'),
-          'silent_hours',round(extract(epoch from (now()-r.last_ok))/3600),
-          'expected_within_hours',r.thresh_h)::text,'email');
-        perform public.fn_founder_mail_route('agent_silence', 'Scheduled job stopped: '||r.jobname,
-            'Job "'||r.jobname||'" last succeeded '||coalesce(r.last_ok::text,'unknown')||
-            '. Expected at least every '||r.thresh_h||' hours.', 'high');
-        n := n + 1;
-      end if;
-    end if;
-
-    if r.fails_24h > 0 then
-      if not exists (select 1 from founder_alerts where event='cron_failing'
-                      and detail like '%"'||r.jobname||'"%'
-                      and created_at > now() - interval '24 hours') then
-        insert into founder_alerts(level,event,detail,channel)
-        values ('high','cron_failing',
-          jsonb_build_object('job',r.jobname,'failures_24h',r.fails_24h,
-                             'last_success',coalesce(r.last_ok::text,'unknown'))::text,'email');
-        perform public.fn_founder_mail_route('agent_silence', 'Scheduled job failing: '||r.jobname,
-            'Job "'||r.jobname||'" has failed '||r.fails_24h||' time(s) in the last 24 hours. Last success: '||
-            coalesce(r.last_ok::text,'unknown')||'. Check cron.job_run_details for the error text.', 'high');
-        f := f + 1;
-      end if;
-    end if;
-  end loop;
-
-  update agent_runs
-     set finished_at=clock_timestamp(), status='ok',
-         counts=jsonb_build_object('active_jobs',(select count(*) from cron.job where active),
-                                   'in_grace',g,'silent',n,'failing',f,'never_ran',nr)
-   where id=v_run;
-
-  return jsonb_build_object('ran_at',now(),
-    'active_jobs',(select count(*) from cron.job where active),
-    'in_grace',g,'silent_alerts',n,'failing_alerts',f,'never_ran_alerts',nr);
-exception when others then
-  update agent_runs set finished_at=clock_timestamp(), status='error', note=left(sqlerrm,500) where id=v_run;
-  raise;
+  return jsonb_build_object('may_act', true, 'grant', g.grant_key, 'scope', g.scope_note, 'limit', g.limit_note);
 end $function$
 
 
@@ -10422,40 +10540,6 @@ AS $function$
          or me.role_ids && t.authorised_roles)
   order by t.kind, t.tool_id;
 $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_agents_board()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_catalog'
-AS $function$
-declare out jsonb;
-begin
-  with runs as (
-    select agent, count(*) filter (where started_at > now() - interval '24 hours') as runs24,
-           count(*) filter (where started_at > now() - interval '24 hours' and status in ('error','failed')) as fails24,
-           max(started_at) as last_run, (array_agg(status order by started_at desc))[1] as last_status
-    from agent_runs group by agent
-  ), everyone as (
-    select a.agent_key, coalesce(nullif(trim(a.department),''),'General') as department, a.role, a.kind, coalesce(a.active,true) as active,
-      coalesce(r.runs24,0) as runs24, coalesce(r.fails24,0) as fails24, r.last_run, r.last_status
-    from org_agents a left join runs r on r.agent = a.agent_key
-  ), base as (select * from everyone where active),
-  dc as (select department, count(*) c, sum(runs24) rs from base group by department)
-  select jsonb_build_object(
-    'total',(select count(*) from base),
-    'parked_total',(select count(*) from everyone where not active),
-    'runs24',(select coalesce(sum(runs24),0) from base),
-    'departments',(select coalesce(jsonb_agg(jsonb_build_object('key',d.department,'label',d.department,'count',d.c,'runs',d.rs,
-        'cards',(select jsonb_agg(jsonb_build_object('id',b.agent_key,'agent_key',b.agent_key,'role',b.role,'kind',b.kind,'active',b.active,'runs24',b.runs24,'fails24',b.fails24,'last_status',b.last_status,'last_run',b.last_run) order by b.runs24 desc, b.agent_key) from base b where b.department=d.department))
-        order by d.rs desc nulls last, d.department),'[]'::jsonb) from dc d),
-    'rows',(select coalesce(jsonb_agg(jsonb_build_object('id',b.agent_key,'agent_key',b.agent_key,'department',b.department,'role',b.role,'kind',b.kind,'active',b.active,'runs24',b.runs24,'fails24',b.fails24,'last_status',b.last_status,'last_run',b.last_run) order by b.runs24 desc, b.agent_key),'[]'::jsonb) from base b),
-    -- Parked personas: greyed in the UI, labelled "parked", never "error". No run figures either —
-    -- a persona that is not on the roster has no run rate, only a history.
-    'parked',(select coalesce(jsonb_agg(jsonb_build_object('id',e.agent_key,'agent_key',e.agent_key,'department',e.department,'role',e.role,'kind',e.kind,'active',false,'runs24',0,'fails24',0,'last_status',null,'last_run',e.last_run) order by e.department, e.agent_key),'[]'::jsonb) from everyone e where not e.active)
-  ) into out; return out;
-end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_ai_confidence_prior(p_agent_key text, p_task_class text)
@@ -10495,12 +10579,53 @@ AS $function$
 declare v_tag text;
 begin
   v_tag := coalesce(new.e2e_run_tag, public.fn_e2e_run_tag_current());
-  if v_tag is not null and not coalesce(public.fn_e2e_run_tag_open(v_tag), false) then v_tag := null; end if;
+  -- an OPEN window of that run, whether or not it allows models (a load window never does): 19 Nov 2026
+  if v_tag is not null and not (v_tag ~ '^[a-z0-9]{4,16}$' and exists (
+       select 1 from public.rehearsal_window w
+        where w.run_tag = 'qd_run:' || v_tag and w.ended_at is null and w.expires_at > now())) then
+    v_tag := null;
+  end if;
   new.e2e_run_tag := v_tag;
   return new;
 exception when others then
   new.e2e_run_tag := null;   -- the cost record is never lost to a malformed header
   return new;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_ai_cost_log_keeps_test_spend()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx  numeric;
+  v_usd numeric;
+begin
+  if old.e2e_run_tag is null then return old; end if;
+  select coalesce(max(num_value), 3.6725) into v_fx from public.gl_settings where key = 'usd_to_aed';
+  -- priced exactly as v_openrouter_call_log prices a call: free when no model or cached, the provider's figure when reported,
+  -- else the rate card, else UNKNOWN (counted in unpriced_calls, not in the money)
+  v_usd := case when old.model_used = 'none' or old.cached then 0
+                when old.cost_usd_reported is not null then old.cost_usd_reported
+                when coalesce(old.cost_aed, 0) > 0 then round(old.cost_aed / v_fx, 6)
+                else null end;
+  insert into public.ai_test_spend_day as t
+    (day, e2e_run_tag, fn, model_used, calls, priced_calls, unpriced_calls, cost_usd, cost_aed,
+     prompt_tokens, output_tokens, generation_ids, first_call_at, last_call_at)
+  values ((old.occurred_at at time zone 'Asia/Dubai')::date, old.e2e_run_tag, coalesce(old.fn, '(none)'), old.model_used,
+          1, case when v_usd is not null then 1 else 0 end, case when v_usd is null then 1 else 0 end,
+          coalesce(v_usd, 0), coalesce(v_usd, 0) * v_fx,
+          coalesce(old.prompt_tokens, 0), coalesce(old.output_tokens, 0),
+          case when old.generation_id is not null then 1 else 0 end, old.occurred_at, old.occurred_at)
+  on conflict (day, e2e_run_tag, fn, model_used) do update set
+    calls = t.calls + 1, priced_calls = t.priced_calls + excluded.priced_calls, unpriced_calls = t.unpriced_calls + excluded.unpriced_calls,
+    cost_usd = t.cost_usd + excluded.cost_usd, cost_aed = t.cost_aed + excluded.cost_aed,
+    prompt_tokens = t.prompt_tokens + excluded.prompt_tokens, output_tokens = t.output_tokens + excluded.output_tokens,
+    generation_ids = t.generation_ids + excluded.generation_ids,
+    first_call_at = least(t.first_call_at, excluded.first_call_at), last_call_at = greatest(t.last_call_at, excluded.last_call_at);
+  return old;
 end $function$
 
 
@@ -10519,126 +10644,6 @@ begin
   end if;
   return null;
 end $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_ai_quality_watch()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare v_regs int:=0; v_spikes int:=0; v_detail jsonb; v_open int; v_owner text; v_t0 timestamptz := now();
-begin
-  -- ONE ROW PER AGENT PER NIGHT. Resolved to the canonical key here rather than left to the BEFORE
-  -- INSERT trigger, because the trigger fires per row and therefore turns N raw agents into N rows
-  -- that all claim the same identity. The rate is recomputed from the underlying counts, never
-  -- averaged from the per-row percentages.
-  insert into public.ai_quality_snapshots(agent, override_pct, actions_30d)
-  select k.agent,
-         round(100.0 * sum(v.rejected_30d)::numeric / nullif(sum(v.actions_30d), 0), 1),
-         sum(v.actions_30d)::int
-    from public.v_ai_agent_health v
-    cross join lateral (select case
-             when exists (select 1 from public.org_agents o where o.agent_key = v.agent and o.active)
-               then v.agent
-             else coalesce(public.fn_org_agent_resolve(v.agent), v.agent)
-           end as agent) k
-   where v.override_pct is not null
-   group by k.agent
-  having sum(v.actions_30d) > 0;
-
-  with ranked as (
-    select prompt_key, score, created_at,
-           row_number() over(partition by prompt_key order by created_at desc) rn
-    from public.prompt_eval_runs
-  ),
-  reg as (
-    select c.prompt_key, c.score cur, p.score prev
-    from ranked c join ranked p on p.prompt_key=c.prompt_key and p.rn=2
-    where c.rn=1 and (c.score < p.score - 5 or c.score < 70)
-  ),
-  ins as (
-    insert into public.security_events(kind,severity,source,subject,detail)
-    select 'eval_regression', case when cur<70 then 'high' else 'medium' end, 'ai_quality_watch', prompt_key,
-           jsonb_build_object('current',cur,'previous',prev)
-    from reg returning 1
-  )
-  select count(*) into v_regs from ins;
-
-  with cur as (
-    -- Same resolution rule as the insert above, so `cur` and `hist` speak one vocabulary. Before
-    -- this, 17 of 52 agents carried a raw name here and a canonical one in the snapshot, and the
-    -- join below could not match them at all.
-    select k.agent,
-           round(100.0 * sum(v.rejected_30d)::numeric / nullif(sum(v.actions_30d), 0), 1) as override_pct,
-           sum(v.actions_30d)::int as actions_30d
-      from public.v_ai_agent_health v
-      cross join lateral (select case
-               when exists (select 1 from public.org_agents o where o.agent_key = v.agent and o.active)
-                 then v.agent
-               else coalesce(public.fn_org_agent_resolve(v.agent), v.agent)
-             end as agent) k
-     where v.override_pct is not null
-     group by k.agent
-    having sum(v.actions_30d) >= 5
-       and k.agent not in ('security','onboarding','email')
-  ),
-  hist as (
-    -- Weighted by actions, not a flat mean of percentages: the historical rows still contain the
-    -- pre-fix duplicates, and a flat avg lets an agent with one action in a month move the trailing
-    -- average as much as one with a hundred and sixty.
-    select agent,
-           sum(override_pct * greatest(actions_30d, 1))::numeric / nullif(sum(greatest(actions_30d, 1)), 0) as avg_prev,
-           count(*) n
-    from public.ai_quality_snapshots where at < now()-interval '12 hours' group by agent
-  ),
-  spike as (
-    select c.agent, c.override_pct, round(h.avg_prev,1) avg_prev
-    from cur c join hist h on h.agent=c.agent
-    where h.n>=1 and c.override_pct > coalesce(h.avg_prev,0)+20
-  ),
-  ins2 as (
-    insert into public.security_events(kind,severity,source,subject,detail)
-    select 'override_spike','medium','ai_quality_watch', agent,
-           jsonb_build_object('override_pct',override_pct,'trailing_avg',avg_prev)
-    from spike returning 1
-  )
-  select count(*) into v_spikes from ins2;
-
-  v_detail := jsonb_build_object('eval_regressions',v_regs,'override_spikes',v_spikes);
-
-  -- Added 10 Aug 2026: this routine has detected quality falling since it was written and never
-  -- emitted an event, so nothing downstream could react to it.
-  if v_regs + v_spikes > 0 then
-    perform fn_emit('ai.confidence_dropped',
-                    case when se.kind='eval_regression' then 'prompt' else 'agent' end,
-                    se.subject, 'ai_quality_watch',
-                    se.detail || jsonb_build_object('finding', se.kind, 'severity', se.severity))
-       from public.security_events se
-      where se.source='ai_quality_watch' and se.kind in ('eval_regression','override_spike')
-        and se.created_at >= v_t0;
-  end if;
-
-  if v_regs+v_spikes > 0 then
-    select count(*) into v_open from public.agent_actions
-      where kind='ai_quality_alert' and coalesce(status,'') in ('pending','needs_review')
-        and created_at > now()-interval '24 hours';
-    if v_open = 0 then
-      insert into public.agent_actions(agent,kind,status,risk,title,recommendation,target_table,detail)
-      values('ai_trainer','ai_quality_alert','pending','medium',
-        'AI quality alert: '||v_regs||' eval regression(s), '||v_spikes||' override spike(s)',
-        'Open the AI Observability dashboard and review security_events of kind eval_regression / override_spike. Consider rolling back the regressed prompt version, or investigating why a human-facing agent''s suggestions are being rejected.',
-        'security_events', v_detail);
-      select split_part(coalesce(value,'management@quotesdone.com'),',',1) into v_owner
-        from public.app_secrets where key='admin_emails';
-      insert into public.notifications(type,to_email,to_role,channel,subject,body,status)
-      values('ai_quality_alert', v_owner,'admin','email','QuotesDone: AI quality alert',
-        'The AI quality watch flagged '||v_regs||' eval regression(s) and '||v_spikes||' override spike(s). Open the AI Observability dashboard and check security_events (kind eval_regression / override_spike).','queued');
-    end if;
-  end if;
-  return v_detail;
-end
-$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_ai_route(p_task_class text DEFAULT NULL::text, p_dept_key text DEFAULT NULL::text, p_confidence numeric DEFAULT NULL::numeric, p_fn text DEFAULT NULL::text, p_escalate boolean DEFAULT false, p_require_caps text[] DEFAULT NULL::text[], p_agent_key text DEFAULT NULL::text)
@@ -11840,6 +11845,61 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_authority_message_gates(p_action_class text, p_subject text, p_ask jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a jsonb := case when jsonb_typeof(p_ask) = 'object' then p_ask else '{}'::jsonb end; r record; v_out text[] := '{}'; v_n int := 0;
+        v_cls text := lower(coalesce(p_action_class, '')); v_subj text := btrim(coalesce(p_subject, '')); v_ch text; v_lead bigint; v_tail text;
+        v_rcpt jsonb := case when jsonb_typeof(a->'recipients') = 'array' then a->'recipients' else '[]'::jsonb end;
+begin
+  v_ch := lower(coalesce(a->>'channel', a->'facts'->>'channel',
+            case when v_cls ~ '(whats|(^|[^a-z])wa([^a-z]|$))' or v_subj ~* '^(wa|whatsapp):' then 'whatsapp'
+                 when v_cls ~ '(^|[^a-z])sms' or v_subj ~* '^sms:' then 'sms'
+                 else 'email' end));
+  for r in
+    with raw as (
+      select btrim(v) as v, null::text as lead from (values (a->>'email'), (a->>'to'), (a->>'phone'), (a->>'whatsapp'), (a->>'recipient'),
+                                     (a->'facts'->>'email'), (a->'facts'->>'to'), (a->'facts'->>'phone'), (a->'facts'->>'recipient')) t(v)
+      union all
+      select btrim(coalesce(e->>'email', e->>'to', e->>'phone', case when jsonb_typeof(e) = 'string' then e #>> '{}' end)), e->>'lead_id'
+        from jsonb_array_elements(v_rcpt) e
+      union all
+      select btrim(substring(v_subj from '(?i)^(?:email|mailto|wa|whatsapp|phone|tel|sms):(.+)$')), substring(v_subj from '(?i)^(?:lead|supplier):(\d+)$')
+      union all
+      select null, a->>'lead_id' union all select null, a->'facts'->>'lead_id')
+    select distinct
+           case when v ~ '@' then lower(v) end as email,
+           case when v !~ '@' and v ~ '^\+?[0-9 ().-]+$' and length(regexp_replace(v, '[^0-9]', '', 'g')) >= 7 then regexp_replace(v, '[^0-9]', '', 'g') end as phone,
+           case when v is not null and v <> '' and v !~ '@' and not (v ~ '^\+?[0-9 ().-]+$' and length(regexp_replace(v, '[^0-9]', '', 'g')) >= 7) then left(v, 60) end as unknown,
+           case when btrim(lead) ~ '^\d{1,18}$' then btrim(lead)::bigint end as lead,
+           (btrim(coalesce(lead, '')) <> '' and btrim(lead) !~ '^\d{1,18}$') as bad_lead
+      from raw
+     where coalesce(v, '') <> '' or coalesce(btrim(lead), '') <> ''
+  loop
+    v_n := v_n + 1;
+    if r.unknown is not null or r.bad_lead then
+      v_out := v_out || ('message gate: a recipient that is neither an address, a number nor a lead id cannot be checked (' || coalesce(r.unknown, 'lead_id') || ')');
+      continue;
+    end if;
+    v_lead := r.lead;
+    if r.phone is not null and v_lead is null then
+      v_tail := right(r.phone, 9);
+      select l.id into v_lead from public.leads l
+       where right(regexp_replace(coalesce(l.phone, ''), '[^0-9]', '', 'g'), 9) = v_tail
+          or right(regexp_replace(coalesce(l.whatsapp_phone, ''), '[^0-9]', '', 'g'), 9) = v_tail
+       order by l.id limit 1;
+    end if;
+    v_out := v_out || coalesce((select array_agg('message gate: ' || g || ' (' || coalesce(r.email, case when r.phone is not null then 'number ending ' || right(r.phone, 4) end, 'lead ' || r.lead) || ')')
+                                  from unnest(public.fn_company_message_gates(v_ch, r.email, v_lead)) g), '{}'::text[]);
+    -- a number with no lead, on e-mail, has no address to read: refused by "no e-mail address" above; on WhatsApp, no opt-in
+  end loop;
+  return jsonb_build_object('message', public.fn_action_is_message(p_action_class), 'channel', v_ch, 'recipients', v_n, 'refusals', to_jsonb(v_out));
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_authority_rank(p text)
  RETURNS integer
  LANGUAGE sql
@@ -11851,6 +11911,47 @@ AS $function$
   select case p when 'advisory' then 0 when 'gated' then 1 when 'supervised' then 2
                 when 'autonomous' then 3 else 3 end;   -- unknown tier ranks highest: fail closed
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_authors_close_reviewed_deliberations()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r record; n_closed int := 0; n_back int := 0; v_err jsonb := '[]'::jsonb; v_rule text; v_h bigint;
+begin
+  for r in select d.id as did, d.author_seat, a.id as hid, t.task_id, t.state, t.closed_at,
+                  (select x.verdict from public.seat_deliberation_turn x where x.deliberation_id = d.id and x.phase = 'compare'
+                    order by x.round desc, x.id desc limit 1) as verdict
+             from public.agent_actions a
+             join public.seat_deliberation d on d.id = (case when a.detail->>'subject_id' ~ '^[0-9]+$' then (a.detail->>'subject_id')::bigint end)
+             left join public.ceo_task t on d.subject_table = 'ceo_task' and t.task_id = (case when d.subject_id ~ '^[0-9]+$' then d.subject_id::bigint end)
+            where a.kind = 'handoff' and a.status = 'pending' and a.detail->>'type' = 'deliberation.review'
+              and a.detail ? 'replied_at' and d.author_seat <> 'ceo'
+              and d.status in ('reviewed', 'no_independent_reviewer')
+              and not coalesce((a.detail->>'demo')::boolean, false)
+            order by a.id limit 50 loop
+    begin
+      if lower(coalesce(r.verdict, '')) in ('agree', 'agreed', 'approve', 'approved') and r.state = 'done' then
+        v_rule := 'the reviewer agreed and the ceo_task ' || r.task_id || ' it deliberated is done';
+        perform public.fn_seat_deliberation_close(r.did, r.author_seat, 'Review agreed; closed because ' || v_rule || '.');
+        perform set_config('qd.handoff_closer', '', true);
+        insert into public.originator_close_record (seat, handoff_id, handoff_type, rule, reading)
+        values (r.author_seat, r.hid, 'deliberation.review', v_rule, jsonb_build_object('deliberation_id', r.did, 'verdict', r.verdict, 'task_id', r.task_id));
+        n_closed := n_closed + 1;
+      elsif lower(coalesce(r.verdict, '')) in ('revise', 'reject') then
+        v_h := public.fn_seat_handoff('ceo', r.author_seat, 'deliberation.rework', 'seat_deliberation', r.did::text,
+          jsonb_build_object('deliberation_id', r.did, 'verdict', r.verdict, 'review_handoff_id', r.hid,
+                             'due_at', now() + interval '3 days', 'task_id', r.task_id));
+        if v_h is not null then n_back := n_back + 1; end if;
+      end if;
+    exception when others then
+      v_err := v_err || jsonb_build_object('handoff', r.hid, 'error', left(sqlerrm, 300));
+    end;
+  end loop;
+  return jsonb_build_object('closed', n_closed, 'returned_to_author', n_back, 'errors', v_err);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_autonomy_control_guard()
@@ -13111,7 +13212,7 @@ begin
   if e in ('customer','buyer') then
     select to_jsonb(c) into v from public.customers c where c.id::text=k or lower(c.email)=lower(k) or c.phone=k limit 1;
   elsif e in ('supplier','lead','vendor') then
-    select to_jsonb(l) into v from public.leads l where l.id::text=k or lower(l.email)=lower(k) or l.company_name ilike k or l.phone=k limit 1;
+    select to_jsonb(l) into v from public.leads l where l.id::text=k or lower(l.email)=lower(k) or lower(btrim(l.company_name)) = lower(k) or l.phone=k limit 1;
   elsif e in ('inquiry','rfq','request') then
     select to_jsonb(i) into v from public.inquiries i where i.id::text=k limit 1;
   elsif e in ('quote','quotation','offer') then

@@ -19,7 +19,7 @@ not he says the word. Open every attached file before starting.
 **"Confirmed" requires:** every requirement enumerated and individually checked; proved by EXECUTION
 in the same session, not by "it applied cleanly"; CI green on the pushed commit (since 26 Oct 2026
 GitHub Actions is off, so this means the local gate, `npm run gate` (PR #1597), on that commit, exit 0,
-recorded in the PR — see [[ci-runs-locally-ubicloud-stopped]]);
+recorded in the PR — see [[github-actions-is-on]]);
 deployed to the repo and the one Supabase project and read back; and nothing quietly reclassified as
 out of scope.
 

@@ -86,6 +86,9 @@ function load() {
   const fnNames = readdirSync(join(REPO, 'supabase/functions'), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('_')).map((d) => d.name).join(',');
   const sd = psql(['-q', '-v', 'ON_ERROR_STOP=1', '-v', `fn_names=${fnNames}`, '-f', '-'], '-- @@ SEEDS' + seeds);
   if (sd.status !== 0) { say(`the seeds failed: ${sd.stderr}`); process.exit(1); }
+  // who may execute what, as production has it (the mirror carries no grants): scripts/db/local_function_grants.sql
+  const gr = psql(['-q', '-v', 'ON_ERROR_STOP=1', '-f', join(REPO, 'scripts/db/local_function_grants.sql')]);
+  if (gr.status !== 0) { say(`the routine grants failed: ${gr.stderr}`); process.exit(1); }
   const count = (q) => one(q);
   say(`loaded in ${Math.round((Date.now() - t0) / 1000)} s: ${count("select count(*) from pg_tables where schemaname='public'")} tables, `
     + `${count("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'")} routines, `

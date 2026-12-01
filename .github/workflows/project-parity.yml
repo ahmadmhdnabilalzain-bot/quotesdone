@@ -35,16 +35,14 @@ concurrency:
   group: repo-and-database-agree-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # pull_request:
-  #   types: [opened, synchronize, reopened, labeled]
-  # push:
-  #   branches: [main]
-  # schedule:
-    # - cron: '41 5 * * *'
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 5 * * *'
   workflow_dispatch:
 
 # Deno reads only the npm: specifiers the edge functions import, never the Next.js app's package.json: with
@@ -70,6 +68,8 @@ jobs:
   # 9 SEP 2026 — the component registry itself is gone, dropped with Phases A-D. Both the mirror
   # and the production check that replaced it are retired; there is no component registry left to
   # own anything.
+  # EVERY STEP RUNS EVEN IF AN EARLIER ONE FAILED (`!cancelled()`, 1 Dec 2026): a job stops at its first red step by default, which hid every step
+  # after it, so each fix revealed the next one run later. The job still fails when any step fails; one run now lists all of them.
   parity:
     name: the database is running what this repository says
     runs-on: ubuntu-latest
@@ -84,7 +84,21 @@ jobs:
         with:
           node-version: '22'
       # No npm install: every check here uses fetch and node:fs only.
+      # THE LOCAL DATABASE THE REHEARSALS RUN ON (it_engineer, 1 Dec 2026). Since 13 Nov a rolled-back rehearsal runs on a local Postgres 16
+      # built from the schema mirror, never on production (docs/runbooks/local-database.md; rehearsals on production held live requests).
+      # The Ubuntu 26.04 runner has no Postgres 16, so scripts/ci/install_postgres16.sh adds it; no Docker, no extension, no row data, nothing in it can reach a person. The workflow was last run
+      # before that rule, so it never started one.
+      - name: Start the local database for rehearsals
+        run: |
+          bash scripts/ci/install_postgres16.sh
+          node scripts/db/local_pg16.mjs start
+          echo "QD_LOCAL_DB_URL=$(node scripts/db/local_pg16.mjs url)" >> "$GITHUB_ENV"
+      - name: Copy the routing and policy tables from production into it (read-only on production)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/db/local_seed_routing_from_production.mjs
       - name: A forwarded receipt is booked or owned by finance, never waiting on the founder
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node --test scripts/checks/receipts_never_wait_on_the_founder.test.mjs
@@ -92,28 +106,26 @@ jobs:
       # remembered: it reads the live deployment list, so it needs this job's token. Measured that day:
       # 2 deployed functions with no owner and 11 owner rows for functions that are not deployed.
       - name: Every deployed function has exactly one owner, and every owner row has a function
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/every_deployed_function_has_an_owner.mjs
       - name: Complaints, short quotes, reveals and support replies each run on a clock (rolled-back rehearsal)
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node --test scripts/checks/every_duty_has_an_owner_and_a_clock.test.mjs
       # 29 SEP 2026 (marketing) — #1114 added three model classes on the old routes after the matrix merged, and the
       # matrix probe only ran by hand. Every active model class must have a seat and its route in the probe.
       - name: Every model class has a seat and a route in the founder's model matrix
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           MATRIX_REQUIRE_LIVE: '1'
         run: node --test scripts/checks/every_model_class_is_on_the_founders_matrix.test.mjs
-      # 5 OCT 2026 (it_engineer, follow-up 28) — the registry follows the catalogue by a daily sync. This asserts the
-      # sync is FRESH (succeeded < 36 h ago, nothing held open) and replays its rule on synthetic rows; it no longer
-      # fails on a provider price move the sync is allowed to apply by itself.
-      - name: The model catalogue sync is fresh and its rule holds
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          REGISTRY_SYNC_REQUIRE_LIVE: '1'
-        run: node --test scripts/checks/the_registry_prices_are_the_catalogue_s_prices.test.mjs
+      # 1 DEC 2026: the step that asserted the model catalogue sync is fresh is gone with its subject. OpenRouter was cancelled, the sync
+      # (fn_model_catalogue_sync) was dropped (the_openrouter_only_routines_are_dropped_because_the_account_is_cancelled.sql), and Anthropic's prices are
+      # in model_rate by hand; the check is retired to scripts/checks/retired/.
       # 3 NOV 2026 (it_engineer) — A PULL REQUEST IS NOT RED FOR WHAT ITS OWN MERGE APPLIES. A merged MANIFEST line
       # applies itself (apply-on-merge.yml), so the routines of a PR's own new lines are not live until it merges, and
       # the step below went red on every database PR (~10 human overrides on 3 Nov). This runs apply_sql's own guards
@@ -122,13 +134,14 @@ jobs:
       # sets a finding aside only when its file is one of them and the read-back IS the canonical body
       # (scripts/lib/applies_at_merge.mjs). A PR with no new MANIFEST line sends nothing. Push and dispatch: no step.
       - name: This pull request's new MANIFEST lines, rehearsed as the merge will apply them (rolled back)
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request') }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           QD_REPLAY_ON_PRODUCTION: '1'   # explicit: every replay is cut at 5 s (scripts/lib/replay_guard.mjs)
         run: node scripts/ci/rehearse_this_prs_manifest_lines.mjs "$BASE_SHA" "$RUNNER_TEMP/applies_at_merge.json"
       - name: One canonical file per routine, and it is what is deployed
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           QD_REQUIRE_GIT_HISTORY: '1'   # this job checks out full history, so an undatable pending note is a finding
@@ -140,7 +153,7 @@ jobs:
       # function lacks what main's source carries (a deploy from a branch, or main never deployed).
       # Daily and on demand only: a drift already on production must not red every unrelated PR.
       - name: Every deployed edge function runs what main says
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/verify_deploy_parity.mjs --all
@@ -152,6 +165,7 @@ jobs:
       # not carry the kernel_adapter_failure objects at all. A parity check that cannot block a
       # merge is a report, not a gate.
       - name: The schema export matches the committed schema
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/export_from_either_source_is_identical.mjs
@@ -163,6 +177,7 @@ jobs:
       # not in the checks job for the reason stated above: the advisors are readable only with the
       # management token, and a check that cannot reach its subject reports a green over nothing.
       - name: No NEW Supabase security advisor finding since the baseline
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/checks/security_advisors_match_the_baseline.mjs --refresh
@@ -173,6 +188,7 @@ jobs:
       # and must go red, because a detector reporting "no attack" against a log it never reached is
       # indistinguishable from one that is switched off. The findings are recorded either way.
       - name: The edge logs show no attack pattern (and the log is actually readable)
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |

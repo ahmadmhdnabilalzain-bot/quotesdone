@@ -40,4 +40,4 @@ metadata:
 - CRON_SECRET in Vercel.
 - Remove the extra Mail.Read, Mail.ReadBasic and Mail.ReadBasic.All grants on the QuotesDone mailer app.
 
-**Rulings this session:** see [[ready-means-every-gate-measured]] and [[ci-runs-on-ubicloud]]. Retention is active plus 5 years (1126). The 3 extra seeded founder sessions are cleared (1158). Nothing is routed to the founder (all approvals go to the CEO).
+**Rulings this session:** see [[ready-means-every-gate-measured]] and [[github-actions-is-on]]. Retention is active plus 5 years (1126). The 3 extra seeded founder sessions are cleared (1158). Nothing is routed to the founder (all approvals go to the CEO).

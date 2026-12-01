@@ -8,12 +8,11 @@ name: Nightly full journey (demo data)
 # workflow). If it were ever missing the job skips with a notice, and the IT engineer reports the missing
 # run itself after 26 hours (fn_it_duties, 'journey_heartbeat').
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
-    # - cron: '0 22 * * *'   # 02:00 Dubai
+  schedule:
+    # WEEKLY, not nightly (founder ledgers 1595 and 1619, 11 Nov 2026: it calls paid models, about AED 9 a run): Sunday 22:00 UTC = Monday 02:00 Dubai
+    - cron: '0 22 * * 0'
   workflow_dispatch:
     inputs:
       journeys:

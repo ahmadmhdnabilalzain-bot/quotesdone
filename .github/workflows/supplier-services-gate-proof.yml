@@ -4,11 +4,11 @@ name: Supplier services gate proof (demo data)
 #   1. type check (tsc, run first, English-only copy; the deno tests of the hold wording and the gate re-run run in checks), the offline checks and the rolled-back production probe of the gate (one aborted transaction on ZZ DEMO rows);
 #   2. the sign-up walk in a real browser against a site URL you give (a branch preview carries the new Services tab), which asks the
 #      database whether the gate is applied and prints NOT RUN for the half that needs it. Teardown removes the run.
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # push:
-  #   paths:
-  #     - .github/workflows/supplier-services-gate-proof.yml
+  push:
+    paths:
+      - .github/workflows/supplier-services-gate-proof.yml
   workflow_dispatch:
     inputs:
       site:
@@ -30,6 +30,12 @@ jobs:
           node-version: '24'
       - run: npm ci && npx playwright install --with-deps chromium
         timeout-minutes: 8
+      # the rolled-back probes below run on a local Postgres 16 built from the schema mirror, never on production (docs/runbooks/local-database.md)
+      - run: |
+          bash scripts/ci/install_postgres16.sh
+          node scripts/db/local_pg16.mjs start
+          echo "QD_LOCAL_DB_URL=$(node scripts/db/local_pg16.mjs url)" >> "$GITHUB_ENV"
+        timeout-minutes: 10
       - run: npx tsc --noEmit
         timeout-minutes: 10
       - run: node --test scripts/checks/a_supplier_is_verified_only_after_it_confirms_its_services.test.mjs scripts/checks/a_licence_read_by_its_trade_name_is_judged_like_any_licence_name.test.mjs scripts/checks/services_tab_count_and_removal.test.mjs scripts/checks/supplier_services_checklist_is_bilingual.test.mjs

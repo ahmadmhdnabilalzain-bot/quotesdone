@@ -529,7 +529,7 @@ declare
   a public.agent_actions; d jsonb; t text;
   v_cust record; v_sup record; v_inq text; v_window int; v_chase int; v_min int; v_max int;
   v_tx public.transactions; v_amt text; v_req bigint; v_lines text; v_orig public.notifications;
-  v_revealed text; v_rid text;
+  v_revealed text; v_rid text; v_request jsonb;
 begin
   select * into a from public.agent_actions where id = p_id;
   d := a.detail; t := d->>'type';
@@ -560,12 +560,16 @@ begin
         'Reveal confirmed — ' || coalesce(v_sup.company_name, 'supplier'),
         'You have unlocked ' || coalesce(v_sup.company_name, 'the supplier') || '''s contact details'
           || coalesce(' for: ' || left(v_inq, 80), '')
-          || '. You can now message them directly in the app. We track this reveal from the moment you paid: if the supplier has not responded within '
+          || '. You can now message them directly in the app.'
+          -- the refund window's end date, early in the receipt, when the accountant's hand-over carries it (W1, 13 Nov 2026)
+          || coalesce(' ' || nullif(btrim(d->>'refund_window_sentence_en'), ''), '')
+          || ' We track this reveal from the moment you paid: if the supplier has not responded within '
           || v_chase::text || ' working days we chase them for you and copy you; if there is still no response by working day '
           || v_window::text || ' the case is decided by our chief executive, and if the supplier never responded everything you paid is refunded in full. '
           || 'Banks usually take ' || v_min || '-' || v_max || ' working days to show a refund. You can also open the request and Report an issue at any time.',
         'اكتمل الكشف — ' || coalesce(v_sup.company_name, 'المورّد'),
         'أصبحت بيانات التواصل مع ' || coalesce(v_sup.company_name, 'المورّد') || ' متاحة لكم الآن، ويمكنكم مراسلته مباشرة من التطبيق. '
+          || coalesce(nullif(btrim(d->>'refund_window_sentence_ar'), '') || ' ', '')
           || 'نتابع هذا الكشف منذ لحظة الدفع: إن لم يردّ المورّد خلال ' || v_chase::text || ' أيام عمل فسنتواصل معه نيابةً عنكم مع نسخة إليكم، '
           || 'وإن لم يردّ حتى يوم العمل ' || v_window::text || ' فسيبتّ رئيسنا التنفيذي في الحالة، وإن لم يردّ المورّد إطلاقًا فسنردّ إليكم كامل المبلغ المدفوع.',
         '{}', 'reveal_receipt:' || (d->>'subject_id'), null, jsonb_build_object('transaction_id', d->>'subject_id'));
@@ -584,9 +588,18 @@ begin
           || v_window::text || ' أيام عمل من تاريخ الكشف، وإلا فسيُردّ إلى العميل كامل ما دفعه، ويُسترد من حسابكم المبلغ المردود مع الرسم الإداري والفائدة وسائر المبالغ المبيّنة في البند 33 من اتفاقية المورّد التي قبلتموها.',
         '{}', 'quote_accepted:' || (d->>'subject_id'), null, jsonb_build_object('transaction_id', d->>'subject_id'));
     end if;
+    -- THE REQUEST, after the messages (a_paid_reveal_closes_the_request_and_everyone_on_it_is_told.sql). Code, not a model:
+    -- nothing at this step needs judgement. A failure is written into the answer the accountant reads and never un-sends
+    -- the receipt or the chosen supplier's notice.
+    begin
+      v_request := public.fn_sales_engineer_records_reveal(p_id);
+    exception when others then
+      v_request := jsonb_build_object('acted', false, 'error', left(sqlerrm, 300));
+      perform public.fn_sales_engineer_request_step_failed(p_id, 'reveal.paid', sqlerrm);
+    end;
     return jsonb_build_object('customer_reachable', v_cust.email is not null,
                               'supplier_reachable', coalesce(v_sup.email, '') like '%@%',
-                              'delivery_request', v_req);
+                              'delivery_request', v_req, 'request', v_request);
 
   elsif t = 'payment.failed' then
     if v_cust.email is null then return jsonb_build_object('customer_reachable', false); end if;
@@ -630,7 +643,14 @@ begin
     return jsonb_build_object('delivery_request', v_req, 'money_ok', d->'money_ok');
 
   elsif t = 'refund.paid' then
-    if v_cust.email is null then return jsonb_build_object('customer_reachable', false); end if;
+    -- the request this refund belongs to (re-opened only where a reveal period was recorded and a live quotation remains)
+    begin
+      v_request := public.fn_sales_engineer_reopens_after_refund(p_id);
+    exception when others then
+      v_request := jsonb_build_object('reopened', false, 'error', left(sqlerrm, 300));
+      perform public.fn_sales_engineer_request_step_failed(p_id, 'refund.paid', sqlerrm);
+    end;
+    if v_cust.email is null then return jsonb_build_object('customer_reachable', false, 'request', v_request); end if;
     v_req := public.fn_sales_engineer_writes('refund_issued', 'customer', v_cust.email, (d->>'supplier_id')::bigint, v_cust.id,
       (d->>'inquiry_id')::uuid, (d->>'quote_id')::uuid,
       'Your QuotesDone refund of AED ' || (d->>'amount_aed') || ' has been issued',
@@ -640,12 +660,18 @@ begin
         || v_window::text || ' working days. Nothing is deducted.' || E'\n\n'
         || 'Banks and card issuers usually take ' || v_min || '–' || v_max || ' working days to show it on your statement. If it has not appeared after '
         || v_max || ' working days, reply to this email and we will trace it with the payment processor.' || E'\n\n'
-        || 'You are welcome to post the request again; we will introduce you to another supplier.',
+        -- what the customer can do next follows what the request now is (re-opened above, or not)
+        || case when coalesce((v_request->>'reopened')::boolean, false)
+                then 'You can still open another of the quotations you received on this request while they remain valid.'
+                else 'You are welcome to post the request again; we will introduce you to another supplier.' end,
       'أصدرنا استردادًا بقيمة ' || (d->>'amount_aed') || ' درهم',
       'أصدرنا لكم استردادًا بقيمة ' || (d->>'amount_aed') || ' درهم، أي كامل المبلغ المدفوع، إلى وسيلة الدفع الأصلية، إذ لم يردّ المورّد خلال '
-        || v_window::text || ' أيام عمل. وقد يستغرق ظهوره في كشف حسابكم ' || v_min || '–' || v_max || ' يوم عمل.',
+        || v_window::text || ' أيام عمل. وقد يستغرق ظهوره في كشف حسابكم ' || v_min || '–' || v_max || ' يوم عمل.'
+          || case when coalesce((v_request->>'reopened')::boolean, false)
+                  then ' وما زال بإمكانكم فتح عرض آخر من العروض التي وصلتكم في هذا الطلب ما دامت سارية.'
+                  else ' ويسعدنا أن تنشروا طلبكم من جديد لنعرّفكم بمورّد آخر.' end,
       '{}', 'refund_issued:' || (d->>'subject_id'));
-    return jsonb_build_object('delivery_request', v_req, 'amount_aed', d->'amount_aed');
+    return jsonb_build_object('delivery_request', v_req, 'amount_aed', d->'amount_aed', 'request', v_request);
 
   elsif t = 'refund.declined' then
     if v_cust.email is null then return jsonb_build_object('customer_reachable', false); end if;
@@ -822,10 +848,15 @@ begin
     if not public.fn_mailbox_followup_allowed(m.id) then
       v_note := v_note || '; no follow-up: the reading did not allow an answer';
     elsif not coalesce(l.claimed, false) or v_intent = 'subsidiary' then
-      v_followup := now() + case v_intent when 'later' then interval '14 days' else interval '7 days' end;
-      insert into public.supplier_reply_followup (inbound_message_id, lead_id, to_email, intent, due_at)
-      values (m.id, l.id, v_from, case when v_intent in ('subsidiary', 'later') then v_intent else 'interested' end, v_followup)
-      on conflict (inbound_message_id) do nothing;
+      -- 19 Nov 2026: a "later" is asked again a month on (30 days), an interested reply a week on
+      v_followup := now() + case v_intent when 'later' then interval '30 days' else interval '7 days' end;
+      -- 18 Nov 2026: the first of up to three touches (fn_sales_engineer_follows_up_supplier_replies books the next after each send)
+      insert into public.supplier_reply_followup (inbound_message_id, lead_id, to_email, intent, due_at, touch)
+      values (m.id, l.id, v_from, case when v_intent in ('subsidiary', 'later') then v_intent else 'interested' end, v_followup, 1)
+      on conflict (inbound_message_id, touch) do nothing;
+      if l.id is not null and lower(btrim(coalesce(l.email, ''))) = v_from then   -- his own lead only, never a domain match
+        update public.leads set lifecycle_stage = 'replied' where id = l.id and coalesce(lifecycle_stage, 'not_contacted') in ('not_contacted', 'contacted', 'no_response');
+      end if;
     else
       v_note := v_note || '; the registration reminder chases the started page';
     end if;
@@ -932,6 +963,9 @@ declare
   c record;
   v_ar boolean;
   v_nid bigint;
+  v_inv text;
+  v_ends timestamptz;
+  v_en text; v_ardate text;
 begin
   select * into a from public.agent_actions where id = p_id and kind = 'handoff';
   if not found or a.detail->>'type' is distinct from 'invoice.issued' then
@@ -941,20 +975,120 @@ begin
   if c.email is null or c.email !~ '@' then
     return jsonb_build_object('told', false, 'reason', 'no email address on file for the customer');
   end if;
+  v_inv := coalesce(a.detail->>'our_invoice_no', public.fn_reveal_invoice_number((a.detail->>'transaction_id')::uuid));
+  select coalesce(t.refund_deadline, public.fn_reveal_refund_window_ends(coalesce(t.paid_at, t.revealed_at))) into v_ends
+    from public.transactions t where t.id = (a.detail->>'transaction_id')::uuid;
+  v_en := to_char(v_ends at time zone 'Asia/Dubai', 'DD Mon YYYY');
+  v_ardate := to_char(v_ends at time zone 'Asia/Dubai', 'DD/MM/YYYY');
   v_ar := public.fn_customer_notice_locale((a.detail->>'inquiry_id')::uuid, c.id) = 'ar';
   insert into public.notifications (type, to_email, to_role, inquiry_id, quote_id, subject, body, lang)
   values ('invoice_ready', c.email, 'customer',
           (a.detail->>'inquiry_id')::uuid, (a.detail->>'quote_id')::uuid,
-          case when v_ar then 'فاتورتكم جاهزة' else 'Your invoice is ready' end,
+          case when v_ar then 'فاتورتكم ' || coalesce(v_inv, '') || ' جاهزة · تنتهي مهلة الاسترداد ' || coalesce(v_ardate, '')
+               else 'Invoice ' || coalesce(v_inv, '') || ' ready · refund window ends ' || coalesce(v_en, '') end,
           case when v_ar
-            then 'أصبحت فاتورة رسوم الكشف التي سددتموها متاحة في حسابكم على QuotesDone، ويمكنكم فتحها في أي وقت من زر «الفاتورة» على العرض الذي كشفتموه، أو من «المستندات» ضمن «الفواتير».'
-            else 'The invoice for the reveal fee you paid is now in your QuotesDone account. Open it any time from the "Invoice (PDF)" button on the quote you revealed, or under Invoices in Documents.'
+            then 'أصبحت فاتورة رسوم الكشف رقم ' || coalesce(v_inv, '') || ' التي سددتموها متاحة في حسابكم على QuotesDone، ويمكنكم فتحها في أي وقت من زر «الفاتورة (PDF)» على العرض الذي كشفتموه، أو من «الفواتير» ضمن «المستندات». '
+                 || 'تنتهي مهلة الاسترداد لهذا الكشف في ' || coalesce(v_ardate, '') || '، أي بعد خمسة أيام عمل من تاريخ الدفع.'
+            else 'The invoice for the reveal fee you paid, invoice ' || coalesce(v_inv, '') || ', is now in your QuotesDone account. Open it any time from the "Invoice (PDF)" button on the quote you revealed, or under Invoices in Documents. '
+                 || 'The refund window for this reveal ends on ' || coalesce(v_en, '') || ', five working days from your payment.'
           end,
           case when v_ar then 'ar' else 'en' end)
   returning id into v_nid;
-  return jsonb_build_object('told', true, 'notification_id', v_nid, 'language', case when v_ar then 'ar' else 'en' end);
+  return jsonb_build_object('told', true, 'notification_id', v_nid, 'language', case when v_ar then 'ar' else 'en' end,
+    'our_invoice_no', v_inv, 'refund_window_ends_at', v_ends);
 end
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_answers_supplier_replies_same_day(p_now timestamp with time zone DEFAULT now())
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  v_dxb timestamp := p_now at time zone 'Asia/Dubai';
+  v_work boolean := public.fn_is_working_day((p_now at time zone 'Asia/Dubai')::date)
+                    and extract(hour from v_dxb) >= 8 and extract(hour from v_dxb) < 18;
+  r record; v_new int := 0; v_answered int := 0; v_not int := 0; v_requested int := 0; v_escalated int := 0; v_from text; v_why text; v_hid bigint;
+begin
+  -- a. the mail that is owed an answer: a person's reply to the supplier mailbox (owner sales_engineer, or customer_support's
+  --    retry), of kind interested or question, unanswered, from the last 7 days
+  insert into public.supplier_reply_same_day (inbound_message_id, lead_id, kind, received_at, due_by)
+  select m.id, m.lead_id, public.fn_supplier_reply_kind(m.body), m.created_at, public.fn_supplier_reply_due_by(m.created_at)
+    from public.inbound_messages m
+    left join public.leads l on l.id = m.lead_id
+   where m.created_at > p_now - interval '7 days' and m.created_at <= p_now and m.replied_at is null
+     and (m.owner_role = 'sales_engineer' or (m.owner_role is null and m.lead_id is not null))
+     and public.fn_supplier_reply_kind(m.body) in ('interested', 'question')
+     and not public.fn_inbound_is_bounce(m.from_email, m.subject, m.raw)
+     and not public.fn_inbound_is_auto_reply(m.subject, m.body, m.raw)
+     and (public.fn_is_demo_email(lower(substring(coalesce(m.from_email, '') from '([^<>[:space:]"]+@[^<>[:space:]"]+)'))) or coalesce(l.is_demo, false)) = v_fx
+  on conflict (inbound_message_id) do nothing;
+  get diagnostics v_new = row_count;
+
+  for r in select s.*, m.replied_at, m.from_email, m.replied_by, d.may_reply, d.reading, d.hard_rule
+             from public.supplier_reply_same_day s join public.inbound_messages m on m.id = s.inbound_message_id
+             left join public.mailbox_reply_decision d on d.inbound_message_id = s.inbound_message_id
+            where s.state in ('owed', 'escalated') order by s.due_by limit 50 for update of s skip locked loop
+    v_from := lower(substring(coalesce(r.from_email, '') from '([^<>[:space:]"]+@[^<>[:space:]"]+)'));
+    -- b. answered (by the model through fn_inbox_send, or by a person from the Inbox)
+    if r.replied_at is not null then
+      update public.supplier_reply_same_day set state = 'answered', answered_at = r.replied_at,
+             reason = 'answered by ' || coalesce(r.replied_by, 'the inbox') || case when r.replied_at <= r.due_by then ' on time' else ' after its due time' end
+       where inbound_message_id = r.inbound_message_id;
+      -- the CEO's overdue conversation, if there was one, is closed by the seat that opened it
+      if r.handoff_id is not null and exists (select 1 from public.agent_actions a where a.id = r.handoff_id and a.status = 'pending') then
+        -- the originator names itself, as trg_handoff_only_originator_closes asks, only for this close
+        perform set_config('qd.handoff_closer', 'sales_engineer', true);
+        perform public.fn_seat_handoff_complete(r.handoff_id, jsonb_build_object('answered_at', r.replied_at, 'replied_by', r.replied_by,
+                                                'closed_by', 'sales_engineer', 'inbound_message_id', r.inbound_message_id));
+        perform set_config('qd.handoff_closer', '', true);
+      end if;
+      v_answered := v_answered + 1; continue;
+    end if;
+    continue when r.state = 'escalated';   -- already with the CEO; closed above once answered
+    -- c. not owed, and why: the reading refused it (ruling 1633), the sender is a machine, the founder, a fixture or suppressed
+    v_why := case
+      when r.reading is not null and not r.may_reply then 'the reading refused an answer: ' || r.reading || coalesce(' (' || r.hard_rule || ')', '')
+      when v_from is null then 'no sender address'
+      when public.fn_is_machine_sender(v_from) then 'a machine sender'
+      when public.fn_is_founder_own_inbox(v_from) then 'the founder''s own inbox'
+      when not v_fx and public.fn_is_demo_email(v_from) then 'a fixture address'
+      when exists (select 1 from public.email_suppressions x where lower(x.email) = v_from) then 'the address is suppressed (an opt-out or a bounce)'
+      end;
+    if v_why is not null then
+      update public.supplier_reply_same_day set state = 'not_owed', reason = v_why where inbound_message_id = r.inbound_message_id;
+      v_not := v_not + 1; continue;
+    end if;
+    -- d. past its due time: the CEO seat holds it, with the reason (never a silent drop)
+    if p_now >= r.due_by then
+      v_hid := public.fn_seat_handoff('sales_engineer', 'ceo', 'supplier.reply_overdue', 'inbound_messages', r.inbound_message_id::text,
+        jsonb_build_object('inbound_message_id', r.inbound_message_id, 'lead_id', r.lead_id, 'from_email', v_from, 'kind', r.kind,
+          'ask', 'A supplier who wrote back (' || r.kind || ') has not been answered by ' || to_char(r.due_by at time zone 'Asia/Dubai', 'DD Mon HH24:MI')
+                 || ' Dubai after ' || r.attempts || ' request(s) to the model''s answerer. Decide the answer and have it sent in the thread today.',
+          'reading', r.reading));
+      update public.supplier_reply_same_day set state = 'escalated', escalated_at = p_now, handoff_id = v_hid,
+             reason = 'unanswered at its due time after ' || r.attempts || ' request(s): handed to the CEO seat' where inbound_message_id = r.inbound_message_id;
+      v_escalated := v_escalated + 1; continue;
+    end if;
+    -- e. inside working hours, after customer_support's own first 30 minutes: back to the model's answerer (the rescue's retry)
+    if v_work and r.received_at <= p_now - interval '30 minutes' and r.attempts < 3
+       and (r.last_requested_at is null or r.last_requested_at <= p_now - interval '30 minutes') then
+      update public.inbound_messages
+         set triaged_at = null, ai_category = null, owner_role = null, needs_review = true,
+             raw = coalesce(raw, '{}'::jsonb) || jsonb_build_object('same_day_answer_requested_at', p_now)
+       where id = r.inbound_message_id and replied_at is null;
+      update public.supplier_reply_same_day set attempts = attempts + 1, last_requested_at = p_now,
+             reason = 'request ' || (r.attempts + 1) || ' to the model''s answerer (email_triage reads and answers it with the claim link)'
+       where inbound_message_id = r.inbound_message_id;
+      v_requested := v_requested + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('new', v_new, 'answered', v_answered, 'not_owed', v_not, 'requested', v_requested, 'escalated', v_escalated,
+                            'owed_now', (select count(*) from public.supplier_reply_same_day where state = 'owed'), 'working_hours', v_work, 'fixture', v_fx);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_attaches_delivery_result(p_id bigint)
@@ -1036,6 +1170,74 @@ begin
                             'unreachable', v_flagged, 'newly_flagged', v_new, 'cleared', v_cleared);
 end
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_books_prospect_chase(p_inbound_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare m public.inbound_messages; l public.leads; v_from text; v_reading text; v_intent text; v_id bigint;
+  -- a fixture run (set local qd.duty_fixtures = 'on', inside a probe) books ONLY a ZZ DEMO lead at a reserved address; a real run never does
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+begin
+  select * into m from public.inbound_messages where id = p_inbound_id;
+  if m.id is null or m.replied_at is null then return jsonb_build_object('booked', false, 'reason', 'not answered'); end if;
+  select d.reading into v_reading from public.mailbox_reply_decision d where d.inbound_message_id = m.id;
+  v_from := lower(substring(coalesce(m.from_email, '') from '([^<>[:space:]"]+@[^<>[:space:]"]+)'));
+  -- 19 Nov 2026: a supplier's mail is known by its reading, its triage category, OR its sender being a lead's own address
+  -- (fn_mail_sender_known): Triple Six's 8 Nov "How to register our company?" (inbound 1872, category no_auto_reply because a
+  -- seat had already answered it) was a supplier's question by its sender, and no rule here could see it
+  if not (coalesce(m.ai_category, '') = 'supplier_question' or coalesce(v_reading, '') in ('supplier_registration', 'supplier_account_question')
+          or coalesce(public.fn_mail_sender_known(v_from), '') = 'supplier') then
+    return jsonb_build_object('booked', false, 'reason', 'not a supplier question');
+  end if;
+  if v_from is null or public.fn_is_demo_email(v_from) <> v_fx or public.fn_is_founder_own_inbox(v_from) then
+    return jsonb_build_object('booked', false, 'reason', 'a fixture or the founder''s own address');
+  end if;
+  -- the company is the one whose OWN address wrote (review of #2051: inbound_messages.lead_id can be a domain match)
+  select * into l from public.leads x where lower(btrim(x.email)) = v_from order by (x.id = m.lead_id) desc, x.id limit 1;
+  if l.id is null or (l.invited_at is null and l.invite_status is null) then return jsonb_build_object('booked', false, 'reason', 'not an invited lead at this exact address'); end if;
+  if v_fx and not coalesce(l.is_demo, false) then return jsonb_build_object('booked', false, 'reason', 'a fixture run books only a ZZ DEMO lead'); end if;
+  if coalesce(l.claimed, false) or l.registration_submitted_at is not null then return jsonb_build_object('booked', false, 'reason', 'he registered'); end if;
+  if not public.fn_mailbox_followup_allowed(m.id) then return jsonb_build_object('booked', false, 'reason', 'the reading did not allow an answer'); end if;
+  v_intent := public.fn_supplier_reply_intent(m.body);
+  if v_intent = 'decline' then return jsonb_build_object('booked', false, 'reason', 'a decline'); end if;
+  insert into public.supplier_reply_followup (inbound_message_id, lead_id, to_email, intent, due_at, touch)
+  values (m.id, l.id, v_from, case when v_intent in ('subsidiary', 'later') then v_intent else 'interested' end,
+          m.replied_at + case v_intent when 'later' then interval '30 days' else interval '7 days' end, 1)   -- 19 Nov 2026: a later, a month on
+  on conflict (inbound_message_id, touch) do nothing
+  returning id into v_id;
+  update public.leads set lifecycle_stage = 'replied' where id = l.id and coalesce(lifecycle_stage, 'not_contacted') in ('not_contacted', 'contacted', 'no_response');
+  return jsonb_build_object('booked', v_id is not null, 'followup_id', v_id, 'lead_id', l.id, 'intent', v_intent);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_cad_read_wait()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_items jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'item', j.id::text, 'owner_seat', 'sales_engineer', 'subject', 'cad_read',
+           'demo', coalesce(public.fn_is_demo_email(j.owner_email), false),
+           'title', case when j.status = 'failed'
+                         then 'A CAD drawing could not be read by the CAD reader (' || coalesce(left(j.error, 160), 'no reason') || ')'
+                         else 'A CAD drawing has waited ' || floor(extract(epoch from now() - j.created_at) / 3600)::int
+                              || ' h for the CAD reader (status ' || j.status || ', ' || j.attempts || ' attempt(s))' end,
+           'evidence', jsonb_build_object('job', j.id, 'status', j.status, 'why', j.why, 'queued_at', j.created_at, 'attempts', j.attempts,
+             'reader', 'scripts/cad_read_worker.ts runs outside the company (the Claude scheduled task "QuotesDone — CAD read worker", every 2 h); '
+                       || 'an edge function cannot run it (2 s CPU cap)')) order by j.created_at), '[]'::jsonb)
+    into v_items
+    from public.cad_read_jobs j
+   where (j.status in ('queued', 'running') and j.created_at < now() - interval '135 minutes')
+      or (j.status = 'failed' and coalesce(j.finished_at, j.created_at) > now() - interval '7 days');
+  return jsonb_build_object('waiting', jsonb_array_length(v_items), 'settle', public.fn_it_duty_settle('cad_read_wait', v_items));
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_chases_for_status(p_id bigint)
@@ -1169,6 +1371,186 @@ from t;
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_comparison_points_answered(p_review_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint; v_n int := 0;
+begin
+  if p_review_id is null or exists (select 1 from public.quote_review_request x
+                                     where x.review_id = p_review_id and x.code = 'comparison_point' and x.state = 'open') then
+    return 0;
+  end if;
+  for v_id in select id from public.agent_actions
+               where kind = 'handoff' and agent = 'sales_engineer' and detail ->> 'type' = 'comparison.points'
+                 and detail ->> 'review_id' = p_review_id::text and status not in ('done', 'failed') loop
+    perform public.fn_seat_handoff_complete(v_id, jsonb_build_object('answered', true, 'review_id', p_review_id,
+      'by', 'the supplier''s answer in the quotation conversation'));
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_comparison_points_notice(p_id bigint, p_review uuid, p_keys text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  a public.agent_actions; v_quote uuid; v_inquiry uuid; v_supplier bigint; v_status text; v_to text; v_name text; v_banned boolean;
+  v_cat text; v_em text; v_trade text; v_site text; v_ref text; v_key text; v_why text; v_n int; v_subj text; v_body text; v jsonb;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff' and detail ->> 'type' = 'comparison.points';
+  if not found then return jsonb_build_object('sent', false, 'reason', 'no comparison.points hand-over ' || coalesce(p_id::text, 'null')); end if;
+  v_n := coalesce(cardinality(p_keys), 0);
+  if v_n = 0 then return jsonb_build_object('sent', false, 'reason', 'no new point'); end if;
+  select r.status, r.inquiry_id, r.supplier_id into v_status, v_inquiry, v_supplier from public.quote_reviews r where r.id = p_review;
+  if v_status is distinct from 'submitted' then
+    return jsonb_build_object('sent', false, 'reason', 'the conversation is not submitted: the sales engineer raises the points in it');
+  end if;
+  begin v_quote := (a.detail ->> 'quote_id')::uuid; exception when others then v_quote := null; end;
+  -- never after the decision: the same test as the handler (and the supersede triggers)
+  if exists (select 1 from public.inquiries i where i.id = v_inquiry
+               and i.status in ('revealed', 'completed', 'closed', 'cancelled', 'expired', 'lost'))
+     or exists (select 1 from public.transactions t where t.inquiry_id = v_inquiry and t.revealed_at is not null) then
+    return jsonb_build_object('sent', false, 'reason', 'the customer has already chosen, or the request is closed');
+  end if;
+  select lower(btrim(coalesce(nullif(btrim(l.claimed_by), ''), l.email))), l.company_name, coalesce(l.banned, false)
+    into v_to, v_name, v_banned from public.leads l where l.id = v_supplier;
+  if v_banned then return jsonb_build_object('sent', false, 'reason', 'the supplier is banned'); end if;
+  v_key := 'quote_comparison_points:' || coalesce(v_quote::text, p_review::text) || ':'
+           || left(md5(array_to_string(array(select distinct k from unnest(p_keys) k order by 1), '|')), 12);
+  v_why := public.fn_seat_clock_refusal(public.fn_inquiry_is_demo(v_inquiry), v_to, 'quote_comparison_points');
+  if v_why is null and public.fn_seat_clock_asked(v_key) then v_why := 'already sent'; end if;
+  if v_why is not null then return jsonb_build_object('sent', false, 'reason', v_why, 'dedupe_key', v_key); end if;
+
+  select i.category, nullif(btrim(coalesce(i.emirate, '')), '') into v_cat, v_em from public.inquiries i where i.id = v_inquiry;
+  select t.label into v_trade from public.taxonomy_trade t where t.code = (public.fn_taxonomy_trades_for(array[coalesce(v_cat, '')]))[1];
+  v_trade := coalesce(v_trade, nullif(btrim(coalesce(v_cat, '')), ''), 'your trade');
+  select coalesce(nullif(btrim(value), ''), 'https://quotesdone.com') into v_site from public.app_secrets where key = 'public_site_url';
+  v_ref := coalesce('QD-' || nullif(public.fn_job_no(v_inquiry), ''), 'the request');
+  -- English only (ruling 1008): an Arabic-script company name, trade or emirate is left out, never written into the letter
+  if v_name ~ '[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻾]' then v_name := null; end if;
+  if v_trade ~ '[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻾]' then v_trade := 'your trade'; end if;
+  if v_em ~ '[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻾]' then v_em := null; end if;
+  v_subj := 'The sales engineer has a question about your quotation for ' || v_ref || ' — ' || v_trade || coalesce(' in ' || v_em, '');
+  v_body := coalesce('Dear ' || nullif(btrim(coalesce(v_name, '')), '') || ',', 'Dear Sir or Madam,') || E'
+
+'
+    || 'QuotesDone''s sales engineer compared the quotation you submitted for request ' || v_ref || ' (' || v_trade
+    || coalesce(' in ' || v_em, '') || ') with what was asked for, and has '
+    || case when v_n = 1 then 'one point' else v_n || ' points' end || ' for you to confirm. '
+    || case when v_n = 1 then 'It is' else 'They are' end
+    || ' in the quotation''s conversation with the sales engineer in your supplier portal: please open it and answer there. '
+    || 'Your quotation stays as you submitted it.'
+    || E'
+
+' || coalesce(v_site, 'https://quotesdone.com') || '/en/portal';
+  v := public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+    'type', 'quote_comparison_points', 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', v_to,
+    'to_role', 'supplier', 'lead_id', v_supplier, 'inquiry_id', v_inquiry, 'quote_id', v_quote,
+    'lang', 'en', 'subject', v_subj, 'body', v_body, 'dedupe_key', v_key)));
+  -- queued means customer_support has the row (a demo capture included); a refused request says why and is not "asked", so a
+  -- later raise of the same point set may try again
+  return jsonb_build_object('sent', (v -> 0 ->> 'notification_id') is not null, 'dedupe_key', v_key, 'points', v_n, 'delivery', v -> 0)
+    || case when (v -> 0 ->> 'notification_id') is null
+            then jsonb_build_object('reason', coalesce(v -> 0 ->> 'error', 'customer_support queued nothing')) else '{}'::jsonb end;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_comparison_points_raise(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  a public.agent_actions; v_quote_id uuid; v_inquiry uuid; v_supplier bigint; v_review uuid; v_pt jsonb; v_n int := 0;
+  v_keys text[] := '{}'; v_notice jsonb;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then return null; end if;
+  begin v_quote_id := (a.detail ->> 'quote_id')::uuid; exception when others then v_quote_id := null; end;
+  select q.inquiry_id, q.supplier_id into v_inquiry, v_supplier from public.quotes q where q.id = v_quote_id;
+  if v_inquiry is null or v_supplier is null then
+    return jsonb_build_object('raised', 0, 'reason', 'the quote is not on file');
+  end if;
+  -- never after a reveal, nor once the request is a live deal or at an end (_shared/request_closed.ts, the one list)
+  if exists (select 1 from public.inquiries i where i.id = v_inquiry
+               and i.status in ('revealed', 'completed', 'closed', 'cancelled', 'expired', 'lost'))
+     or exists (select 1 from public.transactions t where t.inquiry_id = v_inquiry and t.revealed_at is not null) then
+    return jsonb_build_object('raised', 0, 'reason', 'the customer has already chosen, or the request is closed');
+  end if;
+  select r.id into v_review from public.quote_reviews r
+   where r.inquiry_id = v_inquiry and r.supplier_id = v_supplier and r.status <> 'closed';
+  if v_review is null then
+    return jsonb_build_object('raised', 0,
+      'waiting', 'the sales engineer to ask the supplier these points: the quotation has no conversation with the sales engineer');
+  end if;
+  for v_pt in select * from jsonb_array_elements(case when jsonb_typeof(a.detail -> 'points') = 'array' then a.detail -> 'points' else '[]'::jsonb end) loop
+    continue when coalesce(btrim(v_pt ->> 'key'), '') = '' or coalesce(btrim(v_pt ->> 'supplier'), '') = '';
+    -- a point is raised once in a conversation, in any state: answered is answered
+    continue when exists (select 1 from public.quote_review_request x where x.review_id = v_review and x.key = left(v_pt ->> 'key', 120));
+    insert into public.quote_review_request (review_id, key, code, kind, label_en, label_ar)
+    values (v_review, left(v_pt ->> 'key', 120), 'comparison_point', 'clarification', left(v_pt ->> 'supplier', 600), left(v_pt ->> 'supplier', 600));
+    v_n := v_n + 1;
+    v_keys := v_keys || left(v_pt ->> 'key', 120);
+  end loop;
+  update public.agent_actions set detail = detail || jsonb_build_object('review_id', v_review) where id = p_id;
+  -- a SUBMITTED supplier is told once that the points are waiting (gap 1). A notice that cannot be queued never undoes the
+  -- points: its reason stays on the hand-over, which waits on the seat's desk with reply_within.
+  if v_n > 0 then
+    begin
+      v_notice := public.fn_sales_engineer_comparison_points_notice(p_id, v_review, v_keys);
+    exception when others then
+      v_notice := jsonb_build_object('sent', false, 'reason', 'the notice could not be queued: ' || left(sqlerrm, 300));
+    end;
+    update public.agent_actions set detail = detail || jsonb_build_object('notice', v_notice) where id = p_id;
+  end if;
+  if v_n = 0 and not exists (select 1 from public.quote_review_request x
+                              where x.review_id = v_review and x.code = 'comparison_point' and x.state = 'open') then
+    return jsonb_build_object('raised', 0, 'review_id', v_review, 'reason', 'every point was already asked and answered in this conversation');
+  end if;
+  return jsonb_build_object('raised', v_n, 'review_id', v_review, 'notice', v_notice,
+    'waiting', 'the supplier to answer the comparison''s open points in the quotation conversation');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_comparison_points_supersede(p_inquiry uuid, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_reason text := coalesce(nullif(btrim(p_reason), ''), 'the request moved on'); v_rows int := 0; v_handoffs int := 0; v_notices int := 0; v_id bigint;
+begin
+  if p_inquiry is null then return jsonb_build_object('points', 0, 'handoffs', 0, 'notices', 0); end if;
+  update public.quote_review_request x
+     set state = 'superseded', answered_at = now(), closed_reason = left(v_reason, 300)
+    from public.quote_reviews r
+   where r.id = x.review_id and r.inquiry_id = p_inquiry and x.code = 'comparison_point' and x.state = 'open';
+  get diagnostics v_rows = row_count;
+  for v_id in select a.id from public.agent_actions a
+               where a.kind = 'handoff' and a.agent = 'sales_engineer' and a.detail ->> 'type' = 'comparison.points'
+                 and a.status not in ('done', 'failed')
+                 and (a.detail ->> 'inquiry_id' = p_inquiry::text
+                      or a.detail ->> 'quote_id' in (select q.id::text from public.quotes q where q.inquiry_id = p_inquiry)) loop
+    perform public.fn_seat_handoff_complete(v_id, jsonb_build_object('superseded', true, 'reason', left(v_reason, 300),
+      'by', 'the customer''s decision on the request: nothing more is asked of the supplier'));
+    v_handoffs := v_handoffs + 1;
+  end loop;
+  update public.notifications n
+     set status = 'cancelled', last_error = left('not sent: the comparison point it announced was superseded (' || v_reason || ')', 500)
+   where n.type = 'quote_comparison_points' and n.inquiry_id = p_inquiry and n.status in ('queued', 'held');
+  get diagnostics v_notices = row_count;
+  return jsonb_build_object('points', v_rows, 'handoffs', v_handoffs, 'notices', v_notices, 'reason', v_reason);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_comparison_report()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1242,7 +1624,10 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_counts_unanswered_request(p_
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare v_window int := public.fn_seat_clock_policy('request_no_quote_expiry_days', 21)::int; r record; v_n int := 0; v_after int;
+declare
+  v_window int := public.fn_seat_clock_policy('request_no_quote_expiry_days', 21)::int;
+  v_limit int := public.fn_matching_strike_limit();
+  r record; v_n int := 0; v_after int; v_reach jsonb; v_unseen int;
 begin
   for r in
     select m.supplier_id, min(m.sent_at) as sent_at
@@ -1250,19 +1635,199 @@ begin
      where m.inquiry_id = p_inquiry and m.supplier_id is not null
      group by m.supplier_id
     having min(m.sent_at) <= p_ended_at - make_interval(days => v_window)
+       and bool_and(m.declined_at is null)                    -- "Not for me" is an answer
        and not exists (select 1 from public.quotes q where q.inquiry_id = p_inquiry and q.supplier_id = m.supplier_id)
   loop
+    v_reach := public.fn_supplier_request_reached_him(r.supplier_id, p_inquiry, r.sent_at);
+    if coalesce((v_reach->>'counts')::boolean, false) is not true then
+      -- it never reached him (never sent, or not delivered): not his silence. Recorded with the facts, never a strike.
+      insert into public.supplier_strike_event (lead_id, inquiry_id, kind, strikes_after, detail)
+      select r.supplier_id, p_inquiry, 'not_counted', coalesce(l.chat_strikes, 0),
+             jsonb_build_object('sent_at', r.sent_at, 'ended_at', p_ended_at, 'delivery', v_reach)
+        from public.leads l where l.id = r.supplier_id
+      on conflict do nothing;
+      if found then
+        -- two in a row with nothing seen since: the sales engineer reaches him another way
+        select count(*) into v_unseen from public.supplier_strike_event e
+         where e.lead_id = r.supplier_id and e.kind = 'not_counted'
+           and e.created_at > coalesce((select max(x.created_at) from public.supplier_strike_event x
+                                         where x.lead_id = r.supplier_id and x.kind in ('strike', 'cleared')), '-infinity'::timestamptz);
+        if v_unseen >= 2 and not coalesce((select is_demo from public.leads where id = r.supplier_id), false) then
+          insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+          select 'sales_engineer', 'supplier_unreachable', 'pending', 'low',
+                 left('Job requests are not reaching supplier #' || r.supplier_id, 200),
+                 'The last ' || v_unseen || ' requests sent to this supplier were never sent or not delivered, so none counted against him. Check his e-mail and WhatsApp number, and reach him on the other channel.',
+                 jsonb_build_object('supplier_id', r.supplier_id, 'unseen_requests', v_unseen, 'last_delivery', v_reach),
+                 'leads', 'supplier_unreachable:' || r.supplier_id
+           where not exists (select 1 from public.agent_actions a where a.kind = 'supplier_unreachable'
+                              and a.target_id = 'supplier_unreachable:' || r.supplier_id and a.status = 'pending');
+        end if;
+      end if;
+      continue;
+    end if;
+    -- NEVER STOPPED WITHOUT BEING TOLD: the strike that would pause him counts only when the warning at limit-1 itself reached him
+    -- (provider delivered or read, or accepted 3+ days ago with no bounce). Otherwise it is recorded, not counted, and he stays at limit-1.
+    if coalesce((select chat_strikes from public.leads where id = r.supplier_id), 0) >= v_limit - 1
+       and not exists (select 1 from public.notifications w
+                        where w.type = 'supplier_strike_warning' and w.lead_id = r.supplier_id
+                          and w.created_at > coalesce((select max(x.created_at) from public.supplier_strike_event x
+                                                        where x.lead_id = r.supplier_id and x.kind = 'cleared'), '-infinity'::timestamptz)
+                          and (w.provider_status in ('delivered', 'read')
+                               or (w.status = 'sent' and coalesce(w.sent_at, w.created_at) <= now() - interval '3 days'
+                                   and coalesce(w.provider_status, '') not in ('undelivered', 'failed', 'bounced', 'complained')))) then
+      insert into public.supplier_strike_event (lead_id, inquiry_id, kind, strikes_after, detail)
+      select r.supplier_id, p_inquiry, 'not_counted', coalesce(l.chat_strikes, 0),
+             jsonb_build_object('sent_at', r.sent_at, 'ended_at', p_ended_at, 'delivery', v_reach, 'why', 'warning_not_delivered')
+        from public.leads l where l.id = r.supplier_id
+      on conflict do nothing;
+      continue;
+    end if;
     insert into public.supplier_strike_event (lead_id, inquiry_id, kind, strikes_after, detail)
     select r.supplier_id, p_inquiry, 'strike', coalesce(l.chat_strikes, 0) + 1,
-           jsonb_build_object('sent_at', r.sent_at, 'ended_at', p_ended_at, 'window_days', v_window, 'rule', 'matching_strike_limit (founder, 3 Aug 2026)')
+           jsonb_build_object('sent_at', r.sent_at, 'ended_at', p_ended_at, 'window_days', v_window, 'delivery', v_reach,
+                              'rule', 'matching_strike_limit (founder, 3 Aug 2026)')
       from public.leads l where l.id = r.supplier_id
     on conflict do nothing;
     if found then
       update public.leads set chat_strikes = coalesce(chat_strikes, 0) + 1 where id = r.supplier_id returning chat_strikes into v_after;
       v_n := v_n + 1;
+      -- told one short of the stop, and at the stop: never stopped silently
+      if v_after = v_limit - 1 then perform public.fn_supplier_strike_notice(r.supplier_id, 'warning');
+      elsif v_after = v_limit then perform public.fn_supplier_strike_notice(r.supplier_id, 'stopped');
+      end if;
     end if;
   end loop;
   return v_n;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_customer_question_file(p_id bigint)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.rfq_clarification; q public.quotes; i public.inquiries; v_lang text; v_letter text; v_items text; v_q text;
+        v_subject jsonb; v_held bigint;
+begin
+  select * into r from public.rfq_clarification where id = p_id for update;
+  if not found or r.asked_by <> 'customer' or r.answered_at is not null or r.relayed_at is not null then return null; end if;
+  select * into q from public.quotes where id = r.quote_id;
+  select * into i from public.inquiries where id = r.inquiry_id;
+  if q.id is null or i.id is null then return null; end if;
+  select case when coalesce(i.lang, c.locale) = 'ar' then 'ar' else 'en' end into v_lang from public.customers c where c.id = i.customer_id;
+  select lt.letter into v_letter from public.fn_customer_quote_letters(i.id) lt where lt.quote_id = q.id;
+  select string_agg('- ' || coalesce(public.fn_quote_text_for_customer(concat_ws(', ', qi.description, qi.specification), q.id, 300), '')
+                    || coalesce(' | qty ' || qi.qty::text, '') || coalesce(' ' || qi.unit, ''), chr(10) order by qi.line_no)
+    into v_items from (select * from public.quote_items x where x.quote_id = q.id::text order by x.line_no limit 30) qi;
+  v_q := 'A customer comparing quotes asks about ONE supplier''s quote (Supplier ' || coalesce(v_letter, '?') || ') before deciding whether '
+      || 'to pay to reveal it. You are the sales engineer. If the quote''s own words below already answer the question, answer him from '
+      || 'them only, in ' || case when v_lang = 'ar' then 'Gulf business Arabic' else 'plain UAE English' end || ', quoting what the quote says; '
+      || 'never guess, never name the supplier, a brand, a phone, a website or an address. If the quote does not answer it, the supplier '
+      || 'must: write the question in clear English for the supplier, naming no person, phone, e-mail, villa, building or company.'
+      || chr(10) || chr(10) || 'THE QUOTE (as the customer may read it before the reveal):' || chr(10)
+      || 'Price: AED ' || coalesce(to_char(coalesce(nullif(q.quote_amount, 0), q.price_ex_vat), 'FM999,999,990.00'), 'not stated')
+      || coalesce(' (VAT: ' || q.vat_treatment || ')', '') || chr(10)
+      || 'Scope: ' || coalesce(public.fn_quote_text_for_customer(q.scope, q.id, 1200), 'not stated') || chr(10)
+      || 'Exclusions: ' || coalesce(public.fn_quote_text_for_customer(q.exclusions, q.id, 800), 'not stated') || chr(10)
+      || 'Conditions: ' || coalesce(public.fn_quote_text_for_customer(q.conditions, q.id, 800), 'not stated') || chr(10)
+      || 'Notes: ' || coalesce(public.fn_quote_text_for_customer(q.notes, q.id, 800), 'not stated') || chr(10)
+      || 'Lead time: ' || coalesce(public.fn_quote_text_for_customer(q.lead_time, q.id, 200), 'not stated') || chr(10)
+      || 'Validity: ' || coalesce(public.fn_quote_text_for_customer(q.validity, q.id, 200), 'not stated') || chr(10)
+      || 'Payment terms: ' || coalesce(public.fn_quote_text_for_customer(q.payment_terms, q.id, 300), 'not stated') || chr(10)
+      || 'Warranty: ' || coalesce(public.fn_quote_text_for_customer(q.warranty, q.id, 300), 'not stated') || chr(10)
+      || 'Lines:' || chr(10) || coalesce(v_items, '(none itemised)') || chr(10) || chr(10)
+      || 'HIS QUESTION:' || chr(10) || left(coalesce(r.question_as_written, r.question), 1500);
+  v_subject := jsonb_build_object('inquiry_id', i.id, 'quote_id', q.id, 'clarification_id', r.id, 'customer_id', i.customer_id)
+            || case when exists (select 1 from public.customers c where c.id = i.customer_id and c.is_demo) then '{"fixture": true}'::jsonb else '{}'::jsonb end;
+  v_held := public.fn_reason_hold('sales_engineer', 'sales_engineer.customer_question', left(v_q, 8000),
+    jsonb_build_object('seat', 'sales_engineer', 'surface', 'sales_engineer.customer_question', 'question', v_q, 'research', false,
+      'context', jsonb_build_object('audience', 'internal', 'language', 'en'),
+      'decision', jsonb_build_object('name', 'customer_question', 'authored', true,
+        'options', jsonb_build_array(
+          jsonb_build_object('id', 'answered_from_quote', 'meaning', 'The quote''s own words answer the question; the answer is written for the customer.'),
+          jsonb_build_object('id', 'relay_to_supplier', 'meaning', 'The quote does not answer it; only the supplier can, so it is relayed to him.')),
+        'fields', jsonb_build_array(
+          jsonb_build_object('key', 'answer', 'question', 'For answered_from_quote: the answer to the customer, in his language, from the quote''s words only.'),
+          jsonb_build_object('key', 'question_en', 'question', 'For relay_to_supplier: the question in clear English for the supplier, naming nobody.'))),
+      'subject', v_subject, 'dedupeKey', 'customer_question:' || r.id),
+    '{}'::jsonb, v_subject, 'a_customer_question_about_one_quote', 'customer_question:' || r.id);
+  update public.rfq_clarification set held_id = v_held where id = r.id;
+  return v_held;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_customer_questions(p_at timestamp with time zone DEFAULT now())
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  x record; n_over int := 0; n_hand int := 0; v_d jsonb; v_ar boolean;
+begin
+  for x in
+    select r.*, i.rfq_no, i.lang ilang, c.email cemail, c.locale clocale, lt.letter,
+           coalesce(nullif(btrim(l.claimed_by), ''), l.email) semail, l.company_name
+      from public.rfq_clarification r
+      join public.inquiries i on i.id = r.inquiry_id join public.customers c on c.id = i.customer_id
+      join public.leads l on l.id = r.supplier_id
+      left join lateral (select f.letter from public.fn_customer_quote_letters(i.id) f where f.quote_id = r.quote_id) lt on true
+     where r.asked_by = 'customer' and r.answered_at is null and r.relayed_at is not null and r.reply_by <= p_at and r.overdue_told_at is null
+       -- a request that ended or was revealed meanwhile is chased of nobody
+       and coalesce(i.status, '') not in ('revealed', 'completed', 'cancelled', 'closed', 'expired', 'lost')
+       and coalesce(c.is_demo, false) = v_fx
+     order by r.reply_by limit 100
+  loop
+    v_ar := coalesce(x.ilang, x.clocale) = 'ar';
+    if x.cemail like '%@%' then
+      v_d := public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+        'type', 'clarification_requested', 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', x.cemail, 'to_role', 'customer',
+        'inquiry_id', x.inquiry_id, 'quote_id', x.quote_id, 'lang', case when v_ar then 'ar' else 'en' end,
+        'subject', case when v_ar then 'لم يجب المورّد ' || coalesce(x.letter, '') || ' عن سؤالكم بعد' else 'Supplier ' || coalesce(x.letter, '') || ' has not answered your question yet' end,
+        'body', case when v_ar
+          then 'لم يجب المورّد ' || coalesce(x.letter, '') || ' حتى الآن عن سؤالكم على طلبكم رقم ' || coalesce(x.rfq_no::text, '') || ':' || chr(10) || '«' || left(coalesce(x.question_as_written, x.question), 600) || '»' || chr(10) || chr(10)
+               || 'ذكّرناه اليوم، وسنرسل إليكم الجواب فور وصوله. ويمكنكم في الأثناء المقارنة بين العروض الأخرى أو سؤال مورّد آخر عن عرضه.'
+          else 'Supplier ' || coalesce(x.letter, '') || ' has not yet answered your question on request ' || coalesce(x.rfq_no::text, '') || ':' || chr(10) || '"' || left(coalesce(x.question_as_written, x.question), 600) || '"' || chr(10) || chr(10)
+               || 'We have reminded them today and will send you the answer the moment it arrives. Meanwhile you can compare the other quotes or ask another supplier about theirs.' end,
+        'dedupe_key', 'customer_question_overdue:' || x.id)));
+    end if;
+    if x.semail like '%@%' then
+      perform public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+        'type', 'clarification_requested', 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', x.semail, 'to_role', 'supplier',
+        'lead_id', x.supplier_id, 'inquiry_id', x.inquiry_id, 'quote_id', x.quote_id, 'lang', 'en',
+        'subject', 'Reminder: a customer is waiting for your answer on request ' || coalesce(x.rfq_no::text, ''),
+        'body', 'Hello ' || coalesce(x.company_name, '') || ',' || chr(10) || chr(10) || 'A customer asked about your quote on request ' || coalesce(x.rfq_no::text, '')
+             || ' and is still waiting for your answer:' || chr(10) || chr(10) || '"' || x.question || '"' || chr(10) || chr(10)
+             || 'Please answer it in your QuotesDone supplier portal, on the request''s questions. He is deciding which quote to choose.' || chr(10) || chr(10) || 'QuotesDone',
+        'dedupe_key', 'customer_question_reminder:' || x.id)));
+    end if;
+    update public.rfq_clarification set overdue_told_at = now() where id = x.id;
+    n_over := n_over + 1;
+  end loop;
+
+  -- A question the model could not read (its reasoning failed or expired, or none was filed) is not left unanswered: it goes to
+  -- the sales engineer's queue, once, to answer from the quote or relay with an English supplier copy.
+  for x in
+    select r.id from public.rfq_clarification r
+      join public.inquiries i on i.id = r.inquiry_id join public.customers c on c.id = i.customer_id
+      left join public.reasoning_held_question h on h.id = r.held_id
+     where r.asked_by = 'customer' and r.answered_at is null and r.relayed_at is null
+       and r.asked_at <= p_at - interval '2 hours' and (h.id is null or h.status in ('failed', 'expired'))
+       and coalesce(c.is_demo, false) = v_fx
+     order by r.asked_at limit 50
+  loop
+    if not exists (select 1 from public.agent_actions a where a.kind = 'customer_question_waiting' and a.target_id = x.id::text) then
+      insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+      values ('sales_engineer', 'customer_question_waiting', 'needs_review', 'medium',
+              'A customer''s question about one quote was not read by the model',
+              'Answer it from the quote, or write the supplier copy in English and relay it (fn_customer_question_relay).',
+              jsonb_build_object('clarification_id', x.id, 'why', 'the reasoning failed, expired or was never filed'), 'rfq_clarification', x.id::text);
+      n_hand := n_hand + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('overdue_told', n_over, 'handed_to_seat', n_hand, 'fixtures', v_fx);
 end $function$
 
 
@@ -1272,7 +1837,7 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_decides_held_registrations(p
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare r record; v jsonb; v_to text; v_first timestamptz; v_asks int; v_days numeric; v_key text; v_what text; v_replied boolean; v_ever_approved boolean; v_why text; v_asked int := 0; v_closed int := 0; v_out jsonb; v_waiting int := 0; v_to_ceo int := 0;
+declare r record; v jsonb; v_to text; v_first timestamptz; v_asks int; v_days numeric; v_key text; v_what text; v_replied boolean; v_ever_approved boolean; v_why text; v_asked int := 0; v_closed int := 0; v_out jsonb; v_waiting int := 0; v_to_ceo int := 0; v_approved_to_ceo int := 0;
 begin
   for r in select l.id, l.company_name, l.claimed_by, l.email, l.license_doc_path, l.licence_gate_reason reason, l.approved_at, l.phone, l.licence_read_failed_since from public.leads l
             where l.approval_status = 'pending' and not coalesce(l.banned, false)
@@ -1350,7 +1915,10 @@ begin
       v_asked := v_asked + 1;
     end if;
   end loop;
-  v_out := jsonb_build_object('asked', v_asked, 'closed', v_closed, 'being_read', v_waiting, 'being_read_to_ceo', v_to_ceo);
+  -- An APPROVED supplier whose new licence our reader has failed on for three days (12 Nov 2026): see the header of this file.
+  v_approved_to_ceo := public.fn_sales_engineer_hands_unread_approved_licences_to_ceo(p_at);
+  v_out := jsonb_build_object('asked', v_asked, 'closed', v_closed, 'being_read', v_waiting, 'being_read_to_ceo', v_to_ceo,
+                              'approved_unread_to_ceo', v_approved_to_ceo);
   perform public.fn_it_duty_ran('held_registrations', v_out);
   return v_out;
 end $function$
@@ -1396,6 +1964,61 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_decline_review()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  v_week text := to_char(now() at time zone 'Asia/Dubai', 'IYYY-"W"IW');
+  r record; v_options jsonb; v_filed int := 0; v_suppliers int := 0;
+begin
+  for r in
+    select m.supplier_id,
+           jsonb_agg(jsonb_build_object('rfq_no', 'RFQ-' || i.rfq_no, 'trade', i.category, 'summary', i.summary_masked,
+                                        'matched_because', m.match_reason, 'his_reason', m.decline_reason,
+                                        'channel', m.decline_channel, 'declined_at', m.declined_at) order by m.declined_at) as declines,
+           array_agg(distinct i.category) filter (where i.category is not null) as trades,
+           array_agg(distinct x.implied) filter (where x.implied is not null) as implied
+      from public.inquiry_matches m
+      join public.inquiries i on i.id = m.inquiry_id
+      join public.leads l on l.id = m.supplier_id
+      left join lateral (select (regexp_matches(coalesce(m.match_reason, ''), '-> ([a-z0-9_]+\.[a-z0-9_]+)', 'g'))[1] as implied) x on true
+     where m.declined_at >= now() - interval '7 days'
+       and coalesce(l.is_demo, false) = v_fx
+     group by m.supplier_id
+  loop
+    v_suppliers := v_suppliers + 1;
+    select jsonb_agg(o) into v_options from (
+      select jsonb_build_object('id', 'keep', 'meaning', 'these requests were right for him (the reasons are about timing, size or the job itself); change nothing') o
+      union all
+      select jsonb_build_object('id', 'remove_trade:' || t,
+               'meaning', 'he does not do ' || coalesce(tt.label, t) || ' work: propose removing that trade from his profile, for him to confirm')
+        from unnest(coalesce(r.trades, '{}'::text[])) t
+        left join public.taxonomy_trade tt on tt.code = t
+        join public.supplier_capabilities c on c.supplier_id = r.supplier_id and t = any(coalesce(c.trades, '{}'::text[]))
+       where cardinality(coalesce(c.trades, '{}'::text[])) > 1
+      union all
+      select jsonb_build_object('id', 'remove_service:' || s,
+               'meaning', 'a curated implication gave him ' || s || ', which his reasons say he does not do: propose removing it, for him to confirm')
+        from unnest(coalesce(r.implied, '{}'::text[])) s) z;
+    if jsonb_array_length(v_options) < 2 then continue; end if;
+    perform public.fn_seat_duty_reason('sales_engineer', 'sales_engineer.trade_correction',
+      case when v_fx then 'ZZ DEMO ' else '' end
+      || 'A supplier answered "Not for me" on these requests this week, with his reasons. Read his reasons with what matched him and the services on his profile. Should the trades we send him be corrected?',
+      v_options,
+      jsonb_build_object('supplier_id', r.supplier_id, 'declines', r.declines,
+                         'his_profile', public.fn_supplier_live_standing(r.supplier_id) - 'contact_details_removed'),
+      jsonb_build_object('supplier_id', r.supplier_id, 'week', v_week),
+      'trade_correction:' || r.supplier_id || ':' || v_week);
+    v_filed := v_filed + 1;
+  end loop;
+  return jsonb_build_object('week', v_week, 'suppliers_with_declines', v_suppliers, 'reasoning_filed', v_filed);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_disputes_tick()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1420,7 +2043,9 @@ begin
         jsonb_build_object('id', 'shared', 'meaning', 'both parties contributed to the problem'),
         jsonb_build_object('id', 'no_fault', 'meaning', 'the evidence shows no fault by either party, or is too thin to find one')),
       jsonb_build_object('raised_by', d.raised_by, 'opened_at', d.opened_at, 'evidence_due', d.evidence_due,
-                         'customer', d.customer_evidence, 'supplier', d.supplier_evidence),
+                         'customer', d.customer_evidence, 'supplier', d.supplier_evidence,
+                         -- 16 Nov 2026: what was agreed is on record: the revealed quotation the supplier is bound by
+                         'job_on_record', d.job_facts),
       jsonb_build_object('dispute_id', d.id), 'dispute_fault:' || d.id);
     update public.post_reveal_dispute set stage = 'review', fault_question_id = v_q where id = d.id;
     v_review := v_review + 1;
@@ -1434,7 +2059,7 @@ begin
       'Post-reveal dispute QD-D-' || lpad(d.id::text, 5, '0') || ' is past its decision date',
       'public.post_reveal_dispute / fn_ceo_decides_post_reveal_dispute', 'agent_facing', 1,
       jsonb_build_object('dispute_id', d.id, 'decision_due', d.decision_due, 'owner_seat', 'ceo'),
-      '{}'::text[], array['the CEO''s decision: select public.fn_ceo_decides_post_reveal_dispute(<id>, <outcome>, <note>)'],
+      '{}'::text[], array['the CEO seat''s reasoning answers held question ceo.post_reveal_dispute (duty ceo.post_reveal_dispute files it; fn_reason_apply_ceo__post_reveal_dispute calls fn_ceo_decides_post_reveal_dispute); check that it was filed and is not failing'],
       'sales_engineer');
     v_overdue := v_overdue + 1;
   end loop;
@@ -1481,6 +2106,29 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_ends_reveal_period(p_inquiry uuid, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_told jsonb;
+begin
+  update public.inquiries set reveal_open_until = least(coalesce(reveal_open_until, now()), now()) where id = p_inquiry;
+  v_told := public.fn_sales_engineer_tells_unchosen_suppliers(p_inquiry, 'ended', null);
+  update public.request_reveal_outcome
+     set state = 'ended', ended_at = now(), ended_reason = left(p_reason, 500), suppliers_told = suppliers_told || v_told, updated_at = now()
+   where inquiry_id = p_inquiry and state in ('reveal_open', 'reopened');
+  insert into public.company_event (event_type, entity_type, entity_id, actor, payload, dedupe_key)
+  select 'request.reveal_period_ended', 'inquiry', p_inquiry::text, 'sales_engineer',
+         jsonb_build_object('inquiry_id', p_inquiry, 'reason', left(p_reason, 500), 'suppliers_told', jsonb_array_length(v_told),
+                            'outcome', (select outcome from public.inquiries where id = p_inquiry)),
+         'request.reveal_period_ended:' || p_inquiry || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS')
+  where not exists (select 1 from public.company_event e where e.dedupe_key = 'request.reveal_period_ended:' || p_inquiry || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+  return jsonb_build_object('ended', true, 'reason', p_reason, 'suppliers_told', v_told);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_expires_abandoned_intakes(p_at timestamp with time zone DEFAULT now())
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1508,13 +2156,104 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_final_touch_parked_suppliers(p_now timestamp with time zone DEFAULT now())
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  v_dxb timestamp := p_now at time zone 'Asia/Dubai';
+  v_cfg jsonb := coalesce((select nullif(value, '')::jsonb from public.app_secrets where key = 'invite_warmup'), '{}'::jsonb);
+  v_daily int := coalesce((select nullif(btrim(value), '')::int from public.app_secrets where key = 'supplier_final_touch_daily'), 5);
+  v_cap int; v_used int; v_nudged int; v_touched int; v_left int;
+  v_open text[]; v_j jsonb; v_held text[]; v_queued int := 0; r record; v_res jsonb; v_cls text; v_nid bigint; v_company text;
+begin
+  if not public.fn_is_working_day(v_dxb::date) or extract(hour from v_dxb) < 9 or extract(hour from v_dxb) >= 17 then
+    return jsonb_build_object('held', 'outside a UAE working day 09:00-17:00 Dubai', 'queued', 0);
+  end if;
+  if not (coalesce((select lower(btrim(value)) = 'true' from public.app_secrets where key = 'invite_enabled'), false)
+          and public.fn_supplier_outreach_golive()) then
+    return jsonb_build_object('held', 'the supplier campaign is not open (invite_enabled / supplier_outreach_golive)', 'queued', 0);
+  end if;
+  v_open := public.fn_invite_placement_open_providers(v_dxb::date, p_now);
+  v_j := public.fn_invite_bounce_judgement(p_now);
+  if coalesce((v_j->>'company_brake')::boolean, false) then
+    return jsonb_build_object('held', 'bounce judgement: ' || coalesce(v_j->>'why', 'brake'), 'queued', 0);
+  end if;
+  v_held := coalesce((select array_agg(x) from jsonb_array_elements_text(v_j->'held_classes') x), '{}'::text[]);
+  v_open := array(select p from unnest(v_open) p where not (p = any (v_held)));
+  if cardinality(v_open) = 0 and not v_fx then return jsonb_build_object('held', 'no mailbox class open', 'queued', 0); end if;
+
+  -- THE ONE DAILY CAP (review item 5): the invitations and nudges queued today count against invite_daily_cap (the UTC day, as
+  -- enqueue_supplier_invites and the nudge run count it), the last note is a nudge so it also sits inside the nudges' share,
+  -- and it never takes more than supplier_final_touch_daily a day.
+  v_cap := public.fn_invite_restart_cap(least(coalesce((select nullif(value, '')::int from public.app_secrets where key = 'invite_daily_cap'), 10),
+                                              public.fn_invite_founder_cap(v_dxb::date)));
+  select count(*), count(*) filter (where n.type = 'supplier_invite_nudge'), count(*) filter (where n.kind = 'invite_final_touch')
+    into v_used, v_nudged, v_touched
+    from public.notifications n
+   where n.type = any (public.fn_invite_campaign_types())
+     and (n.created_at at time zone 'UTC')::date = (p_now at time zone 'UTC')::date
+     and public.fn_is_demo_email(n.to_email) = v_fx;
+  v_left := least(greatest(0, v_cap - v_used),
+                  greatest(0, floor(v_cap * coalesce((v_cfg->>'nudge_share')::numeric, 0.5))::int - v_nudged),
+                  greatest(0, v_daily - v_touched));
+  if v_left = 0 then
+    return jsonb_build_object('held', 'no room today: cap ' || v_cap || ', queued ' || v_used || ' (nudges ' || v_nudged || ', last notes ' || v_touched || ')', 'queued', 0);
+  end if;
+
+  for r in select l as lead, l.id, l.email, l.company_name, t.notification_id as old_nid from public.leads l
+             left join public.supplier_final_touch t on t.lead_id = l.id
+            where l.lifecycle_stage = 'no_response'
+              and (coalesce(l.is_demo, false) or public.fn_is_demo_email(l.email)) = v_fx
+              -- one last note per lead; only a note the send-time check cancelled may be made again
+              and (t.lead_id is null or exists (select 1 from public.notifications x where x.id = t.notification_id and x.status = 'cancelled'))
+              and not coalesce(l.claimed, false) and l.registration_submitted_at is null
+              and not exists (select 1 from public.inbound_messages m where m.lead_id = l.id)
+            order by l.invite_last_followup_at nulls last, l.id
+            limit 200 loop
+    exit when v_queued >= v_left;
+    v_cls := public.fn_mail_provider_of_email(r.email);
+    if not v_fx then
+      continue when not public.fn_supplier_outreach_reachable(r.lead, r.email);
+      continue when not (v_cls = any (v_open));
+    end if;
+    -- the greeting only: send_outbox writes the words (campaignMail reads the company from this first line, never the rest)
+    v_company := nullif(btrim(case when r.company_name ~ '[؀-ۿ]' then '' else r.company_name end), '');
+    v_res := public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+      'type', 'supplier_invite_nudge', 'requested_by', 'sales_engineer', 'channel', 'email',
+      'to_email', lower(btrim(r.email)), 'to_role', 'supplier', 'lead_id', r.id, 'lang', 'en',
+      'subject', 'One last note from QuotesDone',
+      'body', coalesce('Hi ' || v_company || ' team,', 'Hello,') || E'\n\n'
+              || '(The last note to a parked lead: send_outbox writes its words, m365_lane.ts m365FinalTouchText. No link.)',
+      'dedupe_key', 'supplier_final_touch:' || r.id || coalesce(':' || r.old_nid, ''))));
+    v_nid := nullif(v_res->0->>'notification_id', '')::bigint;
+    -- the kind makes it the last note (m365_lane.ts isFinalTouch); the requester writes it, as the nudge run writes its variant
+    update public.notifications set kind = 'invite_final_touch', not_before = greatest(p_now, now())
+     where id = v_nid and type = 'supplier_invite_nudge';
+    insert into public.supplier_final_touch (lead_id, to_email, provider_class, notification_id)
+    values (r.id, lower(btrim(r.email)), v_cls, v_nid)
+    on conflict (lead_id) do update set to_email = excluded.to_email, provider_class = excluded.provider_class,
+                                        notification_id = excluded.notification_id, queued_at = now();
+    v_queued := v_queued + 1;
+  end loop;
+  return jsonb_build_object('held', null, 'queued', v_queued, 'cap', v_cap, 'used_before', v_used, 'left', v_left, 'open_providers', to_jsonb(v_open),
+                            'left_parked', (select count(*) from public.leads l where l.lifecycle_stage = 'no_response' and not coalesce(l.is_demo, false)
+                                              and not exists (select 1 from public.supplier_final_touch t where t.lead_id = l.id)),
+                            'fixture', v_fx);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_follows_up_supplier_replies()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare h record; f public.supplier_reply_followup; l public.leads; v_acted int := 0; v_sent int := 0; v_dropped int := 0; v_site text; v_body text; v_err jsonb := '[]'::jsonb;
+declare h record; f public.supplier_reply_followup; l public.leads; v_acted int := 0; v_sent int := 0; v_dropped int := 0; v_site text; v_body text;
+  v_err jsonb := '[]'::jsonb; v_link text; v_free int; v_stop text; v_cap int; v_today int; v_next bigint;
 begin
   -- 1. replies whose triage has spoken (or the hour passed)
   for h in select a.id from public.agent_actions a
@@ -1536,10 +2275,32 @@ begin
    where b.kind = 'mail_bounce' and b.status = 'auto_done' and b.target_table = 'inbound_messages'
      and b.target_id = i.id::text and i.needs_review;
 
-  -- 3. the one follow-up, on a Dubai weekday inside the sending window
+  -- 3. the follow-ups, on a Dubai weekday inside the sending window, inside the campaign's own stops and daily cap
+  -- review of #2051: the nudge's own calendar rule too: no follow-up on a UAE public holiday (company_calendar)
   if extract(isodow from now() at time zone 'Asia/Dubai') not in (6, 7)
-     and extract(hour from now() at time zone 'Asia/Dubai') between 9 and 16 then
+     and extract(hour from now() at time zone 'Asia/Dubai') between 9 and 16
+     and not exists (select 1 from public.company_calendar c where c.kind = 'public_holiday'
+                      and (now() at time zone 'Asia/Dubai')::date between c.starts_on and coalesce(c.ends_on, c.starts_on)) then
+    -- THE ONE DAILY CAP (ruling #1007): invite_daily_cap is spent by invitations and nudges queued this UTC day (exactly as
+    -- enqueue_supplier_invites and fn_sales_engineer_nudges_invited_suppliers count it) and by the follow-ups sent this UTC day;
+    -- send_outbox counts the follow-ups into the same number at send time. The advisory lock makes the read-and-spend one step,
+    -- so two runs at once cannot both spend the last slot (the second waits, then reads the first one's sends).
+    perform pg_advisory_xact_lock(hashtext('qd_invite_daily_cap'));
+    -- 19 Nov 2026 (ruling 1543): the invitation switch pauses COLD invitations; it no longer holds the follow-up of a supplier who
+    -- WROTE to us. Measured: touch 2 of lead 455 (supplier_reply_followup 18), due 19 Nov 06:50 UTC, was held on every run of
+    -- the 05:00-12:59 UTC window by invite_enabled = false, which turned true at 14:17 UTC, after the window had closed. The
+    -- master switch, an open bounce brake and the bounce judgement's company brake (the sending domain all mail shares) still hold it.
+    v_stop := case when not public.fn_supplier_outreach_golive() then 'supplier_outreach_golive is false'
+                   when exists (select 1 from public.invite_brake b where b.resumed_at is null) then 'a bounce brake is open'
+                   when coalesce((public.fn_invite_bounce_judgement(now())->>'company_brake')::boolean, false) then 'the bounce judgement stops the company' end;
+    v_cap := coalesce((select nullif(btrim(value), '')::int from public.app_secrets where key = 'invite_daily_cap'), 10);
+    v_today := (select count(*) from public.notifications n where n.type in ('supplier_invite', 'supplier_invite_nudge')
+                 and (n.created_at at time zone 'UTC')::date = (now() at time zone 'UTC')::date and not public.fn_is_demo_email(n.to_email))
+             + (select count(*) from public.supplier_reply_followup x where x.state = 'sent'
+                 and (x.done_at at time zone 'UTC')::date = (now() at time zone 'UTC')::date);
     select coalesce(nullif(btrim(value), ''), 'https://quotesdone.com') into v_site from public.app_secrets where key = 'public_site_url';
+    v_site := coalesce(v_site, 'https://quotesdone.com');
+    v_free := coalesce((select p.supplier_free_count from public.pricing_config p where p.id = 1), 1000);
     for f in select * from public.supplier_reply_followup where state = 'due' and due_at <= now() order by id limit 20 for update skip locked loop
       -- a follow-up only after an answer the reading allowed (ruling 1633): never to a vendor, a notification or a template answer
       if not public.fn_mailbox_followup_allowed(f.inbound_message_id) or public.fn_is_machine_sender(f.to_email) then
@@ -1556,23 +2317,57 @@ begin
         update public.supplier_reply_followup set state = 'dropped', outcome = 'suppressed or a fixture', done_at = now() where id = f.id;
         v_dropped := v_dropped + 1; continue;
       end if;
-      if exists (select 1 from public.inbound_messages n where lower(n.from_email) like '%' || lower(f.to_email) || '%' and n.id > f.inbound_message_id and n.owner_role is distinct from 'it_engineer') then
+      -- review of #2051: the founder's own addresses, and every rule the campaign itself obeys (fn_supplier_outreach_reachable: a demo,
+      -- banned or closed company, a bounced invitation, a sanctions hit, an address fn_email_sendable refuses, the company already
+      -- registered under another account), plus an invitation that drew a complaint or an unsubscribe
+      if public.fn_is_founder_own_inbox(f.to_email)
+         or (l.id is not null and (not public.fn_supplier_outreach_reachable(l, f.to_email)
+                                   or coalesce(l.invite_status, '') in ('complained', 'unsubscribed')))
+         or (l.id is null and not coalesce((public.fn_email_sendable(f.to_email)->>'ok')::boolean, false)) then
+        update public.supplier_reply_followup set state = 'dropped', outcome = 'not reachable by the campaign''s own rules (founder''s address, bounced, complained, unsubscribed, demo, banned, screened or registered under another account)', done_at = now() where id = f.id;
+        v_dropped := v_dropped + 1; continue;
+      end if;
+      if exists (select 1 from public.inbound_messages n where lower(btrim(coalesce(substring(n.from_email from '<([^>]+)>'), n.from_email))) = lower(btrim(f.to_email)) and n.id > f.inbound_message_id and n.owner_role is distinct from 'it_engineer') then
         update public.supplier_reply_followup set state = 'dropped', outcome = 'the supplier wrote again: that mail is answered on its own', done_at = now() where id = f.id;
         v_dropped := v_dropped + 1; continue;
       end if;
-      v_body := case f.intent
-        when 'subsidiary' then E'Hello,\n\nA week ago you asked about registering a separate company. It registers with its own trade licence and a different e-mail address: ' || coalesce(v_site, 'https://quotesdone.com') || E'/en/portal\n\nIf we can help, reply to this e-mail. This is the only reminder we will send about it.'
-        when 'later' then E'Hello,\n\nYou told us a little while ago that later would suit you better. Registration is still free for our first 1,000 suppliers, and takes a few minutes: ' || coalesce(v_site, 'https://quotesdone.com') || E'/en/portal\n\nThis is the only reminder we will send about it.'
-        else E'Hello,\n\nYou replied to us last week and your company has not registered yet. It takes a few minutes: ' || coalesce(v_site, 'https://quotesdone.com') || E'/en/portal\n\nIf something is stopping you, reply to this e-mail. This is the only reminder we will send about it.' end;
+      -- the campaign's stops and cap hold the touch (it stays due, nothing is lost)
+      if v_stop is not null or v_today >= v_cap then continue; end if;
+      -- his company's own claim link ONLY when the follow-up goes to that company's own address (review of #2051: inbound_email links a
+      -- lead by mail DOMAIN, so another person on a shared domain must never receive this company's token); else the plain portal
+      v_link := case when f.intent <> 'subsidiary' and l.claim_token is not null and lower(btrim(coalesce(l.email, ''))) = lower(btrim(f.to_email))
+                     then v_site || '/portal?t=' || l.claim_token else v_site || '/portal' end;
+      v_body := case
+        when f.intent = 'subsidiary' then E'Hello,\n\nA week ago you asked about registering a separate company. It registers with its own trade licence and a different e-mail address: ' || v_site || E'/portal\n\nIf we can help, reply to this e-mail. This is the only reminder we will send about it.'
+        else 'Hello,' || E'\n\n'
+          || case f.touch when 1 then case f.intent when 'later' then 'About a month ago you told us that later would suit you better. ' else 'You replied to us last week and your company has not registered yet. ' end
+                          when 2 then 'A short reminder: your company has not registered with QuotesDone yet. '
+                          else 'One last note from us: your company has not registered with QuotesDone yet. ' end
+          || 'Registration is free for our first ' || to_char(v_free, 'FM999,999') || ' suppliers and takes a few minutes.'
+          || E'\n\nNext step: open your company''s own registration link, choose "Create account" with your work e-mail and type the 6-digit code we e-mail you:\n'
+          || v_link || E'\n\n'
+          || case when f.touch >= 3 then 'This is the last reminder we will send about it. If something is stopping you, reply to this e-mail.'
+                  else 'If something is stopping you, or you would rather not hear from us, reply to this e-mail.' end end;
       perform public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
         'type', 'supplier_registration_reminder', 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', f.to_email, 'to_role', 'supplier',
         'lead_id', f.lead_id, 'lang', 'en', 'subject', 'Your QuotesDone supplier registration', 'body', v_body,
         'dedupe_key', 'supplier_reply_followup:' || f.id)));
-      update public.supplier_reply_followup set state = 'sent', outcome = 'follow-up queued', done_at = now() where id = f.id;
-      v_sent := v_sent + 1;
+      update public.supplier_reply_followup set state = 'sent', outcome = 'follow-up ' || f.touch || ' queued', done_at = now() where id = f.id;
+      if f.lead_id is not null then
+        update public.leads set invite_followups = coalesce(invite_followups, 0) + 1, invite_last_followup_at = now() where id = f.lead_id;
+      end if;
+      -- the next touch, 7 days on, three at most; a subsidiary question keeps its single note, and (19 Nov 2026, review of #2075) a
+      -- "later" its single re-ask at 30 days: fn_prospect_chase_next_touch decides, so the probe can prove it without sending
+      if public.fn_prospect_chase_next_touch(f.intent, f.touch) is not null then
+        insert into public.supplier_reply_followup (inbound_message_id, lead_id, to_email, intent, due_at, touch)
+        values (f.inbound_message_id, f.lead_id, f.to_email, f.intent, now() + interval '7 days', public.fn_prospect_chase_next_touch(f.intent, f.touch))
+        on conflict (inbound_message_id, touch) do nothing returning id into v_next;
+      end if;
+      v_sent := v_sent + 1; v_today := v_today + 1;
     end loop;
   end if;
-  return jsonb_build_object('acted', v_acted, 'followups_sent', v_sent, 'followups_dropped', v_dropped, 'errors', v_err);
+  return jsonb_build_object('acted', v_acted, 'followups_sent', v_sent, 'followups_dropped', v_dropped, 'held_by', v_stop,
+                            'sent_today', v_today, 'daily_cap', v_cap, 'errors', v_err);
 end $function$
 
 
@@ -1604,6 +2399,49 @@ begin
   end loop;
   return jsonb_build_object('drafted', n_drafted,
     'by_status', (select coalesce(jsonb_object_agg(status, n), '{}'::jsonb) from (select status, count(*) n from public.sales_engineer_framework_proposal group by status) x));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_hands_unread_approved_licences_to_ceo(p_at timestamp with time zone DEFAULT now(), p_lead_id bigint DEFAULT NULL::bigint)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r record; v_key text; v_n int := 0;
+begin
+  for r in select l.id, l.company_name, l.license_doc_path, l.licence_read_failed_since, l.trade_license_no, l.license_expiry
+             from public.leads l
+            where l.approval_status = 'approved' and not coalesce(l.banned, false)
+              and l.licence_read_state = 'ours_failed' and l.license_doc_path is not null
+              and l.licence_read_failed_since <= p_at - interval '3 days'
+              and (p_lead_id is null or l.id = p_lead_id)
+              -- our own fixtures are read again only by a fixture run (fn_supplier_licence_reread_claim), so outside one their files only
+              -- ever "fail": a demo supplier is handed over only in a fixture run, a real one only outside it (review of #1982, LICENCE 4 a)
+              and (coalesce(l.is_demo, false) or public.fn_is_demo_email(l.claimed_by) or coalesce(l.company_name, '') ~* '^\s*zz\s*demo')
+                  = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+              -- once per licence file, decided in the WHERE so the 200 a run takes are all still to do (LICENCE 4 b)
+              and not exists (select 1 from public.agent_actions a
+                                where a.kind = 'held_registration_for_ceo' and a.target_id = l.id::text
+                                  and a.detail ->> 'clock' = 'approved_licence_unread:' || l.license_doc_path)
+            order by l.id limit 200 loop
+    v_key := 'approved_licence_unread:' || r.license_doc_path;
+    perform public.fn_ceo_task_open('Read the new trade licence of an approved supplier: ' || left(coalesce(r.company_name, '#' || r.id), 120),
+      'Supplier ' || r.id || ' is APPROVED and attached a new trade licence file that our document reader has failed on since '
+      || to_char(r.licence_read_failed_since at time zone 'Asia/Dubai', 'DD Mon YYYY HH24:MI') || ' Dubai. He stays approved, matched and badged on '
+      || 'the PREVIOUSLY ACCEPTED reading (licence ' || coalesce(r.trade_license_no, 'unread') || ', expiry ' || coalesce(r.license_expiry::text, 'unread')
+      || '), which is not the new file''s. Read the new file by hand: if it is his renewed licence, record its fields; if it names another company, '
+      || 'looks forged or has expired, hold him. He was not asked for anything.');
+    insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+    values ('sales_engineer', 'held_registration_for_ceo', 'auto_done', 'low',
+            'Approved supplier''s new licence put to the ceo seat — ' || left(coalesce(r.company_name, 'supplier #' || r.id), 120),
+            'No action required here. The ceo task decides it.',
+            jsonb_build_object('supplier_id', r.id, 'clock', v_key, 'approved', true,
+                               'why', 'an approved supplier''s new licence file was not read for 3 days; the fields on file are the previously accepted reading'),
+            'leads', r.id::text);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
 end $function$
 
 
@@ -1719,6 +2557,22 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_licence_expiry_watch()
 AS $function$ select public.fn_it_engineer_licence_expiry_watch() $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_live_quotes_left(p_inquiry uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select count(*)::int from public.quotes q
+   where q.inquiry_id = p_inquiry
+     and coalesce(q.status, '') not in ('withdrawn', 'expired', 'revealed', 'rejected', 'cancelled')
+     and (coalesce(q.status, '') <> 'draft'
+          or exists (select 1 from public.quote_quality_hold h where h.quote_id = q.id and h.released_at is null))
+     and (q.expires_at is null or q.expires_at > now())
+     and not exists (select 1 from public.transactions x where x.quote_id = q.id and x.fee_status = 'paid')
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_negotiation_round()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1772,6 +2626,23 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_notes_payment_exception(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then raise exception 'no handoff %', p_id; end if;
+  return jsonb_build_object('noted_by', 'sales_engineer', 'transaction_id', a.detail->>'transaction_id',
+    'customer_contacted', false,
+    'reply', 'sales_engineer: noted the payment exception on this reveal (' || coalesce(a.detail->>'accountant_choice', '?')
+             || '). The customer is not contacted about money until the CEO decides; any question from the customer is answered from this.');
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_nudges_invited_suppliers(p_now timestamp with time zone DEFAULT now(), p_cap integer DEFAULT NULL::integer, p_include_fixtures boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1783,7 +2654,7 @@ declare
   v_cfg jsonb := coalesce((select nullif(value, '')::jsonb from public.app_secrets where key = 'invite_warmup'), '{}'::jsonb);
   v_hol text; v_cap int; v_used int; v_left int; v_queued int := 0; v_due int := 0; r record; v_link text;
   v_res jsonb; v_not_before timestamptz;
-  v_gate text; v_open text[]; v_skipped int := 0; v_inv_recent int; v_bounced_recent int; v_max_rate numeric;
+  v_gate text; v_open text[]; v_skipped int := 0; v_inv_recent int; v_bounced_recent int; v_max_rate numeric; v_judge jsonb;
 begin
   select c.event_name into v_hol from public.company_calendar c
    where c.kind = 'public_holiday' and v_dxb::date between c.starts_on and coalesce(c.ends_on, c.starts_on) limit 1;
@@ -1810,13 +2681,14 @@ begin
     v_gate := public.fn_invite_placement_class_verdicts(p_now) ->> 'strict';
     if cardinality(v_open) = 0 then
       return jsonb_build_object('held', 'inbox placement ' || v_gate, 'queued', 0); end if;
-    -- enqueue_supplier_invites' 3-day bounce brake, read only (the batch owns the auto-pause)
-    select h.sent, h.bounced into v_inv_recent, v_bounced_recent
-      from public.fn_invite_send_health(p_now - interval '3 days') h;
-    v_max_rate := coalesce((select nullif(value, '')::numeric from public.app_secrets where key = 'invite_max_bounce_rate'), 0.08);
-    if (v_inv_recent >= 15 and v_bounced_recent::numeric / greatest(v_inv_recent, 1) > v_max_rate)
-       or v_bounced_recent >= greatest(5, ceil(v_inv_recent * v_max_rate)::int) then
-      return jsonb_build_object('held', 'bounce brake: ' || v_bounced_recent || ' of ' || v_inv_recent || ' in 3 days', 'queued', 0); end if;
+    -- THE BOUNCE JUDGEMENT, read only (15 Nov 2026: the batch owns the brake, fn_invite_judge_and_brake): held when it would
+    -- stop the company; a provider class it holds is skipped like a class the placement gate refused
+    v_judge := public.fn_invite_bounce_judgement(p_now);
+    if coalesce((v_judge->>'company_brake')::boolean, false) then
+      return jsonb_build_object('held', 'bounce judgement: ' || coalesce(v_judge->>'why', 'brake'), 'queued', 0); end if;
+    v_open := array(select p from unnest(v_open) p where not (p = any (coalesce((select array_agg(x) from jsonb_array_elements_text(v_judge->'held_classes') x), '{}'::text[]))));
+    if cardinality(v_open) = 0 then
+      return jsonb_build_object('held', 'every open mailbox class breaches a bounce limit', 'queued', 0); end if;
   end if;
 
   -- ONE daily cap for the domain: invitations and nudges queued this day, same class (real or fixture). The day is
@@ -1829,6 +2701,13 @@ begin
      and (n.created_at at time zone 'UTC')::date = (p_now at time zone 'UTC')::date
      and public.fn_is_demo_email(n.to_email) = p_include_fixtures;
   v_left := greatest(0, v_cap - v_used);
+  -- THE NUDGES' SHARE (15 Nov 2026): 102 nudges were owed when the brake of 13 Nov lifted, and the nudge duty runs at 04:01
+  -- Dubai, before the batch, so at a cap of 3 it would have taken every slot for a month and no company would have been
+  -- invited for the first time. A nudge now takes at most invite_warmup.nudge_share (half) of the day's cap; the batch the rest.
+  v_left := least(v_left, greatest(0, floor(v_cap * coalesce((v_cfg->>'nudge_share')::numeric, 0.5))::int
+                                       - (select count(*) from public.notifications n where n.type = 'supplier_invite_nudge'
+                                           and (n.created_at at time zone 'UTC')::date = (p_now at time zone 'UTC')::date
+                                           and public.fn_is_demo_email(n.to_email) = p_include_fixtures)::int));
 
   for r in select d.*, l.company_name, l.claim_token from public.fn_supplier_invite_nudges_due(p_now, p_include_fixtures) d
              join public.leads l on l.id = d.lead_id loop
@@ -1858,7 +2737,9 @@ begin
     -- support's handler queues the row without a not_before (it takes only the words and the address), so the
     -- requester sets the window start on the row it was just given back (by id, whatever the outbox's status:
     -- a fixture address is 'suppressed' on insert, a real one 'queued')
-    update public.notifications set not_before = v_not_before
+    -- ...and the lead's copy-test variant, so the nudge is the same email the invitation was (campaignMail reads kind)
+    update public.notifications set not_before = v_not_before,
+           kind = 'invite_variant:' || coalesce((select a.variant_key from public.invite_variant_assignment a where a.lead_id = r.lead_id), 'a')
      where id = (v_res->0->>'notification_id')::bigint and type = 'supplier_invite_nudge';
     v_queued := v_queued + 1;
   end loop;
@@ -1866,6 +2747,79 @@ begin
                             'placement_gate', v_gate, 'open_providers', to_jsonb(v_open), 'skipped_provider', v_skipped);
 end
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_nudges_unfinished_requests(p_at timestamp with time zone DEFAULT now())
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  x record; v_stage text; v_left int; v_ar boolean; v_what text; v_what_ar text; v_d jsonb; n24 int := 0; n72 int := 0; v_ids uuid[] := '{}';
+begin
+  for x in
+    select it.id, it.status, it.category, it.missing, coalesce(it.updated_at, it.created_at) as touched, it.nudged_24h_at, it.nudged_72h_at,
+           coalesce(c.email, it.email) as email, c.locale, coalesce(c.is_demo, false) or public.fn_is_demo_email(coalesce(c.email, it.email)) as demo
+      from public.inquiry_intake it
+      left join public.customers c on c.id = it.customer_id
+     where it.status in ('needs_info', 'ready')
+       and coalesce(it.updated_at, it.created_at) <= p_at - interval '24 hours'
+       and coalesce(it.updated_at, it.created_at) > p_at - interval '7 days'
+       and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(it.turns) = 'array' then it.turns else '[]'::jsonb end) t
+                    where t ->> 'role' = 'user' and btrim(coalesce(t ->> 'text', '')) <> '')
+       and coalesce(c.email, it.email, '') like '%@%'
+       -- only his newest draft: one he set aside with "Start a new request", or left before he sent another, is never nudged
+       and not exists (select 1 from public.inquiry_intake n where n.email = it.email and n.id <> it.id and n.created_at > it.created_at)
+     order by coalesce(it.updated_at, it.created_at) limit 200
+  loop
+    continue when x.demo is distinct from v_fx;
+    -- once per pause: a nudge already sent since he last wrote is not sent again
+    if x.touched <= p_at - interval '72 hours' then
+      continue when x.nudged_72h_at is not null and x.nudged_72h_at >= x.touched;
+      v_stage := '72h';
+    else
+      continue when x.nudged_24h_at is not null and x.nudged_24h_at >= x.touched;
+      v_stage := '24h';
+    end if;
+    v_ar := x.locale = 'ar';
+    v_left := case when x.status = 'ready' then 0 when jsonb_typeof(x.missing) = 'array' then jsonb_array_length(x.missing) else null end;
+    v_what := coalesce(nullif(btrim(replace(coalesce(x.category, ''), '_', ' ')), ''), 'your');
+    v_what_ar := coalesce(nullif(btrim(replace(coalesce(x.category, ''), '_', ' ')), ''), '');
+    v_d := public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+      'type', 'intake_nudge', 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', x.email, 'to_role', 'customer',
+      'lang', case when v_ar then 'ar' else 'en' end,
+      'subject', case
+        when v_ar and x.status = 'ready' then 'طلبكم مكتمل وجاهز للإرسال'
+        when v_ar then 'طلبكم بانتظار ' || case when v_left between 1 and 10 then v_left || ' من الإجابات' else 'بضع إجابات' end
+        when x.status = 'ready' then 'Your request is complete: one tap sends it'
+        else 'Your request is ' || case when v_left between 1 and 10 then v_left || ' answer' || case when v_left = 1 then '' else 's' end else 'a few answers' end || ' from going to suppliers' end,
+      'body', case
+        when v_ar and x.status = 'ready' then 'تحية طيبة،' || chr(10) || chr(10) || 'طلبكم ' || case when v_what_ar <> '' then '(' || v_what_ar || ') ' else '' end
+             || 'مكتمل وجاهز للإرسال إلى المورّدين، ولم يبقَ إلا الضغط على «إرسال». تجدونه حيث تركتموه في طلباتكم على https://quotesdone.com/ar/me لمراجعته وإرساله.'
+             || chr(10) || chr(10) || 'QuotesDone'
+        when v_ar then 'تحية طيبة،' || chr(10) || chr(10) || 'طلبكم ' || case when v_what_ar <> '' then '(' || v_what_ar || ') ' else '' end || 'محفوظ حيث تركتموه، '
+             || case when v_left between 1 and 10 then 'وبقي ' || v_left || ' من الأسئلة' else 'وبقيت أسئلة قليلة' end
+             || ' قبل أن نرسله إلى المورّدين المناسبين. تجدونه في طلباتكم على https://quotesdone.com/ar/me لتكملوا من حيث توقفتم.'
+             || chr(10) || chr(10) || 'QuotesDone'
+        when x.status = 'ready' then 'Hello,' || chr(10) || chr(10) || 'Your ' || v_what || ' request is complete and ready to go to suppliers: one tap on Send does it. '
+             || 'Open your requests at https://quotesdone.com/me to check it and send it; it is exactly where you left it.' || chr(10) || chr(10) || 'QuotesDone'
+        else 'Hello,' || chr(10) || chr(10) || 'Your ' || v_what || ' request is saved where you left it, '
+             || case when v_left between 1 and 10 then v_left || ' question' || case when v_left = 1 then '' else 's' end else 'a few questions' end
+             || ' from going to the right suppliers. Open your requests at https://quotesdone.com/me to carry on from where you stopped.' || chr(10) || chr(10) || 'QuotesDone' end,
+      'dedupe_key', 'intake_nudge:' || x.id || ':' || v_stage || ':' || to_char(x.touched, 'YYYYMMDDHH24MISS'))));
+    if v_stage = '72h' then
+      update public.inquiry_intake set nudged_72h_at = p_at where id = x.id;
+      n72 := n72 + 1;
+    else
+      update public.inquiry_intake set nudged_24h_at = p_at where id = x.id;
+      n24 := n24 + 1;
+    end if;
+    v_ids := v_ids || x.id;
+  end loop;
+  return jsonb_build_object('nudged_24h', n24, 'nudged_72h', n72, 'fixtures', v_fx, 'ids', to_jsonb(v_ids));
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_onboarding_conversion()
@@ -2066,6 +3020,55 @@ end
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_reads_a_change(p_note bigint)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.rfq_clarification; i public.inquiries; v_text text; v_q text; v_today date := (now() at time zone 'Asia/Dubai')::date;
+        v_subject jsonb;
+begin
+  select * into r from public.rfq_clarification where id = p_note;
+  if not found or r.kind <> 'note' or r.source <> 'rfq_note' then return null; end if;
+  select * into i from public.inquiries where id = r.inquiry_id;
+  if not found or coalesce(i.status, '') in ('revealed', 'completed', 'cancelled', 'closed', 'expired', 'lost') then return null; end if;
+  v_text := left(btrim(coalesce(r.answer_as_written, r.answer, '')), 1500);
+  if v_text = '' then return null; end if;
+  -- a demo customer's note is test traffic: fn_reason_hold files nothing for a fixture subject, so nothing is ever paid for
+  v_subject := jsonb_build_object('inquiry_id', i.id, 'clarification_id', r.id, 'customer_id', i.customer_id)
+            || case when exists (select 1 from public.customers c where c.id = i.customer_id and c.is_demo) then '{"fixture": true}'::jsonb else '{}'::jsonb end;
+  v_q := 'A customer sent this message about his request AFTER it went out to suppliers. As the sales engineer, read it against the '
+      || 'current request and decide whether it CHANGES the record (the budget, the date the work is needed by, the emirate, or the '
+      || 'description of the work such as rooms, quantities or items) or only adds detail, asks something, or repeats what the request '
+      || 'already says. For "revise", write the NEW values only for what he changed. Today is ' || to_char(v_today, 'YYYY-MM-DD') || ' (Dubai).'
+      || chr(10) || chr(10) || 'CURRENT REQUEST (revision ' || coalesce(i.revision, 1) || '):' || chr(10)
+      || 'Trade: ' || coalesce(i.category, 'not stated') || chr(10)
+      || 'Description: ' || coalesce(left(i.summary, 800), 'not stated') || chr(10)
+      || 'Budget: ' || coalesce(nullif(btrim(i.budget), ''), 'not stated') || chr(10)
+      || 'Needed by: ' || coalesce(to_char(i.required_by, 'YYYY-MM-DD'), 'not stated')
+      || coalesce(' (he said: ' || nullif(btrim(i.delivery_window), '') || ')', '') || chr(10)
+      || 'Emirate: ' || coalesce(i.emirate, 'not stated') || chr(10) || chr(10)
+      || 'HIS MESSAGE:' || chr(10) || v_text;
+  return public.fn_reason_hold('sales_engineer', 'sales_engineer.request_revision', left(v_q, 8000),
+    jsonb_build_object('seat', 'sales_engineer', 'surface', 'sales_engineer.request_revision', 'question', v_q, 'research', false,
+      'context', jsonb_build_object('audience', 'internal', 'language', 'en'),
+      'decision', jsonb_build_object('name', 'request_revision', 'authored', true,
+        'options', jsonb_build_array(
+          jsonb_build_object('id', 'revise', 'meaning', 'The message changes one or more of: the budget, the date the work is needed by, the emirate, the description of the work.'),
+          jsonb_build_object('id', 'addendum_only', 'meaning', 'The message adds detail, asks a question, or repeats what the request already says; the record stays as it is.')),
+        'fields', jsonb_build_array(
+          jsonb_build_object('key', 'budget', 'question', 'Only if he changed the budget: the new budget in English with digits, as he now states it (for example "AED 30,000" or "around AED 7,000").'),
+          jsonb_build_object('key', 'required_by', 'question', 'Only if he changed when the work is needed: the new date as YYYY-MM-DD, worked out from today''s date.'),
+          jsonb_build_object('key', 'emirate', 'question', 'Only if he moved the job: one of Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah, Fujairah.'),
+          jsonb_build_object('key', 'summary', 'question', 'Only if the work itself changed: the full new description in English, one paragraph, naming no person, phone, e-mail, villa or building.'),
+          jsonb_build_object('key', 'change_en', 'question', 'For "revise": one or two plain English sentences for the suppliers saying what changed, naming no person, phone, e-mail or address.'))),
+      'subject', v_subject, 'dedupeKey', 'request_revision:' || r.id),
+    '{}'::jsonb, v_subject,
+    'a_customer_message_on_a_sent_request', 'request_revision:' || r.id);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_records_email_checks(p_checks jsonb, p_domains jsonb DEFAULT '[]'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2099,6 +3102,76 @@ begin
      and c.lead_id in (select (x->>'lead_id')::bigint from jsonb_array_elements(coalesce(p_checks, '[]'::jsonb)) x);
   get diagnostics v_cancelled = row_count;
   return jsonb_build_object('saved', v_saved, 'cancelled_queued', v_cancelled);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_records_reveal(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; d jsonb; t public.transactions; i public.inquiries; v_paid timestamptz; v_first timestamptz;
+  v_total int; v_left int; v_cmp jsonb; v_rec boolean; v_until timestamptz; v_note text; v_told jsonb := '[]'::jsonb;
+  v_end jsonb; r public.request_reveal_outcome;
+begin
+  select * into a from public.agent_actions where id = p_id;
+  d := a.detail;
+  select * into t from public.transactions where id = nullif(d->>'transaction_id', '')::uuid;
+  if not found or t.inquiry_id is null then return jsonb_build_object('acted', false, 'reason', 'no paid transaction with a request'); end if;
+  select * into r from public.request_reveal_outcome where transaction_id = t.id;
+  if found then return jsonb_build_object('acted', false, 'already', true, 'state', r.state, 'open_until', r.open_until); end if;
+  select * into i from public.inquiries where id = t.inquiry_id for update;
+  -- Stripe's paid time when the accountant's hand-over carries it (W1 adds paid_at), else the sale's own time
+  v_paid := coalesce(nullif(d->>'paid_at', '')::timestamptz, t.revealed_at, now());
+  select least(v_paid, coalesce(min(o.revealed_at), v_paid)) into v_first from public.request_reveal_outcome o where o.inquiry_id = i.id;
+  select count(*) into v_total from public.quotes q where q.inquiry_id = i.id and coalesce(q.status, '') not in ('draft', 'withdrawn');
+  v_left := public.fn_sales_engineer_live_quotes_left(i.id);
+  select qc.analysis into v_cmp from public.quote_comparisons qc where qc.inquiry_id = i.id order by qc.created_at desc limit 1;
+  v_rec := case when v_cmp is null or nullif(v_cmp->>'best_value_label', '') is null or jsonb_typeof(v_cmp->'quotes') is distinct from 'array' then null
+                else exists (select 1 from jsonb_array_elements(v_cmp->'quotes') x
+                              where x->>'quote_id' = t.quote_id::text and x->>'label_en' = v_cmp->>'best_value_label') end;
+  v_until := public.fn_sales_engineer_reveal_period_until(i.id, v_first + interval '30 days');
+  v_note := case when v_left = 0 then 'no other live quotation is left to reveal, so the reveal period ends at the payment'
+                 else v_left || ' other live quotation' || case when v_left = 1 then ' remains' else 's remain' end
+                      || ' revealable until ' || to_char(v_until at time zone 'Asia/Dubai', 'DD Mon YYYY')
+                      || ' (their latest validity, at most 30 days after the first paid reveal)' end;
+
+  update public.inquiries
+     set outcome = coalesce(outcome, 'revealed'),
+         stage_changed_at = case when coalesce(pipeline_stage, '') in ('revealed', 'won') then stage_changed_at else v_paid end,
+         pipeline_stage = case when pipeline_stage = 'won' then pipeline_stage else 'revealed' end,
+         deal_owner = coalesce(deal_owner, 'sales_engineer'),
+         reveal_open_until = v_until
+   where id = i.id;
+
+  insert into public.request_reveal_outcome (transaction_id, inquiry_id, quote_id, supplier_id, revealed_at, quotes_received,
+         other_live_quotes, chosen_was_recommended, state, open_until, note, handoff_id)
+  values (t.id, i.id, t.quote_id, t.supplier_id, v_paid, v_total, v_left, v_rec, 'reveal_open', v_until, v_note, p_id);
+  -- a second paid reveal on the request: the earlier records follow the request's one period
+  update public.request_reveal_outcome set open_until = v_until, updated_at = now()
+   where inquiry_id = i.id and state in ('reveal_open', 'reopened');
+
+  if v_left = 0 then
+    v_end := public.fn_sales_engineer_ends_reveal_period(i.id, v_note);
+    v_told := coalesce(v_end->'suppliers_told', '[]'::jsonb);
+  else
+    v_told := public.fn_sales_engineer_tells_unchosen_suppliers(i.id, 'reveal_open', v_until);
+    update public.request_reveal_outcome set suppliers_told = suppliers_told || v_told where transaction_id = t.id;
+  end if;
+
+  insert into public.company_event (event_type, entity_type, entity_id, actor, payload, dedupe_key)
+  select 'request.reveal_outcome', 'transaction', t.id::text, 'sales_engineer',
+         jsonb_build_object('inquiry_id', i.id, 'state', case when v_left = 0 then 'ended' else 'reveal_open' end,
+                            'reveal_open_until', v_until, 'note', v_note, 'suppliers_told', jsonb_array_length(v_told)),
+         'request.reveal_outcome:' || t.id
+  where not exists (select 1 from public.company_event e where e.dedupe_key = 'request.reveal_outcome:' || t.id);
+
+  return jsonb_build_object('acted', true, 'state', case when v_left = 0 then 'ended' else 'reveal_open' end,
+    'reveal_open_until', v_until, 'note', v_note, 'quotes_received', v_total, 'other_live_quotes', v_left,
+    'chosen_was_recommended', v_rec, 'suppliers_told', v_told, 'decided_by', 'code: nothing at this step needs judgement',
+    'inquiry', (select jsonb_build_object('status', x.status, 'outcome', x.outcome, 'pipeline_stage', x.pipeline_stage,
+                                          'reveal_open_until', x.reveal_open_until) from public.inquiries x where x.id = i.id));
 end $function$
 
 
@@ -2274,6 +3347,61 @@ begin
   return jsonb_build_object('delivery_request', v_req,
     'waiting', case v_step when 'customer_proof' then 'the customer: the proof is requested and this closes when it arrives'
                            else 'the supplier: support is delivering the ' || replace(v_step, '_', ' ') || ' and watching every channel for a reply' end);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_reopens_after_refund(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; d jsonb; t public.transactions; i public.inquiries; r public.request_reveal_outcome;
+  v_until timestamptz; v_was_ended boolean; v_told jsonb := '[]'::jsonb;
+  v_why constant text := 'refund paid: the revealed supplier did not respond (Terms of Service v11 clause 5; Refund Policy v1.9 section 3). '
+    || 'Neither says the customer''s access ends when the refund is paid, so the supplier is not told so.';
+begin
+  select * into a from public.agent_actions where id = p_id;
+  d := a.detail;
+  select * into t from public.transactions
+   where id = case when coalesce(d->>'transaction_id', '') ~ '^[0-9a-f-]{36}$' then (d->>'transaction_id')::uuid end
+      or (d->>'transaction_id' is null and quote_id::text = d->>'quote_id')
+   limit 1;
+  if not found or t.inquiry_id is null then return jsonb_build_object('reopened', false, 'reason', 'no transaction on this refund'); end if;
+  -- a reveal paid before this file has no record: it is never touched
+  select * into r from public.request_reveal_outcome where transaction_id = t.id;
+  if not found then return jsonb_build_object('reopened', false, 'reason', 'no reveal period was recorded for this reveal'); end if;
+  select * into i from public.inquiries where id = t.inquiry_id for update;
+  if coalesce(i.status, '') in ('completed', 'cancelled') or i.hired_supplier_id is not null then
+    return jsonb_build_object('reopened', false, 'reason', 'the request is ' || coalesce(i.status, '-'));
+  end if;
+  if public.fn_sales_engineer_live_quotes_left(i.id) = 0 then
+    update public.request_reveal_outcome set reopen_reason = 'refund paid; not re-opened: no live quotation is left', updated_at = now()
+     where transaction_id = t.id;
+    return jsonb_build_object('reopened', false, 'reason', 'no live quotation is left');
+  end if;
+  v_until := public.fn_sales_engineer_reveal_period_until(i.id, now() + interval '30 days');
+  v_was_ended := coalesce(i.reveal_open_until <= now(), false);
+  -- the refunded sale is no longer the request's outcome unless another paid reveal still stands
+  update public.inquiries
+     set reveal_open_until = greatest(coalesce(reveal_open_until, v_until), v_until),
+         outcome = case when outcome = 'revealed' and not exists (
+                          select 1 from public.transactions x where x.inquiry_id = i.id and x.id <> t.id and x.fee_status = 'paid'
+                            and coalesce(x.refund_status, '') not in ('refunded', 'succeeded')) then null else outcome end
+   where id = i.id;
+  update public.request_reveal_outcome
+     set state = 'reopened', open_until = v_until, reopened_at = now(), reopen_reason = v_why, updated_at = now()
+   where transaction_id = t.id;
+  insert into public.company_event (event_type, entity_type, entity_id, actor, payload, dedupe_key)
+  select 'request.reopened', 'transaction', t.id::text, 'sales_engineer',
+         jsonb_build_object('inquiry_id', i.id, 'reveal_open_until', v_until, 'why', v_why, 'was_ended', v_was_ended),
+         'request.reopened:' || t.id
+  where not exists (select 1 from public.company_event e where e.dedupe_key = 'request.reopened:' || t.id);
+  if v_was_ended then
+    v_told := public.fn_sales_engineer_tells_unchosen_suppliers(i.id, 'reopened', v_until);
+    update public.request_reveal_outcome set suppliers_told = suppliers_told || v_told where transaction_id = t.id;
+  end if;
+  return jsonb_build_object('reopened', true, 'reveal_open_until', v_until, 'why', v_why, 'suppliers_told', v_told);
 end $function$
 
 
@@ -2481,6 +3609,31 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_request_step_failed(p_id bigint, p_type text, p_error text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  begin
+    perform public.fn_it_engineer_finding_upsert('reveal_request_step:' || p_id,
+      'The sales engineer could not record the request after ' || p_type || ' (hand-over ' || p_id || ')',
+      'public.fn_sales_engineer_acts_on_handoff -> ' || case when p_type = 'refund.paid' then 'fn_sales_engineer_reopens_after_refund' else 'fn_sales_engineer_records_reveal' end,
+      'agent_facing', 1,
+      jsonb_build_object('handoff_id', p_id, 'type', p_type, 'error', left(p_error, 500), 'owner_seat', 'sales_engineer',
+                         'fix', 'read the error, fix the routine, then run the step again for this hand-over'),
+      '{}'::text[], array['why the step raised'], 'sales_engineer');
+    insert into public.company_event (event_type, entity_type, entity_id, actor, payload, dedupe_key)
+    select 'request.step_failed', 'handoff', p_id::text, 'sales_engineer',
+           jsonb_build_object('handoff_id', p_id, 'type', p_type, 'error', left(p_error, 500)), 'request.step_failed:' || p_id
+    where not exists (select 1 from public.company_event e where e.dedupe_key = 'request.step_failed:' || p_id);
+  exception when others then
+    null;   -- telling must never undo the messages the hand-over already sent
+  end;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_reruns_held_verifications()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2607,32 +3760,35 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_restarts_invites_after_a_bra
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  b public.invite_brake; v_on boolean; v_suppressed int; v_batch int; v_sent int; v_bounced int; v_complaints int; v_max numeric; v_since timestamptz;
+  b public.invite_brake; v_on boolean; v_suppressed int; v_batch int; v_since timestamptz; j jsonb; v_why text;
 begin
-  v_max := coalesce((select nullif(value, '')::numeric from public.app_secrets where key = 'invite_max_bounce_rate'), 0.08);
   select * into b from public.invite_brake where resumed_at is null order by id desc limit 1;
   if not found then
     -- A campaign somebody else stopped is not on probation.
     if not coalesce((select lower(btrim(value)) = 'true' from public.app_secrets where key = 'invite_enabled'), false) then
       return jsonb_build_object('open_brake', false);
     end if;
-    -- PROBATION: for 30 days after a restart the batches sent SINCE the last resume answer for it, the seat's or a deliberate one
-    -- (the CEO's after a second breach), so a resume is never charged with the bounces that came before it. The 3-day brake needs 15 sends or 5 bounces,
-    -- which a batch of 10 cannot reach, so the limit is read here on those sends alone. Over it is the second breach.
+    -- PROBATION: for 30 days after a restart (the seat's or the CEO's) the sends SINCE that restart answer for it, judged by
+    -- the same lower bound as the brake (a batch of 10 cannot reach a 3-day rule's 15 sends; a rate on 10 is not evidence).
     select max(x.resumed_at) into v_since from public.invite_brake x where x.resumed_at > now() - interval '30 days'
        and exists (select 1 from public.invite_brake y where y.restarted_by_seat and y.resumed_at > now() - interval '30 days');
     if v_since is null then return jsonb_build_object('open_brake', false); end if;
-    select h.sent, h.bounced into v_sent, v_bounced from public.fn_invite_send_health(v_since) h;
-    if v_bounced::numeric / greatest(v_sent, 1) <= v_max then
-      return jsonb_build_object('open_brake', false, 'probation', true, 'sent', v_sent, 'bounced', v_bounced);
+    j := public.fn_invite_bounce_judgement(now(), v_since);
+    if not coalesce((j->>'company_brake')::boolean, false) then
+      return jsonb_build_object('open_brake', false, 'probation', true, 'since', v_since, 'sent', j->'sent_segment_all'->'sent',
+                                'hard', j->'sent_segment_all'->'hard', 'hard_lb', j->'sent_segment_all'->'hard_lb');
     end if;
     update public.app_secrets set value = 'false' where key = 'invite_enabled';
-    update public.notifications set status = 'cancelled' where type = 'supplier_invite' and status = 'queued';
-    insert into public.invite_brake(source, why)
-    values ('invite_restart_probation', v_bounced || ' bounce(s) on ' || v_sent || ' invitation(s) sent since the restart')
+    -- every queued campaign row, the nudges included (review item 4), with the reason
+    update public.notifications set status = 'cancelled', last_error = left('cancelled: the restart''s probation failed: ' || (j->>'why'), 500)
+     where type = any (public.fn_invite_campaign_types()) and status = 'queued';
+    insert into public.invite_brake(source, why, evidence)
+    values ('invite_restart_probation', 'on probation since the restart: ' || (j->>'why'), j)
     returning * into b;
+    insert into public.invite_brake_decision (brake_id, decision, actor, reason, evidence)
+    values (b.id, 'brake', 'judge', 'The restart''s probation failed: ' || (j->>'why'), j);
   end if;
-  v_on :=coalesce((select lower(btrim(value)) = 'true' from public.app_secrets where key = 'invite_enabled'), false);
+  v_on := coalesce((select lower(btrim(value)) = 'true' from public.app_secrets where key = 'invite_enabled'), false);
   if v_on then
     update public.invite_brake set resumed_at = now(), resume_note = 'invite_enabled was already back on: not this seat''s restart' where id = b.id;
     return jsonb_build_object('open_brake', true, 'closed', 'already on');
@@ -2647,37 +3803,36 @@ begin
   on conflict (email) do nothing;
   get diagnostics v_suppressed = row_count;
 
+  j := public.fn_invite_bounce_judgement(now());
   -- Not this seat's to lift: the founder's go, a complaint (a person pressed spam; read it, do not resend), another seat's pause.
   if not public.fn_supplier_outreach_golive() then
     return jsonb_build_object('open_brake', true, 'held', 'supplier_outreach_golive is false', 'suppressed', v_suppressed);
   end if;
-  select h.sent, h.bounced, h.complained into v_sent, v_bounced, v_complaints from public.fn_invite_send_health(now() - interval '3 days') h;
-  if v_complaints > 0 then
-    return jsonb_build_object('open_brake', true, 'held', 'a complaint in the last 3 days', 'suppressed', v_suppressed);
+  if coalesce((j->'all'->>'complaint')::int, 0) > 0 then
+    return jsonb_build_object('open_brake', true, 'held', 'a complaint in the judgement window', 'suppressed', v_suppressed);
   end if;
   if exists (select 1 from public.it_watch_finding f
               where f.detector_key = 'deliverability:supplier_invite' and f.status = 'open' and f.state = 'paused'
-                and f.evidence->>'paused_by' <> 'invite_same_day_brake') then
+                and f.evidence->>'paused_by' not in ('invite_same_day_brake', 'invite_bounce_judge')) then
     return jsonb_build_object('open_brake', true, 'held', 'another seat''s pause is open', 'suppressed', v_suppressed);
   end if;
 
-  -- A SECOND BREACH inside 30 days of the seat's restart stays paused, and the CEO seat owns it.
+  -- A SECOND BREACH inside 30 days of a restart stays paused, and the CEO seat owns it (fn_ceo_reviews_the_invite_brake).
   if exists (select 1 from public.invite_brake x where x.id <> b.id and x.restarted_by_seat and x.resumed_at > b.fired_at - interval '30 days') then
     if b.ceo_task_opened_at is null then
       perform public.fn_ceo_task_open('Supplier invitations stopped twice on bounces in 30 days',
-        'The bounce brake fired again after the sales engineer''s restart: ' || b.why || '. Automatic restart is off for this breach. '
-        || 'A free DNS check cannot see a missing mailbox on a live domain. Decide the list and the cap; invite_enabled stays false until then.');
+        'The bounce brake fired again after a restart: ' || b.why || '. The sales engineer does not restart a second breach. '
+        || 'The CEO seat decides it in ceo.invite_brake_review, by the judgement, within ceo_invite_restarts_per_30d.');
       update public.invite_brake set ceo_task_opened_at = now() where id = b.id;
+      insert into public.invite_brake_decision (brake_id, decision, actor, reason, evidence)
+      values (b.id, 'hold', 'sales_engineer', 'A second stop inside 30 days of a restart: the CEO seat decides it, within its restart limit.', j);
     end if;
     return jsonb_build_object('open_brake', true, 'held', 'second breach: the CEO seat decides', 'suppressed', v_suppressed);
   end if;
 
-  -- THE COOLDOWN, and the window the brake itself reads. Neither is reset, so a restart cannot erase its own breach.
+  -- THE COOLDOWN. The judgement window is not reset by a restart, so a restart cannot erase its own breach.
   if now() < b.fired_at + interval '3 days' then
     return jsonb_build_object('open_brake', true, 'held', 'cooldown', 'until', b.fired_at + interval '3 days', 'suppressed', v_suppressed);
-  end if;
-  if (v_sent >= 15 and v_bounced::numeric / greatest(v_sent, 1) > v_max) or v_bounced >= greatest(5, ceil(v_sent * v_max)::int) then
-    return jsonb_build_object('open_brake', true, 'held', 'the 3-day window is still over the limit', 'sent', v_sent, 'bounced', v_bounced, 'suppressed', v_suppressed);
   end if;
 
   -- Somebody must be there to send to; candidates come only through the verdict gate, so this is a count, not a second check.
@@ -2686,11 +3841,14 @@ begin
     return jsonb_build_object('open_brake', true, 'held', 'no verified lead to send to yet', 'suppressed', v_suppressed);
   end if;
 
+  v_why := 'bounced addresses suppressed (' || v_suppressed || ' new); first batch of at most ' || v_batch || '; on probation by the judgement';
   update public.app_secrets set value = 'true' where key = 'invite_enabled';
-  update public.invite_brake set resumed_at = now(), restarted_by_seat = true,
-         resume_note = 'bounced addresses suppressed (' || v_suppressed || ' new); first batch of at most ' || v_batch where id = b.id;
+  update public.invite_brake set resumed_at = now(), restarted_by_seat = true, restarted_by = 'sales_engineer', resume_note = v_why where id = b.id;
   update public.it_watch_finding set status = 'resolved', resolved_at = now()
    where detector_key = 'deliverability:supplier_invite' and status = 'open';
+  insert into public.invite_brake_decision (brake_id, decision, actor, reason, evidence)
+  values (b.id, 'restart', 'sales_engineer', 'Invitations resumed after the cooldown of the brake of '
+          || to_char(b.fired_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || 'Z: ' || v_why, j);
   insert into public.agent_runs(agent, status, counts, note, finished_at)
   values ('sales_engineer', 'ok', jsonb_build_object('action', 'invite_restart', 'brake', b.id, 'batch', v_batch, 'suppressed', v_suppressed),
           'Invitations resumed after the bounce brake of ' || to_char(b.fired_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || 'Z: ' || b.why, now());
@@ -2759,6 +3917,47 @@ begin
   end loop;
   return jsonb_build_object('seen', v_seen, 'sent', v_sent, 'fixture', v_fx);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_reveal_period_tick()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on'; r record; v_n int := 0;
+begin
+  -- THE REQUEST'S date (inquiries.reveal_open_until), never an earlier record's: a second reveal or a refund moves it
+  for r in select distinct i.id, i.reveal_open_until
+             from public.inquiries i
+             join public.request_reveal_outcome o on o.inquiry_id = i.id and o.state in ('reveal_open', 'reopened')
+             left join public.customers c on c.id = i.customer_id
+            where i.reveal_open_until <= now()
+              and coalesce(public.fn_seat_clock_customer_is_fixture(c), false) = v_fx
+            order by i.reveal_open_until limit 100 loop
+    perform public.fn_sales_engineer_ends_reveal_period(r.id,
+      'the reveal period ended on ' || to_char(r.reveal_open_until at time zone 'Asia/Dubai', 'DD Mon YYYY HH24:MI'));
+    v_n := v_n + 1;
+  end loop;
+  return jsonb_build_object('ended', v_n, 'fixtures', v_fx);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_reveal_period_until(p_inquiry uuid, p_cap timestamp with time zone)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select least(p_cap, coalesce(max(coalesce(q.expires_at, p_cap)), now()))
+    from public.quotes q
+   where q.inquiry_id = p_inquiry
+     and coalesce(q.status, '') not in ('withdrawn', 'expired', 'revealed', 'rejected', 'cancelled')
+     and (coalesce(q.status, '') <> 'draft'
+          or exists (select 1 from public.quote_quality_hold h where h.quote_id = q.id and h.released_at is null))
+     and (q.expires_at is null or q.expires_at > now())
+     and not exists (select 1 from public.transactions x where x.quote_id = q.id and x.fee_status = 'paid')
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_self_review()
@@ -3223,6 +4422,7 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_supplier_outreach_tick(p_for
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
+  v_judge jsonb;
   v_now_dxb timestamp := now() at time zone 'Asia/Dubai';
   v_go boolean; v_weekend boolean; v_invited int; r record; s jsonb; v_cap int;
   v_due int := 0; v_sent int := 0; v_failed jsonb := '[]'::jsonb; v_clock jsonb; v_out jsonb; v_why text;
@@ -3274,12 +4474,13 @@ begin
       end if;
       v_gate := public.fn_invite_placement_class_verdicts(now()) ->> 'strict';
     end if;
-    -- A batch a resume reopened waits while enqueue_supplier_invites' own 3-day brake would fire on it (the same reading,
-    -- the same limit), so the resume is not undone by the bounces it was given on. The brake is not changed.
+    -- A batch a resume reopened waits while the bounce judgement would stop the company (15 Nov 2026: the same reading the
+    -- batch brakes on, fn_invite_bounce_judgement, no longer the 3-day single number), so a resume is not undone by the
+    -- bounces it was given on. v_hs / v_hb keep their meaning for the note: the sends and hard bounces the judgement read.
     if v_batch_why is null and v_resumed is not null and v_daily_done then
-      v_max := coalesce((select nullif(value, '')::numeric from public.app_secrets where key = 'invite_max_bounce_rate'), 0.08);
-      select h.sent, h.bounced into v_hs, v_hb from public.fn_invite_send_health(now() - interval '3 days') h;
-      if (v_hs >= 15 and round(v_hb::numeric / greatest(v_hs, 1), 3) > v_max) or v_hb >= greatest(5, ceil(v_hs * v_max)::int) then
+      v_judge := public.fn_invite_bounce_judgement(now());
+      v_hs := coalesce((v_judge->'sent_segment_all'->>'sent')::int, 0); v_hb := coalesce((v_judge->'sent_segment_all'->>'hard')::int, 0);
+      if coalesce((v_judge->>'company_brake')::boolean, false) then
         v_batch_wait := true;
       end if;
     end if;
@@ -3297,7 +4498,7 @@ begin
   -- A later beat of the same day: the daily work is done, only the batch was owed.
   if v_daily_done and not p_force then
     if v_batch_wait then
-      return jsonb_build_object('due', false, 'reason', 'a resume reopened today''s batch; it waits while the 3-day bounce window reads '
+      return jsonb_build_object('due', false, 'reason', 'a resume reopened today''s batch; it waits while the bounce judgement reads '
                                 || v_hb || ' bounced of ' || v_hs || ' sent, over the limit');
     end if;
     v_out := jsonb_build_object('job', 'supplier_outreach_batch', 'dubai_day', v_now_dxb::date, 'held', v_batch_why is not null,
@@ -3401,15 +4602,27 @@ CREATE OR REPLACE FUNCTION public.fn_sales_engineer_supplier_scorecard_tick()
 AS $function$
 declare v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
   v_month date := (date_trunc('month', (now() at time zone 'Asia/Dubai')) - interval '1 month')::date;
-  r record; v_card jsonb; m jsonb; v_ok jsonb; v jsonb; v_sent int := 0; v_held int := 0;
+  r record; v_card jsonb; m jsonb; v_ok jsonb; v jsonb; v_sent int := 0; v_held int := 0; v_skipped int := 0; v_skip text;
 begin
-  for r in select l.id, l.company_name, lower(btrim(l.claimed_by)) as mail from public.leads l
+  for r in select l.id, l.company_name, lower(btrim(l.claimed_by)) as mail,
+                  (coalesce(l.approved_at, l.registration_submitted_at, l.accepted_terms_at, l.created_at) at time zone 'Asia/Dubai')::date as since
+             from public.leads l
             where l.approval_status = 'approved' and nullif(btrim(l.claimed_by), '') is not null
               and not coalesce(l.banned, false) and not coalesce(l.permanently_closed, false)
               and (coalesce(l.is_demo, false) or public.fn_is_demo_email(l.claimed_by)) = v_fx
               and not exists (select 1 from public.supplier_scorecard s where s.lead_id = l.id and s.month = v_month)
             order by l.id limit 500 loop
     v_card := public.fn_supplier_scorecard(r.id, v_month);
+    -- 18 Nov 2026: never a card for a month before he was a supplier, nor for a month in which no request reached him
+    v_skip := case when r.since >= (v_month + interval '1 month')::date
+                   then 'skipped: approved on ' || to_char(r.since, 'YYYY-MM-DD') || ', after ' || to_char(v_month, 'FMMonth YYYY') || ' ended'
+                   when coalesce((v_card->'activity'->>'requests_sent')::int, 0) = 0
+                   then 'skipped: no request was sent to him in ' || to_char(v_month, 'FMMonth YYYY') end;
+    if v_skip is not null then
+      insert into public.supplier_scorecard (lead_id, month, card, to_email, outcome) values (r.id, v_month, v_card, r.mail, v_skip);
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
     m := public.fn_supplier_scorecard_text(v_card, r.company_name);
     v_ok := public.fn_email_sendable(r.mail);
     if not coalesce((v_ok->>'ok')::boolean, false) then
@@ -3427,7 +4640,7 @@ begin
     values (r.id, v_month, v_card, r.mail, 'queued', (v->0->>'handoff_id')::bigint);
     v_sent := v_sent + 1;
   end loop;
-  return jsonb_build_object('month', to_char(v_month, 'YYYY-MM'), 'sent', v_sent, 'not_sendable', v_held);
+  return jsonb_build_object('month', to_char(v_month, 'YYYY-MM'), 'sent', v_sent, 'not_sendable', v_held, 'skipped', v_skipped);
 end $function$
 
 
@@ -3771,13 +4984,96 @@ end
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sales_engineer_tells_unchosen_suppliers(p_inquiry uuid, p_event text, p_until timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare i public.inquiries; c public.customers; v_fx boolean; l record; v_why text; v_d jsonb; v_key text; v_round int;
+  v_type text; v_subject text; v_body text; v_no text; v_out jsonb := '[]'::jsonb;
+begin
+  if p_event not in ('reveal_open', 'ended', 'reopened') then raise exception 'event is reveal_open, ended or reopened, not %', p_event; end if;
+  select * into i from public.inquiries where id = p_inquiry;
+  if not found then return v_out; end if;
+  select * into c from public.customers where id = i.customer_id;
+  v_fx := coalesce(public.fn_seat_clock_customer_is_fixture(c), false);
+  v_no := coalesce(i.rfq_no::text, '-');
+  -- an ending after a re-opening is a new event: the round is the number of re-openings so far
+  select count(*) into v_round from public.company_event e where e.event_type = 'request.reopened' and e.payload->>'inquiry_id' = p_inquiry::text;
+  v_type := case p_event when 'reveal_open' then 'quote_not_selected' when 'ended' then 'request_ended' else 'request_reopened' end;
+  for l in select le.id, coalesce(public.fn_supplier_address(le.claimed_by, le.email), '') as to_email
+             from (select distinct q.supplier_id from public.quotes q
+                    where q.inquiry_id = p_inquiry and q.supplier_id is not null
+                      and coalesce(q.status, '') not in ('withdrawn')
+                      and (coalesce(q.status, '') <> 'draft'
+                           or exists (select 1 from public.quote_quality_hold h where h.quote_id = q.id and h.released_at is null))
+                      -- a supplier the customer paid to reveal on this request is not one of "the others"
+                      and not exists (select 1 from public.transactions t
+                                       where t.inquiry_id = p_inquiry and t.supplier_id = q.supplier_id and t.fee_status = 'paid')) x
+             join public.leads le on le.id = x.supplier_id
+            where not coalesce(le.banned, false) and not public.fn_is_sanctioned_lead(le.id) loop
+    v_key := case p_event when 'reveal_open' then v_type || ':' || p_inquiry || ':' || l.id
+                          else v_type || ':' || p_inquiry || ':' || l.id || ':r' || v_round end;
+    -- ONE MESSAGE PER SUPPLIER PER EVENT: a second paid reveal on the request tells nobody again
+    if exists (select 1 from public.notifications n where n.dedupe_key = v_key)
+       or exists (select 1 from public.agent_actions a where a.kind = 'handoff' and a.agent = 'customer_support'
+                   and a.target_id = 'delivery.request:' || v_key) then
+      continue;
+    end if;
+    -- the hire already told this supplier (job_awarded_other): the end of the period is not a second message
+    if p_event = 'ended' and exists (select 1 from public.notifications n where n.inquiry_id = p_inquiry and n.lead_id = l.id and n.type = 'job_awarded_other') then
+      continue;
+    end if;
+    -- "open again" only to a supplier who was told it had ended
+    if p_event = 'reopened' and not exists (select 1 from public.notifications n where n.inquiry_id = p_inquiry and n.lead_id = l.id and n.type = 'request_ended') then
+      continue;
+    end if;
+    -- "remains available" is said only to a supplier whose quotation IS still live, and with no date: the date moves
+    -- (a withdrawal, a moved expiry, a second reveal) and a supplier is never told again (coordinator's ruling, 13 Nov 2026)
+    if p_event in ('reveal_open', 'reopened') and not exists (
+         select 1 from public.quotes q where q.inquiry_id = p_inquiry and q.supplier_id = l.id
+            and coalesce(q.status, '') not in ('withdrawn', 'expired', 'revealed', 'rejected', 'cancelled')
+            and (coalesce(q.status, '') <> 'draft'
+                 or exists (select 1 from public.quote_quality_hold h where h.quote_id = q.id and h.released_at is null))
+            and (q.expires_at is null or q.expires_at > now())) then
+      continue;
+    end if;
+    if p_event = 'reveal_open' then
+      v_subject := 'Update on request ' || v_no || ' — QuotesDone';
+      v_body := 'The customer has opened one quotation on request ' || v_no
+        || '. Your quotation remains available to the customer while it is valid. Nothing is needed from you now.';
+    elsif p_event = 'ended' then
+      v_subject := 'Request ' || v_no || ' has ended — QuotesDone';
+      v_body := 'Request ' || v_no || ' has ended.'
+        || case when i.hired_supplier_id is not null and i.hired_supplier_id <> l.id then ' The customer went ahead with another supplier.' else '' end
+        || ' Nothing is needed from you. Thank you for your quotation.';
+    else
+      v_subject := 'Request ' || v_no || ' is open again — QuotesDone';
+      v_body := 'Request ' || v_no || ' is open again. Your quotation is available to the customer while it is valid. Nothing is needed from you now.';
+    end if;
+    v_why := public.fn_seat_clock_refusal(v_fx, l.to_email, v_type);
+    if v_why is not null then
+      v_out := v_out || jsonb_build_array(jsonb_build_object('lead_id', l.id, 'event', p_event, 'status', 'not_told', 'why', v_why));
+      continue;
+    end if;
+    v_d := public.fn_customer_support_takes_delivery(jsonb_build_array(jsonb_build_object(
+      'type', v_type, 'requested_by', 'sales_engineer', 'channel', 'email', 'to_email', l.to_email, 'to_role', 'supplier',
+      'lead_id', l.id, 'inquiry_id', p_inquiry, 'lang', 'en', 'subject', v_subject, 'body', v_body, 'dedupe_key', v_key)));
+    v_out := v_out || jsonb_build_array(jsonb_build_object('lead_id', l.id, 'event', p_event,
+      'status', coalesce(v_d->0->>'status', 'unknown'), 'handoff_id', v_d->0->'handoff_id', 'notification_id', v_d->0->'notification_id'));
+  end loop;
+  return v_out;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sales_engineer_verifies_supplier(p_lead_id bigint, p_source text DEFAULT 'save_profile'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare l public.leads; v_missing text[]; v_expired boolean; v_name_mismatch boolean; v_name_unread boolean; v_name_taken boolean := false; v_old_name text; v_expiry_unread boolean; v_number_unread boolean; v_auto boolean; v_reason text; v_decision text; v_changed int; v_doc_reading boolean; v_authority_unread boolean; v_authority_foreign boolean; v_authority_unknown boolean; v_services_open boolean; v_ours_failed boolean;
+declare l public.leads; v_missing text[]; v_expired boolean; v_name_mismatch boolean; v_name_unread boolean; v_name_taken boolean := false; v_old_name text; v_expiry_unread boolean; v_number_unread boolean; v_auto boolean; v_reason text; v_decision text; v_changed int; v_doc_reading boolean; v_authority_unread boolean; v_authority_foreign boolean; v_authority_unknown boolean; v_services_open boolean; v_ours_failed boolean; v_listings jsonb;
 begin
   select * into l from public.leads where id = p_lead_id for update;
   if not found then return jsonb_build_object('ok', false, 'error', 'lead_not_found'); end if;
@@ -3817,7 +5113,10 @@ begin
               jsonb_build_object('supplier_id', l.id, 'previous_name', v_old_name, 'new_name', l.company_name,
                                  'licence_legal_name', l.licence_legal_name, 'license_doc_path', l.license_doc_path, 'source', p_source),
               'leads', l.id::text);
-      if coalesce(nullif(btrim(l.claimed_by), ''), l.email, '') like '%@%' then
+      -- A NAME NOBODY TYPED IS NOT "CORRECTED" (12 Nov 2026, sales_engineer; founder ruling 1672): a supplier who registered on the
+      -- website since that ruling types no name; his row is created with company_name '' and is named HERE, by the licence. He is
+      -- not told "your company name was updated" from a name he never gave.
+      if coalesce(btrim(v_old_name), '') <> '' and coalesce(nullif(btrim(l.claimed_by), ''), l.email, '') like '%@%' then
         perform public.fn_sales_engineer_writes('company_name_from_licence', 'supplier', coalesce(nullif(btrim(l.claimed_by), ''), l.email), l.id, null, null, null,
           'Your company name was updated to match your trade licence',
           'Your registered company name was "' || coalesce(v_old_name, '') || '". Your trade licence prints "' || l.company_name
@@ -3825,8 +5124,35 @@ begin
             || 'If this is not right, reply to this email or upload the correct trade licence.',
           null, null, '{}'::text[], 'company_name_from_licence:' || l.id || ':' || md5(l.company_name));
       end if;
+      -- THE LISTING CHECK MOVES TO THE MOMENT THE NAME IS KNOWN (12 Nov 2026, sales_engineer; ruling 1672). create_company flagged an
+      -- unclaimed directory listing with the typed name for a person to merge (supplier_api/create_company.ts, H10); with no name typed
+      -- there was nothing to compare until now. The same flag, in the same it_engineer queue, from the licensed name: the open listings
+      -- whose name is this name (fn_company_name_norm: case, punctuation and the legal form folded), a fixture never meeting a real
+      -- company. Nothing is merged and nothing waits: the registration stands as its own row.
+      if coalesce(btrim(v_old_name), '') = '' then
+        select jsonb_agg(jsonb_build_object('id', o.id, 'company_name', o.company_name, 'emirate', o.emirate, 'trade_license_no', o.trade_license_no) order by o.id)
+          into v_listings
+          from (select o.* from public.leads o
+                 where o.id <> l.id and o.claimed_by is null and not coalesce(o.claimed, false)
+                   and not coalesce(o.permanently_closed, false) and not coalesce(o.banned, false)
+                   and public.fn_company_name_norm(o.company_name) = public.fn_company_name_norm(l.company_name)
+                   and public.fn_seat_clock_lead_is_fixture(o) = public.fn_seat_clock_lead_is_fixture(l)
+                 order by o.id limit 10) o;
+        if v_listings is not null then
+          insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+          values ('it_engineer', 'possible_duplicate_listing', 'pending', 'medium',
+                  'Possible duplicate of a directory listing — ' || left(l.company_name, 120),
+                  'A registration''s trade licence names a company that is also an unclaimed directory listing (' || jsonb_array_length(v_listings)
+                    || ' listing' || case when jsonb_array_length(v_listings) = 1 then '' else 's' end || ' with this name). The company was registered as a new row and the listing was not touched. Compare the two rows (detail.new_lead_id and detail.listings): if they are the same company, merge the listing into the registered row by hand and mark this done; if not, mark it dismissed with the reason. Nothing waits on this: the supplier is already registered.',
+                  jsonb_build_object('new_lead_id', l.id, 'account', l.claimed_by, 'licence_legal_name', l.company_name, 'trade_license_no', l.trade_license_no,
+                                     'emirate', l.emirate, 'why', 'the trade licence names the listing''s company (name read from the licence, not typed)', 'listings', v_listings),
+                  'leads', l.id::text);
+        end if;
+      end if;
     end if;
   end if;
+  -- After a rename the six are read again: the name is no longer missing (it was read above, before the rename).
+  v_missing := public.fn_supplier_mandatory_six(l);
   -- ...and an unread name is not a match: no name match, no automatic approval.
   v_name_unread := public.fn_company_name_norm(coalesce(l.licence_legal_name, '')) = '';
   -- 7 Oct 2026 (#1285): a licence on file whose expiry or number nobody could read is not a licence that was checked.
@@ -3852,7 +5178,9 @@ begin
                      and not exists (select 1 from public.supplier_capabilities c
                                       where c.supplier_id = l.id and c.confirmed_at is not null
                                         and coalesce(c.confirmed_version, 0) >= coalesce((select max(k.version) from public.supplier_capability_confirmation k where k.supplier_id = l.id), 0));
-  v_reason := case when cardinality(v_missing) > 0 then v_missing[1]
+  -- A name still missing is explained by the licence reasons below (unread, being read, or another company's name): the supplier
+  -- is never asked to type it (ruling 1672). It still blocks approval: the approved branches need cardinality(v_missing) = 0.
+  v_reason := case when cardinality(array_remove(v_missing, 'reg_name')) > 0 then (array_remove(v_missing, 'reg_name'))[1]
                    when v_name_mismatch then 'licence_name_mismatch'
                    when v_expired then 'licence_expired' end;
 
@@ -4479,6 +5807,59 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sanctions_ban_tells_affected_customers()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r record; v_lang text; v_subject text; v_body text; v_n int := 0;
+begin
+  for r in
+    select distinct on (c.id, i.id) c.id as customer_id, c.email, i.id as inquiry_id, i.rfq_no, i.lang, c.locale,
+           exists (select 1 from public.transactions t where t.quote_id = q.id) as revealed
+      from public.quotes q
+      join public.inquiries i on i.id = q.inquiry_id
+      join public.customers c on c.id = i.customer_id
+     where q.supplier_id = new.lead_id
+       and (exists (select 1 from public.transactions t where t.quote_id = q.id)
+            or (coalesce(i.status, 'open') not in ('cancelled', 'closed', 'completed') and coalesce(q.status, '') not in ('draft', 'withdrawn')))
+       and nullif(btrim(coalesce(c.email, '')), '') is not null
+     order by c.id, i.id, revealed desc
+  loop
+    v_lang := coalesce(nullif(public.fn_inquiry_locale(r.inquiry_id), ''), nullif(r.locale, ''), 'en');
+    if v_lang = 'ar' then
+      v_subject := 'أحد الموردين في طلبك رقم ' || r.rfq_no || ' لم يعد متاحًا';
+      v_body := 'لم يعد ' || case when r.revealed then 'المورّد الذي كشفتم عنه' else 'أحد الموردين الذين أرسلوا إليكم عرض سعر' end
+        || ' في طلبكم رقم ' || r.rfq_no || ' متاحًا على QuotesDone، وقد سُحب عرضه. عروضكم الأخرى لا تتأثر.'
+        || case when r.revealed then ' يُرجى عدم المضي في التعامل مع هذا المورّد عبر QuotesDone. وإن كنتم قد دفعتم رسوم الكشف عنه، ردّوا على هذه الرسالة وسنراجع الرسوم معكم.' else '' end;
+    else
+      v_subject := 'A supplier on your request RFQ #' || r.rfq_no || ' is no longer available';
+      v_body := case when r.revealed then 'The supplier you revealed' else 'A supplier who sent you a quotation' end
+        || ' on your request RFQ #' || r.rfq_no || ' is no longer available on QuotesDone, and its quotation has been withdrawn. Your other quotations are not affected.'
+        || case when r.revealed then ' Please do not continue with this supplier through QuotesDone. If you paid to reveal it, reply to this message and we will review that fee with you.' else '' end;
+    end if;
+    insert into public.notifications (type, to_email, to_role, inquiry_id, subject, body, status, channel, sender, requested_by, lang, dedupe_key)
+    values ('supplier_no_longer_available', r.email, 'customer', r.inquiry_id, v_subject, v_body, 'queued', 'email',
+            'customer_support', 'ceo', v_lang, 'supplier_no_longer_available:' || new.lead_id || ':' || r.inquiry_id);
+    v_n := v_n + 1;
+  end loop;
+  if v_n > 0 then
+    perform public.fn_seat_handoff('ceo', 'customer_support', 'sanctions.customers_told', 'sanctions_ban', new.lead_id::text,
+      jsonb_build_object('lead_id', new.lead_id, 'customers_told', v_n,
+        'say', 'if a told customer replies about a reveal fee he paid for this supplier, the fee is reviewed with him; never state a reason for the withdrawal'));
+  end if;
+  return null;
+exception when others then
+  -- the ban itself must land whatever happens to the notice; the miss is recorded for the CEO
+  perform public.fn_it_engineer_finding_upsert('sanctions_customers_not_told:' || new.lead_id,
+    'A confirmed sanctions ban could not tell the customers holding the supplier''s quotes', 'public.fn_sanctions_ban_tells_affected_customers',
+    'customer_facing', 1, jsonb_build_object('lead_id', new.lead_id, 'error', left(sqlerrm, 500), 'owner_seat', 'ceo'),
+    '{}'::text[], array['which customers hold a live quote or reveal of this supplier'], 'ceo');
+  return null;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_sanctions_identity_key(p text)
  RETURNS text
  LANGUAGE sql
@@ -4583,6 +5964,29 @@ select
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_screening_hit_freezes_the_supplier()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_open boolean;
+begin
+  v_open := exists (select 1 from public.supplier_screening_hit h where h.lead_id = new.lead_id and h.status = 'open');
+  if v_open then
+    update public.leads
+       set matching_blocked = true, matching_block_reason = 'compliance_review'
+     where id = new.lead_id and not coalesce(banned, false)
+       and (not coalesce(matching_blocked, false) or coalesce(matching_block_reason, '') in ('licence_expired', 'insurance_expired', ''));
+  else
+    update public.leads
+       set matching_blocked = false, matching_block_reason = null
+     where id = new.lead_id and matching_block_reason = 'compliance_review';
+  end if;
+  return null;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_screening_normalise(p text)
  RETURNS text
  LANGUAGE sql
@@ -4609,8 +6013,11 @@ begin
   if tg_table_name = 'screening_entry' and tg_op = 'DELETE' then
     if exists (select 1 from public.supplier_screening_hit h
                 where h.entry_id = old.id
-                   or (h.entry_source = old.source and h.entry_reference = old.reference)) then
-      raise exception 'SANCTIONS_RECORD_IS_SEALED: screening_entry #% is cited by a supplier_screening_hit and cannot be deleted.', old.id
+                   or (h.entry_source = old.source and h.entry_reference = old.reference))
+       or exists (select 1 from public.customer_screening_hit h
+                   where h.entry_id = old.id
+                      or (h.entry_source = old.source and h.entry_reference = old.reference)) then
+      raise exception 'SANCTIONS_RECORD_IS_SEALED: screening_entry #% is cited by a screening hit and cannot be deleted.', old.id
         using errcode = '42501';
     end if;
     return old;
@@ -4704,6 +6111,205 @@ begin
     'reply', a.agent || ' acknowledged "' || coalesce(d->>'title', d->>'issue_key') || '". Its playbook has no '
              || 'deterministic remedy for a ' || coalesce(d->>'duty', 'fault') || ' finding on '
              || coalesce(d->>'subject', 'this subject') || ': it needs a code or configuration change.');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_backlog_apply(p_id bigint, p_result jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  r public.reasoning_held_question; x bigint; a public.agent_actions; h public.reasoning_held_question;
+  v text; v_verb text; v_txt text; v_applied jsonb; v_new bigint; v_by text;
+  n jsonb := jsonb_build_object('answer', 0, 'retry', 0, 'close', 0, 'raise', 0, 'unclear', 0);
+begin
+  select * into r from public.reasoning_held_question where id = p_id;
+  v_by := r.seat || '.backlog_review (' || coalesce(p_result->>'model', 'model') || ')';
+  for x in select (e #>> '{}')::bigint from jsonb_array_elements(coalesce(r.subject->'action_ids', '[]'::jsonb)) e loop
+    select * into a from public.agent_actions where id = x and kind = 'held_question' and status = 'pending' and agent = r.seat for update;
+    continue when not found;
+    h := null;
+    select * into h from public.reasoning_held_question where id = nullif(a.detail->>'held_id', '')::bigint;
+    v := btrim(coalesce(p_result->'decision'->'fields'->('item_' || x)->>'value', ''));
+    v_verb := lower(btrim(split_part(v, ':', 1)));
+    v_txt := case when position(':' in v) > 0 then btrim(substr(v, position(':' in v) + 1)) else '' end;
+    -- code only reads the verb: one of four, with words; anything else is offered again tomorrow
+    if v_verb not in ('answer', 'retry', 'close', 'raise') or v_txt = '' then
+      update public.agent_actions set detail = detail - 'backlog_held_id' where id = x;
+      n := jsonb_set(n, '{unclear}', to_jsonb((n->>'unclear')::int + 1));
+      continue;
+    end if;
+    if v_verb = 'retry' and (h.id is null or exists (select 1 from public.agent_actions y where y.kind = 'held_question'
+                               and y.detail->>'held_id' = h.id::text and y.evidence ? 'review_held_id' and y.evidence->>'verdict' like 'asked again%')) then
+      v_verb := 'raise';
+      v_txt := case when h.id is null then 'the question no longer exists to retry; ' else 'already retried once on '
+                 || 'an earlier review and it failed again; ' end || v_txt;
+    end if;
+
+    if v_verb = 'answer' and public.fn_held_question_is_person_facing(coalesce(h.surface, a.detail->>'surface')) then
+      -- a person is waiting: the seat's answer is a draft, kept on the open item for the founder; it is never sent from here
+      update public.agent_actions
+         set detail = (detail - 'backlog_held_id') || jsonb_build_object('draft_answer', left(v_txt, 4000), 'needs_founder', true,
+                        'raised_by', r.seat, 'raised_reason', 'a person is waiting; the seat drafted an answer that is not sent', 'raised_at', now())
+       where id = x;
+    elsif v_verb = 'answer' then
+      v_applied := null;
+      if h.id is not null and h.status in ('failed', 'held', 'reasoned') and not coalesce(h.request ? 'decision', false)
+         and not public.fn_held_question_is_person_facing(h.surface) then
+        begin
+          v_applied := public.fn_reason_held_resolve(h.id, jsonb_build_object('status', 'answered', 'answer', v_txt,
+                         'model', p_result->>'model', 'by', v_by, 'decision', null));
+        exception when others then
+          v_applied := jsonb_build_object('error', left(sqlerrm, 300));
+        end;
+      end if;
+      update public.agent_actions
+         set status = 'done', decided_at = now(), decided_by = v_by,
+             evidence = coalesce(evidence, '{}'::jsonb) || jsonb_build_object('verdict', 'answered by the seat in its daily backlog review',
+                          'answer', left(v_txt, 4000), 'applied', v_applied, 'review_held_id', p_id, 'settled_at', now())
+       where id = x;
+    elsif v_verb = 'retry' then
+      update public.reasoning_held_question
+         set status = 'held', attempts = 0, escalated_at = null, expires_at = now() + interval '14 days',
+             result = coalesce(result, '{}'::jsonb) || jsonb_build_object('backlog_retried_at', now(), 'retried_by', v_by, 'why', left(v_txt, 500))
+       where id = h.id;
+      update public.agent_actions
+         set status = 'dismissed', decided_at = now(), decided_by = v_by,
+             evidence = coalesce(evidence, '{}'::jsonb) || jsonb_build_object('verdict', 'asked again by the seat''s backlog review: ' || left(v_txt, 500),
+                          'held_id', h.id, 'review_held_id', p_id, 'settled_at', now())
+       where id = x;
+    elsif v_verb = 'close' then
+      if h.id is not null and h.status = 'held' then
+        perform public.fn_reason_held_expire(array[h.id], v_by, left(v_txt, 500));
+      end if;
+      update public.agent_actions
+         set status = 'dismissed', decided_at = now(), decided_by = v_by,
+             evidence = coalesce(evidence, '{}'::jsonb) || jsonb_build_object('verdict', 'closed by the seat: ' || left(v_txt, 1000),
+                          'review_held_id', p_id, 'settled_at', now())
+       where id = x;
+    else   -- raise
+      if r.seat = 'ceo' then
+        update public.agent_actions
+           set detail = (detail - 'backlog_held_id') || jsonb_build_object('needs_founder', true, 'raised_reason', left(v_txt, 1000), 'raised_at', now())
+         where id = x;
+      else
+        insert into public.agent_actions (agent, kind, status, risk, title, detail, target_table, target_id)
+        values ('ceo', 'held_question', 'pending', a.risk, left('Raised by ' || r.seat || ': ' || coalesce(a.title, 'a parked question'), 200),
+                (a.detail - 'backlog_held_id' - 'backlog_offered_at') || jsonb_build_object('raised_by', r.seat, 'raised_from', a.id,
+                  'raised_reason', left(v_txt, 1000), 'overdue_at', now(), 'owner_seat', 'ceo', 'due_at', (now() + interval '1 day')::text),
+                a.target_table, a.target_id)
+        returning id into v_new;
+        update public.agent_actions
+           set status = 'dismissed', decided_at = now(), decided_by = v_by,
+               evidence = coalesce(evidence, '{}'::jsonb) || jsonb_build_object('verdict', 'raised to the CEO as action ' || v_new || ': ' || left(v_txt, 500),
+                            'raised_to', v_new, 'review_held_id', p_id, 'settled_at', now())
+         where id = x;
+      end if;
+    end if;
+    n := jsonb_set(n, array[v_verb], to_jsonb((n->>v_verb)::int + 1));
+  end loop;
+  return jsonb_build_object('seat', r.seat, 'decided', n);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_backlog_review(p_per_seat integer DEFAULT 8)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare s record; v_items jsonb; v_fields jsonb; v_ids bigint[]; v_hid bigint; v_q text; v_out jsonb := '{}'::jsonb; n_released int;
+begin
+  for s in select o.role_id from public.org_role o where o.status = 'active' order by o.role_id loop
+    -- an item whose review question the model could not answer is offered again
+    update public.agent_actions x set detail = x.detail - 'backlog_held_id'
+     where x.kind = 'held_question' and x.status = 'pending' and x.agent = s.role_id and x.detail ? 'backlog_held_id'
+       and exists (select 1 from public.reasoning_held_question q where q.id = (x.detail->>'backlog_held_id')::bigint and q.status in ('failed', 'expired'));
+    get diagnostics n_released = row_count;
+    select array_agg(z.id order by z.created_at),
+           jsonb_agg(jsonb_build_object('item', z.id, 'surface', z.surface, 'question', z.question, 'question_state', z.rstatus,
+             'tries', z.attempts, 'last_failure', z.last_failure, 'parked_days', z.days, 'a_person_is_waiting', z.person,
+             'asked_again_later', z.later, 'already_retried', z.retried, 'raised_by', z.raised_by, 'raised_reason', z.raised_reason)
+             order by z.created_at),
+           jsonb_agg(jsonb_build_object('key', 'item_' || z.id, 'question',
+             'Item ' || z.id || ': answer "answer: <the answer>", "retry: <why it will work now>", "close: <reason>" or "raise: <what the CEO must decide>"')
+             order by z.created_at)
+      into v_ids, v_items, v_fields
+      from (select x.id, x.created_at, x.detail->>'surface' surface, left(coalesce(x.detail->>'question', x.title), 700) question,
+                   coalesce(r.status, 'gone') rstatus, r.attempts,
+                   left(coalesce(r.result->>'reason', r.result->>'error', r.result->>'why'), 300) last_failure,
+                   round(extract(epoch from now() - x.created_at) / 86400)::int days,
+                   public.fn_held_question_is_person_facing(x.detail->>'surface') person,
+                   exists (select 1 from public.reasoning_held_question r2 where r2.seat = x.agent and r2.surface = r.surface
+                            and r2.subject is not distinct from r.subject and r2.created_at > r.created_at and r2.id <> r.id) later,
+                   -- the retry is read from the queue's own history: a failed try REPLACES result (fn_reason_held_resolve)
+                   exists (select 1 from public.agent_actions y where y.kind = 'held_question' and y.detail->>'held_id' = r.id::text
+                            and y.evidence ? 'review_held_id' and y.evidence->>'verdict' like 'asked again%') retried,
+                   x.detail->>'raised_by' raised_by, x.detail->>'raised_reason' raised_reason
+              from public.agent_actions x
+              left join public.reasoning_held_question r on r.id = (x.detail->>'held_id')::bigint
+             where x.kind = 'held_question' and x.status = 'pending' and x.agent = s.role_id
+               and not x.detail ? 'backlog_held_id' and not coalesce((x.detail->>'needs_founder')::boolean, false)
+               -- a question this review put back is in flight: fn_reason_held_escalate refiles it at once (it is old), not ours to judge yet
+               and not (coalesce(r.status, '') = 'held' and exists (select 1 from public.agent_actions y where y.kind = 'held_question' and y.detail->>'held_id' = r.id::text
+                            and y.evidence ? 'review_held_id' and y.evidence->>'verdict' like 'asked again%'))
+               and (x.detail ? 'overdue_at' or x.detail ? 'raised_by' or x.created_at < now() - interval '7 days')
+             order by x.created_at
+             limit greatest(1, least(coalesce(p_per_seat, 8), 20))) z;
+    continue when v_ids is null;
+    v_q := 'These are the oldest questions parked in the ' || s.role_id || ' seat''s queue, each with its facts today. For each, '
+        || 'decide as the seat''s senior would: answer it now (and give the answer), retry it (only if something changed so it '
+        || 'can be answered now; say what), close it (with the reason: the moment passed, it was superseded, it was test traffic, '
+        || 'nothing would apply it), or raise it to the CEO (say exactly what the CEO must decide). A person who is waiting is '
+        || 'never closed silently.';
+    v_hid := public.fn_reason_hold(s.role_id, s.role_id || '.backlog_review', v_q,
+      jsonb_build_object('seat', s.role_id, 'surface', s.role_id || '.backlog_review', 'research', false, 'stakes', 'normal', 'question', v_q,
+        'context', jsonb_build_object('audience', 'internal', 'case', jsonb_build_object('today', current_date, 'items', v_items)),
+        'decision', jsonb_build_object('name', 'backlog_review', 'fields', v_fields),
+        'subject', jsonb_build_object('action_ids', to_jsonb(v_ids)), 'dedupeKey', 'backlog_review:' || s.role_id || ':' || v_ids[1] || ':' || current_date),
+      jsonb_build_object('filed_by', 'ceo.backlog_review'), jsonb_build_object('action_ids', to_jsonb(v_ids), 'seat', s.role_id),
+      'seat_duty', 'backlog_review:' || s.role_id || ':' || v_ids[1] || ':' || current_date);
+    if v_hid is not null then
+      update public.agent_actions set detail = detail || jsonb_build_object('backlog_held_id', v_hid, 'backlog_offered_at', now())
+       where id = any(v_ids);
+    end if;
+    v_out := v_out || jsonb_build_object(s.role_id, jsonb_build_object('offered', case when v_hid is null then 0 else cardinality(v_ids) end,
+                                                                        'held_id', v_hid, 'released', n_released));
+  end loop;
+  return jsonb_build_object('seats', v_out,
+    'parked_overdue_now', (select count(*) from public.agent_actions where kind = 'held_question' and status = 'pending' and created_at < now() - interval '7 days'));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_backlog_review_now()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ select public.fn_seat_backlog_review(8) $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_calendar_plan_apply(p_id bigint, p_result jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.reasoning_held_question; v_plan bigint; v_choice text := p_result->'decision'->>'choice';
+        v_ans text := btrim(coalesce(p_result->>'answer', ''));
+begin
+  select * into r from public.reasoning_held_question where id = p_id;
+  v_plan := nullif(r.subject->>'calendar_plan_id', '')::bigint;
+  if v_plan is null or v_choice is null or v_choice not in ('plan', 'no_action') or v_ans = '' then
+    return null;                                   -- stays 'reasoned' for the seat to read; the order stays open
+  end if;
+  update public.company_calendar_plan
+     set status = case v_choice when 'plan' then 'planned' else 'no_action' end, plan = left(v_ans, 6000),
+         decided_at = now(), decided_by = r.seat || '.calendar_plan (' || coalesce(p_result->>'model', 'model') || ')'
+   where id = v_plan and seat = r.seat and status = 'asked';
+  return jsonb_build_object('calendar_plan_id', v_plan, 'status', v_choice, 'recorded', found);
 end $function$
 
 
@@ -5608,6 +7214,88 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_seat_duty_result_missed(p_duty text, p_at timestamp with time zone DEFAULT now())
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- true when the duty names a result and that result is not met, or was not measured in the last 2 days
+  select exists (select 1 from public.seat_duty_result r
+                  where r.duty = p_duty and (r.met is not true or r.measured_at is null or r.measured_at < p_at - interval '2 days'));
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_duty_result_record(p_duty text, p_measure text, p_direction text, p_target numeric, p_value numeric, p_detail jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if not exists (select 1 from public.seat_duty where duty = p_duty) then return; end if;   -- a duty not on this database: nothing to judge
+  insert into public.seat_duty_result as r (duty, measure, direction, target, value, met, detail, measured_at)
+  values (p_duty, p_measure, p_direction, p_target, p_value,
+          case when p_value is null then null when p_direction = 'at_most' then p_value <= p_target else p_value >= p_target end,
+          coalesce(p_detail, '{}'::jsonb), now())
+  on conflict (duty) do update set measure = excluded.measure, direction = excluded.direction, target = excluded.target,
+    previous_value = r.value, value = excluded.value, met = excluded.met, detail = excluded.detail, measured_at = excluded.measured_at;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_duty_results_measure()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v numeric;
+begin
+  -- customer_support: every contact answered or closed by its owner, in time (demo parties never counted)
+  select count(*) into v from public.support_case s join public.support_customer_profile pr on pr.id = s.customer_profile_id
+   where s.state <> 'closed' and coalesce(s.last_activity_at, s.opened_at) < now() - interval '7 days' and not public.fn_is_demo_email(coalesce(pr.email, ''));
+  perform public.fn_seat_duty_result_record('customer_support.case_idle_close', 'open support cases idle for more than 7 days', 'at_most', 0, v);
+  select count(*) into v from public.customer_support_inbound_drive d
+   where not d.fixture and d.answered_at is null and d.acted_at < now() - interval '24 hours';
+  perform public.fn_seat_duty_result_record('customer_support.unanswered_inbound', 'inbound messages unanswered 24 hours after support took them', 'at_most', 0, v);
+  select count(*) into v from public.support_case s join public.support_customer_profile pr on pr.id = s.customer_profile_id
+   where s.state <> 'closed' and s.first_reply_at is null and s.opened_at < now() - interval '24 hours' and not public.fn_is_demo_email(coalesce(pr.email, ''));
+  perform public.fn_seat_duty_result_record('customer_support.case_review', 'open support cases never answered 24 hours after they opened', 'at_most', 0, v);
+  select count(*) into v from public.complaint_tickets t
+   where t.final_response_at is null and t.respond_due < now() and not public.fn_is_demo_email(t.email);
+  perform public.fn_seat_duty_result_record('customer_support.complaint_deadlines', 'complaints past their response due date with no final response', 'at_most', 0, v);
+
+  -- ceo: the queues it owns fall, the registers it owns are current
+  select count(*) into v from public.ceo_task where state = 'open' and created_at < now() - interval '7 days';
+  perform public.fn_seat_duty_result_record('ceo.queue_work', 'CEO tasks open for more than 7 days', 'at_most', 0, v);
+  select count(*) into v from public.compliance_sources where active and coalesce(last_checked_at, 'epoch') < now() - interval '35 days';
+  perform public.fn_seat_duty_result_record('ceo.register_review', 'active compliance sources not checked in 35 days', 'at_most', 0, v);
+  select count(*) into v from public.agent_actions where kind = 'held_question' and status = 'pending' and created_at < now() - interval '14 days'
+     and not coalesce((detail->>'needs_founder')::boolean, false);
+  perform public.fn_seat_duty_result_record('ceo.backlog_review', 'parked model questions older than 14 days (not waiting on the founder)', 'at_most', 0, v);
+  select count(*) into v from public.company_calendar_plan where status = 'asked' and created_at < now() - interval '7 days';
+  perform public.fn_seat_duty_result_record('ceo.calendar_horizon', 'calendar entries a seat was given 7 days ago with no plan recorded', 'at_most', 0, v);
+
+  -- it_engineer: the backup is complete, every incident has its cause, every customer-facing one its judgement
+  select count(*) into v from public.doc_backups d
+   where d.status <> 'done' and d.entity <> 'zz_demo' and d.status not in ('prune_pending', 'pruning', 'pruned')
+     and not (d.status = 'abandoned' and coalesce(d.error, '') like 'abandoned:%') and coalesce(d.requeued_at, d.created_at) < now() - interval '48 hours';
+  perform public.fn_seat_duty_result_record('it_engineer.backup_objectives', 'documents queued for Dropbox and not there after 48 hours', 'at_most', 0, v);
+  select count(*) into v from public.it_incident i
+   where i.ended_at < now() - interval '72 hours' and i.created_at > now() - interval '30 days' and coalesce(btrim(i.cause), '') = ''
+     and coalesce(i.title, '') not like 'ZZ DEMO%';
+  perform public.fn_seat_duty_result_record('it_engineer.postmortem', 'incidents closed 72 hours ago with no root cause (30 days)', 'at_most', 0, v);
+  select count(*) into v from public.it_incident i join public.agent_actions a on a.id = i.handoff_id
+   where i.same_cause_as is null and i.impact_judged_at is null and i.cause_key is not null and i.created_at < now() - interval '2 hours'
+     and i.created_at > now() - interval '7 days' and coalesce(i.title, '') not like 'ZZ DEMO%'
+     and (coalesce((a.detail->'finding_evidence'->>'public_surface')::boolean, false) or a.detail->>'severity' = 'critical');
+  perform public.fn_seat_duty_result_record('it_engineer.incident_impact', 'customer-facing incidents with no judgement of who they reach 2 hours after opening', 'at_most', 0, v);
+
+  return jsonb_build_object('measured', (select count(*) from public.seat_duty_result where measured_at > now() - interval '1 minute'),
+    'missed', (select coalesce(jsonb_agg(duty order by duty), '[]'::jsonb) from public.seat_duty_result where met is not true));
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_seat_duty_routine_exists(p_routine text)
  RETURNS boolean
  LANGUAGE sql
@@ -5671,6 +7359,37 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_seat_exam_fix_lesson(p_fix_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare f public.seat_exam_fix; i public.seat_exam_item; v_id bigint; v_content text;
+begin
+  select * into f from public.seat_exam_fix where id = p_fix_id for update;
+  if not found or f.status <> 'open' then raise exception 'fn_seat_exam_fix_lesson: no open fix %', p_fix_id; end if;
+  select * into i from public.seat_exam_item where item_id = f.item_id and seat = f.seat;
+  if not found then raise exception 'fn_seat_exam_fix_lesson: fix % names item % that is not loaded', p_fix_id, f.item_id; end if;
+  v_content := 'Question: ' || i.q_en || E'\n'
+            || 'A correct answer states: ' || array_to_string(i.expected_facts, '; ') || '.' || E'\n'
+            || 'Source: ' || coalesce(nullif(array_to_string(i.expected_entry_ids, ', '), ''), 'the seat''s exam') || ' ('
+            || coalesce(i.source_file, 'knowledge/exams') || ').';
+  select id into v_id from public.agent_knowledge where source_ref = 'seat_exam_fix:' || f.id;
+  if v_id is null then
+    insert into public.agent_knowledge (agent_key, topic, content, priority, layer, source_ref, owner_agent, validation_status, supporting_evidence)
+    values (f.seat, 'Exam lesson: ' || left(i.q_en, 180), v_content, 7, 'profession', 'seat_exam_fix:' || f.id, 'it_engineer', 'author_verified',
+            'The seat missed exam item ' || f.item_id || ' (run ' || f.opened_run || '); the canon is the reviewed exam in '
+            || coalesce(i.source_file, 'knowledge/exams') || '.')
+    returning id into v_id;
+  end if;
+  update public.seat_exam_fix set kind = 'knowledge_ingest', fix_ref = 'agent_knowledge:' || v_id where id = f.id;
+  update public.seat_exam_run set lessons = lessons + 1
+   where id = (select id from public.seat_exam_run where status = 'open' order by week desc limit 1);
+  return jsonb_build_object('knowledge_id', v_id, 'content', v_content, 'fix_id', f.id);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_seat_exam_grade(p_seat text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -5703,6 +7422,112 @@ begin
   end loop;
   return v_out;
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_exam_next(p_run_id bigint, p_n integer DEFAULT 1)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.seat_exam_run; v_items jsonb;
+begin
+  select * into r from public.seat_exam_run where id = p_run_id;
+  if not found then return jsonb_build_object('items', '[]'::jsonb, 'stop', 'no_such_run'); end if;
+  if r.status <> 'open' then return jsonb_build_object('items', '[]'::jsonb, 'stop', 'run_' || r.status); end if;
+  if public.fn_seat_exam_spent(r.created_at) >= r.cap_aed then
+    return jsonb_build_object('items', '[]'::jsonb, 'stop', 'week_cap');
+  end if;
+  select coalesce(jsonb_agg(x.j order by x.ord), '[]'::jsonb) into v_items from (
+    select p.ord, jsonb_build_object('item_id', i.item_id, 'seat', i.seat, 'q_en', i.q_en, 'expected_facts', to_jsonb(i.expected_facts),
+             'used_wordings', coalesce((select jsonb_agg(a.wording order by a.asked_at) from public.seat_exam_asked a
+                                         where a.item_id = i.item_id and coalesce(a.wording, '') <> ''), '[]'::jsonb),
+             'fix_id', f.id, 'fix_ref', f.fix_ref) j
+      from jsonb_array_elements(r.planned) with ordinality p(e, ord)
+      join public.seat_exam_item i on i.item_id = p.e->>'item_id' and i.seat = p.e->>'seat'
+      left join public.seat_exam_fix f on f.item_id = i.item_id and f.status = 'open'
+     where not exists (select 1 from public.seat_exam_asked a where a.run_tag = r.run_tag and a.item_id = i.item_id)
+     order by p.ord limit greatest(coalesce(p_n, 1), 1)) x;
+  return jsonb_build_object('items', v_items, 'stop', null);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_exam_plan(p_per_seat integer DEFAULT 3)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with last as (select item_id, max(asked_at) at from public.seat_exam_asked group by item_id),
+  open as (select distinct item_id from public.seat_exam_fix where status = 'open'),
+  ranked as (
+    select i.seat, i.item_id, (o.item_id is not null) open_fix,
+           row_number() over (partition by i.seat order by (o.item_id is not null) desc, l.at nulls first, i.item_id) rn,
+           count(o.item_id) over (partition by i.seat) n_open
+      from public.seat_exam_item i
+      left join last l on l.item_id = i.item_id
+      left join open o on o.item_id = i.item_id
+     where coalesce(array_length(i.expected_facts, 1), 0) > 0)
+  -- every open fix of a seat is re-asked, up to twice the per-seat count; then the least recently asked
+  select coalesce(jsonb_agg(jsonb_build_object('item_id', item_id, 'seat', seat, 'open_fix', open_fix) order by seat, rn), '[]'::jsonb)
+    from ranked
+   where rn <= least(greatest(greatest(p_per_seat, 1), n_open), 2 * greatest(p_per_seat, 1));
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_exam_record(p_run_id bigint, p_item_id text, p_seat text, p_wording text, p_answer text, p_model text, p_status text, p_pass boolean, p_graded_by text, p_missing text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.seat_exam_run; f public.seat_exam_fix; v_asked bigint; v_fix bigint; v_lesson boolean := false;
+        -- only an ANSWER that misses is a knowledge miss: a held or failed think() (model hold, deadline) opens no fix
+        v_unjudged boolean := not coalesce(p_pass, false) and p_status = 'answered' and p_graded_by = 'code';
+        -- and only a JUDGED miss: a code miss the judge never graded (seat_exam.ts keeps graded_by 'code' when the judge
+        -- gave no verdict) is unjudged, recorded as such, and opens no fix and writes no lesson
+        v_miss boolean := not coalesce(p_pass, false) and p_status = 'answered' and not v_unjudged;
+begin
+  select * into r from public.seat_exam_run where id = p_run_id for update;
+  if not found then raise exception 'fn_seat_exam_record: no seat_exam_run %', p_run_id; end if;
+  if not exists (select 1 from jsonb_array_elements(r.planned) e where e->>'item_id' = p_item_id and e->>'seat' = p_seat) then
+    raise exception 'fn_seat_exam_record: % (%) is not planned in run %', p_item_id, p_seat, p_run_id;
+  end if;
+  if exists (select 1 from public.seat_exam_asked where run_tag = r.run_tag and item_id = p_item_id) then
+    raise exception 'fn_seat_exam_record: % was already asked in run %', p_item_id, p_run_id;
+  end if;
+  select * into f from public.seat_exam_fix where item_id = p_item_id and status = 'open' order by id limit 1;
+  insert into public.seat_exam_asked (run_tag, seat, item_id, wording, answer, model, status, pass, graded_by, missing, fix_id)
+  values (r.run_tag, p_seat, p_item_id, coalesce(p_wording, ''), coalesce(p_answer, ''), p_model, p_status, coalesce(p_pass, false),
+          p_graded_by, coalesce(p_missing, '{}'::text[]), f.id)
+  returning id into v_asked;
+  v_fix := f.id;
+  if v_miss and f.id is null then
+    insert into public.seat_exam_fix (seat, item_id, opened_run) values (p_seat, p_item_id, r.run_tag) returning id into v_fix;
+    v_lesson := true;
+  elsif f.id is not null and f.fix_ref is null and p_status = 'answered' and not v_unjudged then
+    -- the fix was never made: make it now, at a pass too (seat_exam_fix may close only with a fix_ref, so an unmade
+    -- fix that is then passed would otherwise stay open and be re-asked first every week for ever)
+    v_lesson := true;
+  elsif coalesce(p_pass, false) and f.fix_ref is not null then
+    update public.seat_exam_fix set status = 'closed', closed_at = now(), closed_by_asked_id = v_asked where id = f.id;
+  end if;
+  update public.seat_exam_run set asked = asked + 1, passed = passed + (case when coalesce(p_pass, false) then 1 else 0 end),
+         missed = missed + (case when v_miss then 1 else 0 end), no_wording = no_wording + (case when p_status = 'no_wording' then 1 else 0 end),
+         unjudged = unjudged + (case when v_unjudged then 1 else 0 end)
+   where id = r.id;
+  return jsonb_build_object('asked_id', v_asked, 'fix_id', v_fix, 'lesson_needed', v_lesson, 'unjudged', v_unjudged);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_exam_spent(p_since timestamp with time zone)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(sum(cost_aed), 0)::numeric(12, 4) from public.ai_cost_log where fn = 'knowledge_exam' and occurred_at >= p_since;
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_seat_for_surface(p_signed_in boolean, p_surface text)
@@ -5747,10 +7572,21 @@ declare v_id bigint; v_key text := p_type || ':' || p_subject_id; v_known boolea
 begin
   if coalesce(btrim(p_subject_id), '') = '' then raise exception 'a handoff must name its subject'; end if;
   -- ruling 1199: a handoff raised from a demo row is not filed at all. One exception: a probe that sets
-  -- qd.probe_files_demo_handoff for its own transaction and always rolls back. The IT duty checks walk a
-  -- ZZ DEMO handoff end to end; without it fn_it_loop_open handed fn_it_incident_open a NULL id (19 Oct 2026).
+  -- qd.probe_files_demo_handoff for its own transaction and always rolls back (fn_seat_work_is_demo then answers false).
+  -- The IT duty checks walk a ZZ DEMO handoff end to end; without it fn_it_loop_open handed fn_it_incident_open a NULL
+  -- id (19 Oct 2026).
+  -- 13 Nov 2026 (it_engineer; founder 1685, workflow audit GAP 12): NOT FILED IS NO LONGER UNSEEN. The handoff a demo
+  -- payload would have started is written to public.demo_shadow_trace (tagged by run, kept 14 days), so a rehearsal can
+  -- show its whole chain after the fact; nothing reaches agent_actions or a handler. And a handoff about a LIVE Stripe
+  -- payment is always filed, whoever it touches (coordinator ruling R2: a live payment is never a demo).
+  -- Needs fn_demo_shadow_record and fn_payload_names_a_live_payment
+  -- (a_paid_reveal_is_reconciled_booked_and_timed_by_the_accountant_from_the_moment_it_is_paid.sql, applied first).
   if public.fn_seat_work_is_demo(p_payload::text, p_payload, p_subject_table, p_subject_id)
-     and coalesce(current_setting('qd.probe_files_demo_handoff', true), '') <> 'on' then return null; end if;
+     and not public.fn_payload_names_a_live_payment(p_payload) then
+    perform public.fn_demo_shadow_record('handoff', p_type, p_from, p_to,
+      coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('subject_table', p_subject_table, 'subject_id', p_subject_id));
+    return null;
+  end if;
   v_known := exists (select 1 from public.seat_handoff_kind k
                       where k.type = p_type and k.from_seat = p_from and k.to_seat = p_to);
 
@@ -6182,6 +8018,227 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_seat_pool_context(p_seat text, p_subject jsonb DEFAULT NULL::jsonb, p_audience text DEFAULT 'internal'::text, p_budget integer DEFAULT 1200)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_internal boolean := coalesce(p_audience, 'internal') = 'internal'; v_scope text := 'real';
+        v_tl text := ''; v_today text; v_built timestamptz; v_wait text; v_block text := ''; v_line text; v_lines int := 0;
+        v_budget int := least(greatest(coalesce(p_budget, 1200), 200), 1200);
+begin
+  if not exists (select 1 from public.org_role where role_id = p_seat and status = 'active') then
+    return jsonb_build_object('seat', p_seat, 'block', '', 'chars', 0, 'reason', 'not a live seat');
+  end if;
+  if jsonb_typeof(p_subject) = 'object' and p_subject <> '{}'::jsonb then
+    if public.fn_seat_work_is_demo(p_subject::text, p_subject) then v_scope := 'demo'; end if;
+    v_tl := public.fn_seat_pool_timeline(p_seat, p_subject, p_audience, 20);   -- as many as fit, below
+  end if;
+  if v_internal then
+    v_wait := public.fn_seat_pool_waiting(p_seat);   -- the seat's own hand-overs (demo ones are never filed)
+    select d.body, d.built_at into v_today, v_built from public.seat_pool_digest d where d.seat = p_seat and d.scope = v_scope;
+  end if;
+  if coalesce(v_wait, '') <> '' then v_block := left('YOUR HAND-OVERS: ' || v_wait, v_budget); end if;
+  if coalesce(v_tl, '') <> '' and length(v_block) + 60 < v_budget then
+    v_block := v_block || case when v_block = '' then '' else E'\n' end || 'THIS SUBJECT (newest first):';
+    foreach v_line in array string_to_array(v_tl, E'\n') loop
+      exit when length(v_block) + 1 + length(v_line) > v_budget;
+      v_block := v_block || E'\n' || v_line; v_lines := v_lines + 1;
+    end loop;
+  end if;
+  if coalesce(v_today, '') <> '' and length(v_block) + 80 < v_budget then
+    v_block := v_block || case when v_block = '' then '' else E'\n' end
+               || left('THE COMPANY TODAY (built ' || to_char(v_built at time zone 'Asia/Dubai', 'HH24:MI') || ' Dubai): ' || v_today,
+                       v_budget - length(v_block) - 1);
+  end if;
+  return jsonb_build_object('seat', p_seat, 'scope', v_scope, 'block', v_block, 'chars', length(v_block),
+                            'timeline_lines', v_lines, 'digest_built_at', v_built);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_pool_digest_build(p_scope text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_scope text; v_n int := 0; v_classed int; v_t0 timestamptz := clock_timestamp();
+begin
+  delete from public.pool_event_class where occurred_at < now() - interval '2 days';
+  insert into public.pool_event_class (event_id, demo, occurred_at)
+  select e.id, public.fn_seat_work_is_demo(e.payload::text, coalesce(case when jsonb_typeof(e.payload) = 'object' then e.payload end, '{}'::jsonb)
+                                             || jsonb_build_object('pool', public.fn_pool_ref(e.id, e.entity_type, e.entity_id)),
+                                           public.fn_pool_table(e.entity_type), e.entity_id), e.occurred_at
+    from public.company_event e
+   where e.occurred_at > now() - interval '24 hours'
+     and exists (select 1 from public.event_subscription es where es.event_type = e.event_type and es.active and es.delivery = 'digest')
+     -- a primary-key range from the last event classed (no scan of the table; no index on occurred_at is needed)
+     and e.id > coalesce((select max(c.event_id) from public.pool_event_class c), (select max(id) - 20000 from public.company_event))
+   order by e.id limit 1000
+  on conflict do nothing;
+  get diagnostics v_classed = row_count;
+  for v_scope in select unnest(case when p_scope in ('real', 'demo') then array[p_scope] else array['real', 'demo'] end) loop
+    with evs as (
+      select e.id, e.event_type, e.entity_type, e.entity_id, e.payload, e.occurred_at
+        from public.pool_event_class c join public.company_event e on e.id = c.event_id
+       where c.occurred_at > now() - interval '24 hours' and c.demo = (v_scope = 'demo')),
+    heard as (select es.agent_key as seat, e.* from evs e
+                join public.event_subscription es on es.event_type = e.event_type and es.active and es.delivery = 'digest'),
+    cnt as (select seat, jsonb_object_agg(label, n) as counts, string_agg(n || ' ' || label, ', ' order by n desc, label) as line
+              from (select seat, replace(regexp_replace(event_type, '^handoff\.(.*)\.sent$', '\1'), '_', ' ') as label, count(*) as n
+                      from heard group by 1, 2) c group by seat),
+    notable as (select seat, string_agg(line, '; ' order by at desc) as line from (
+                  -- money first (founder 1685: the accountant, the CEO and the sales engineer must hear the payment), then newest
+                  select seat, occurred_at as at,
+                         row_number() over (partition by seat order by (event_type ~ '(payment|reveal|refund|sale)') desc, occurred_at desc) as rn,
+                         public.fn_pool_say(event_type, entity_type, entity_id, payload, false)
+                           || ' (' || to_char(occurred_at at time zone 'Asia/Dubai', 'HH24:MI') || ')' as line
+                    from heard
+                   where event_type ~ '^(supplier\.|customer\.verified|payment\.received|request\.|rfq\.created|handoff\.(reveal\.paid|reveal\.reconcile|refund\.|sale\.made|payment\.)[a-z_.]*sent$|handoff\.overdue)') n
+                 where rn <= 3 group by seat)
+    insert into public.seat_pool_digest as d (seat, scope, built_at, window_from, body, counts)
+    select st.role_id, v_scope, now(), now() - interval '24 hours',
+           left('Last 24 h' || case when v_scope = 'demo' then ' (rehearsal traffic only)' else '' end || ': '
+                || coalesce(c.line, 'nothing you follow happened') || '.' || coalesce(' Notable: ' || n.line || '.', ''), 700),
+           jsonb_build_object('heard', coalesce(c.counts, '{}'::jsonb))
+      from public.org_role st left join cnt c on c.seat = st.role_id left join notable n on n.seat = st.role_id
+     where st.status = 'active'
+    on conflict (seat, scope) do update set built_at = excluded.built_at, window_from = excluded.window_from,
+                                            body = excluded.body, counts = excluded.counts;
+    v_n := v_n + 1;
+  end loop;
+  return jsonb_build_object('scopes', v_n, 'classed', v_classed, 'ms', round(extract(epoch from clock_timestamp() - v_t0) * 1000));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_pool_timeline(p_seat text, p_subject jsonb, p_audience text DEFAULT 'internal'::text, p_limit integer DEFAULT 6)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_keys text[] := public.fn_pool_subject_keys(p_subject); v_ext boolean := coalesce(p_audience, 'internal') <> 'internal';
+begin
+  if v_ext then
+    -- the party's own key only
+    v_keys := array(select k from unnest(v_keys) k
+                     where (p_audience = 'supplier' and k like 'supplier:%') or (p_audience = 'customer' and k like 'customer:%'));
+  end if;
+  if cardinality(v_keys) = 0 then return ''; end if;
+  return (
+  with ids as (select distinct src, src_id from public.subject_link where key = any (v_keys)),
+  ev as (
+    select e.occurred_at as at, public.fn_pool_who(e.actor, e.payload, e.causation_id, e.entity_type) as who, e.event_type as what,
+           public.fn_pool_say(e.event_type, e.entity_type, e.entity_id, e.payload, true) as said, null::text as outcome
+      from ids join public.company_event e on ids.src = 'event' and e.id = ids.src_id),
+  ho as (
+    select a.created_at as at, coalesce(a.detail->>'from', 'the platform (automatic)') as who,
+           'handoff.' || coalesce(a.detail->>'type', '?') || '.sent' as what,
+           coalesce(a.detail->>'type', 'hand-over') || ' to ' || a.agent as said,
+           case
+             when a.status = 'done' then 'answered: ' || left(coalesce(case when a.evidence ? 'ceo_decision' then a.evidence->>'reply' end,
+                    a.evidence->'ceo_decision'->>'choice', a.evidence->>'verdict', nullif(a.evidence->>'outcome', 'done'),
+                    a.evidence->>'result', a.evidence->>'decision', a.evidence->>'reply', a.evidence->>'note',
+                    case when a.evidence ? 'notification_id' then 'sent (notification ' || (a.evidence->>'notification_id') || ')' end, 'done'), 90)
+             when a.status = 'failed' then 'FAILED: ' || left(coalesce(a.detail->>'error', 'no reason recorded'), 70)
+             when a.evidence ? 'ceo_decision' then 'the CEO decided ' || (a.evidence->'ceo_decision'->>'choice') || ': '
+                    || left(coalesce(a.evidence->'ceo_decision'->>'reported_done', a.evidence->'ceo_decision'->>'reason', ''), 70)
+                    || '; waiting on ' || coalesce(a.detail->>'awaiting', '?')
+             -- the answer itself, not only "answered" (review of 13 Nov evening, item 11): the sender is waiting on this row
+             when a.detail ? 'replied_at' and coalesce(a.detail->>'awaiting', '') <> 'ceo judgement'
+               then 'answered: ' || left(coalesce(a.evidence->>'reply', a.evidence->>'outcome', a.evidence->>'result', a.evidence->>'verdict',
+                                                  a.evidence->>'waiting', 'no answer text'), 80)
+                    || '; waiting on ' || left(coalesce(a.detail->>'awaiting', a.detail->>'from'), 50)
+             when now() > coalesce(case when a.detail->>'due_at' ~ '^\d{4}-\d{2}-\d{2}' then (a.detail->>'due_at')::timestamptz end, a.created_at)
+                          + coalesce(k.reply_within, interval '1 day')
+               then 'NO ANSWER YET from ' || a.agent || ' since ' || to_char(a.created_at at time zone 'Asia/Dubai', 'DD Mon HH24:MI')
+             else 'open with ' || a.agent end
+           || case when a.detail ? 'silence' then ' (escalated to ' || (a.detail->'silence'->>'escalated_to') || ')'
+                   when a.detail ? 'escalated_report_id' then ' (escalated to the CEO)' else '' end as outcome
+      from ids join public.agent_actions a on ids.src = 'handoff' and a.id = ids.src_id
+      left join public.seat_handoff_kind k on k.type = a.detail->>'type' and k.from_seat = a.detail->>'from' and k.to_seat = a.agent),
+  jd as (
+    select coalesce(j.decided_at, j.made_at) as at, j.seat as who, 'judgement' as what, 'judged ' || j.surface as said,
+           left(coalesce(j.decision, '') || coalesce(' -> ' || j.outcome, ''), 90) as outcome
+      from ids join public.seat_judgement j on ids.src = 'judgement' and j.id = ids.src_id
+     where j.decision is not null),
+  -- an external reader gets his own EVENTS only: no hand-over (internal work), no judgement, and a supplier no money event
+  -- (a reveal or a refund is the customer's money, told to the supplier by its own notice)
+  allx as (select * from ev where not v_ext or p_audience <> 'supplier' or what !~ '(reveal|refund|payment|sale)'
+           union all select * from ho where not v_ext union all select * from jd where not v_ext
+           order by at desc limit greatest(coalesce(p_limit, 6), 1))
+  select coalesce(string_agg(left(regexp_replace(
+           to_char(x.at at time zone 'Asia/Dubai', 'DD Mon HH24:MI')
+           || case when v_ext then ': ' || public.fn_pool_neutral(x.what)
+                   else ' ' || x.who || ': ' || x.said || coalesce(' -- ' || x.outcome, '') end, '\s+', ' ', 'g'), 160),
+           E'\n' order by x.at desc), '')
+    from allx x);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_pool_waiting(p_seat text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with p as (
+    select a.id, a.agent, a.created_at, a.detail, a.evidence, a.detail->>'type' as typ, a.detail->>'from' as sender,
+           coalesce(nullif(a.detail->'silence'->>'silent_seat', ''), public.fn_handoff_owing_seat(a.detail->>'awaiting', a.agent)) as owes,
+           coalesce(case when a.detail->>'due_at' ~ '^\d{4}-\d{2}-\d{2}' then (a.detail->>'due_at')::timestamptz end, a.created_at)
+             + coalesce(k.reply_within, interval '1 day') as due
+      from public.agent_actions a
+      left join public.seat_handoff_kind k on k.type = a.detail->>'type' and k.from_seat = a.detail->>'from' and k.to_seat = a.agent
+     where a.status = 'pending' and a.kind = 'handoff' and not coalesce((a.detail->>'demo')::boolean, false)),
+  sent_late as (select * from p where sender = p_seat and owes <> p_seat and due < now() order by due),
+  mine as (select * from p where owes = p_seat),
+  mine_late as (select * from mine where due < now() order by due),
+  kinds as (select typ, count(*) as n from mine group by typ order by count(*) desc, typ),
+  answered as (
+    select a.id, a.evidence, a.detail, coalesce(a.decided_at, (a.evidence->'ceo_decision'->>'decided_at')::timestamptz) as at
+      from public.agent_actions a
+     where a.kind = 'handoff' and a.detail->>'type' = 'ceo.authority' and a.detail->>'from' = p_seat
+       and a.evidence ? 'ceo_decision' and (a.evidence->'ceo_decision'->>'decided_at')::timestamptz > now() - interval '24 hours'
+     order by 4 desc)
+  select nullif(concat_ws(' ',
+    (select 'NO ANSWER YET: ' || string_agg(m.owes || ' owes ' || m.typ || ' #' || m.id || ' since '
+              || to_char(m.created_at at time zone 'Asia/Dubai', 'DD Mon HH24:MI') || coalesce(' (escalated to ' || (m.detail->'silence'->>'escalated_to') || ')', ''), '; ')
+              || case when (select count(*) from sent_late) > 2 then ' (+' || ((select count(*) from sent_late) - 2) || ' more)' else '' end || '.'
+       from (select * from sent_late limit 2) m having count(*) > 0),
+    (select 'YOU ARE LATE: ' || string_agg(m.typ || ' #' || m.id || case when m.sender is distinct from p_seat then ' from ' || m.sender else '' end
+              || ' was due ' || to_char(m.due at time zone 'Asia/Dubai', 'DD Mon HH24:MI') || coalesce(' (escalated to ' || (m.detail->'silence'->>'escalated_to') || ')', ''), '; ')
+              || case when (select count(*) from mine_late) > 2 then ' (+' || ((select count(*) from mine_late) - 2) || ' more)' else '' end || '.'
+       from (select * from mine_late limit 2) m having count(*) > 0),
+    (select 'Waiting on you: ' || (select count(*) from mine) || ' hand-over(s) ('
+              || (select string_agg(k.n || ' ' || k.typ, ', ') from (select * from kinds limit 3) k)
+              || case when (select count(*) from kinds) > 3 then ', +' || ((select count(*) from kinds) - 3) || ' kinds' else '' end
+              || '), oldest since ' || to_char((select min(created_at) from mine) at time zone 'Asia/Dubai', 'DD Mon')
+              || case when (select count(*) from mine_late) > 0 then '; ' || (select count(*) from mine_late) || ' past due' else '' end || '.'
+      where exists (select 1 from mine)),
+    (select count(*) || ' overdue hand-over(s) of your staff escalated to you.' from p
+      where p.detail->'silence'->>'escalated_to' = p_seat having count(*) > 0),
+    (select 'ANSWERED FOR YOU: ' || string_agg('ceo.authority #' || x.id || ': ' || left(coalesce(x.evidence->>'reply', x.evidence->'ceo_decision'->>'choice'), 110), '; ') || '.'
+       from (select * from answered limit 2) x having count(*) > 0)), '')
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_reports_done(p_handoff_id bigint, p_seat text, p_report text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; v jsonb;
+begin
+  select * into a from public.agent_actions where id = p_handoff_id and kind = 'handoff' and status = 'pending' and agent = p_seat for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'no open hand-over #' || p_handoff_id || ' for ' || coalesce(p_seat, '?')); end if;
+  if length(btrim(coalesce(p_report, ''))) < 12 then return jsonb_build_object('ok', false, 'reason', 'say what was done (12 characters or more)'); end if;
+  v := public.fn_seat_handoff_complete(p_handoff_id, jsonb_build_object('outcome', 'done', 'reply', left(btrim(p_report), 600), 'reported_by', p_seat));
+  return v || jsonb_build_object('propagated', public.fn_ceo_orders_reported());
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_seat_revises_for_the_ceo(p_id bigint)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6381,6 +8438,22 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_seat_takes_ceo_order(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; v_by text;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then raise exception 'no handoff %', p_id; end if;
+  v_by := coalesce(to_char((a.detail->>'due_at')::timestamptz at time zone 'Asia/Dubai', 'DD Mon'), 'its due date');
+  return jsonb_build_object('waiting', a.agent || ' carries out the CEO''s order by ' || v_by,
+    'reply', a.agent || ' owes the CEO: ' || left(coalesce(a.detail->>'what', a.detail->>'decision', 'the order'), 200) || ' by ' || v_by);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_seat_takes_data_request(p_id bigint)
  RETURNS jsonb
  LANGUAGE sql
@@ -6391,6 +8464,43 @@ AS $function$
     'waiting', coalesce(a.detail->>'waiting_for', 'the correction of the person''s data, by the due date'))
     from public.agent_actions a where a.id = p_id
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_takes_deliberation_rework(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then raise exception 'no handoff %', p_id; end if;
+  return jsonb_build_object('waiting', a.agent || ' reworks deliberation ' || coalesce(a.detail->>'deliberation_id', '?'),
+    'reply', a.agent || ' owes a reworked deliberation ' || coalesce(a.detail->>'deliberation_id', '?') || ' on the reviewer''s '
+             || coalesce(a.detail->>'verdict', '?') || ' by ' || coalesce(to_char((a.detail->>'due_at')::timestamptz at time zone 'Asia/Dubai', 'DD Mon'), '?'));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_seat_takes_event_act(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a public.agent_actions; v_verified boolean;
+begin
+  select * into a from public.agent_actions where id = p_id and kind = 'handoff';
+  if not found then raise exception 'no handoff %', p_id; end if;
+  if a.detail->>'event_type' = 'supplier.applied' and coalesce(a.detail->>'subject_id', '') ~ '^\d+$' then
+    select l.verified into v_verified from public.leads l where l.id = (a.detail->>'subject_id')::bigint;
+    if coalesce(v_verified, false) then
+      return jsonb_build_object('outcome', 'already verified', 'reply', a.agent || ': the applicant''s licence is already verified');
+    end if;
+  end if;
+  return jsonb_build_object('waiting', a.agent || ' acts on ' || coalesce(a.detail->>'event_type', 'the event'),
+    'reply', a.agent || ' owes the next step on ' || coalesce(a.detail->>'event_type', 'the event') || ' (event #' || coalesce(a.detail->>'event_id', '?') || ')');
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_seat_takes_knowledge_request(p_id bigint)
@@ -6415,6 +8525,9 @@ declare a public.agent_actions;
 begin
   select * into a from public.agent_actions where id = p_id and kind = 'handoff';
   if not found then raise exception 'no handoff %', p_id; end if;
+  if a.agent = 'it_engineer' and a.detail->>'path' = 'live_fault' then
+    return public.fn_it_engineer_takes_a_support_fault(p_id);
+  end if;
   return jsonb_build_object('accepted', true, 'seat', a.agent, 'root_cause_id', a.detail->'root_cause_id', 'cause', a.detail->>'cause_key',
     'waiting', 'customer_support measures the cause''s weekly volume after the change and closes this when it falls');
 end $function$
@@ -6826,122 +8939,12 @@ end;
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_security_watch(p_window interval DEFAULT '7 days'::interval)
- RETURNS jsonb
- LANGUAGE sql
- STABLE
- SET search_path TO 'public', 'pg_catalog'
-AS $function$
-  select jsonb_build_object(
-    'at', now(),
-    'window', p_window::text,
-    'events_by_kind', coalesce((
-        select jsonb_object_agg(kind, c) from (
-          select kind, count(*) c from public.security_events
-           where created_at >= now() - p_window group by 1) t), '{}'::jsonb),
-    'events_by_severity', coalesce((
-        select jsonb_object_agg(severity, c) from (
-          select severity, count(*) c from public.security_events
-           where created_at >= now() - p_window group by 1) t), '{}'::jsonb),
-    'files_scanned', (select count(*) from public.file_scan where created_at >= now() - p_window),
-    'files_by_verdict', coalesce((
-        select jsonb_object_agg(verdict, c) from (
-          select verdict, count(*) c from public.file_scan
-           where created_at >= now() - p_window group by 1) t), '{}'::jsonb),
-    'files_blocked', (select count(*) from public.file_scan
-                       where blocked and created_at >= now() - p_window),
-    'quarantined_total', (select count(*) from public.v_file_quarantine),
-    'advisors_baseline', (select count(*) from public.security_advisor_baseline where in_baseline),
-    'advisors_new', (select count(*) from public.security_advisor_baseline
-                      where not in_baseline and cleared_at is null),
-    'advisors_last_refreshed', (select max(last_seen_at) from public.security_advisor_baseline),
-    'gaps_open', (select jsonb_agg(jsonb_build_object('name', name, 'status', status,
-                                                      'needs', what_would_close_it))
-                    from public.security_gap where status <> 'closed')
-  );
-$function$
-
-
 CREATE OR REPLACE FUNCTION public.fn_select_model(p_task_class text, p_dept_key text DEFAULT NULL::text, p_confidence numeric DEFAULT NULL::numeric)
  RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$ select fn_ai_route(p_task_class, p_dept_key, p_confidence, null, false); $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_self_review()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare v_found int := 0;
-begin
-  -- Stale knowledge: past its review date
-  insert into self_review (review_type, subject, finding, evidence, proposal)
-  select 'stale_knowledge', k.agent_key||' / '||k.topic,
-         'Knowledge past its review date',
-         'review_due '||k.review_due||', owner '||coalesce(k.owner_agent,'none')||', confidence '||coalesce(k.confidence::text,'unset'),
-         'Re-research and revalidate, or mark superseded'
-  from agent_knowledge k
-  where k.review_due < current_date
-    and not exists (select 1 from self_review s where s.review_type='stale_knowledge'
-                     and s.subject = k.agent_key||' / '||k.topic and s.status='proposed');
-  get diagnostics v_found = row_count;
-
-  -- Departments that cannot act
-  insert into self_review (review_type, subject, finding, evidence, proposal)
-  select 'overloaded_dept', d.dept_key,
-         'Department has authority but no wired executor',
-         (select count(*)::text from org_authority a where a.dept_key=d.dept_key)||' authority rules, 0 executors',
-         'Wire an executor or remove the authority rule'
-  from org_departments d
-  where d.active
-    and not exists (select 1 from org_action_executor e where e.department=d.dept_key and e.active)
-    and not exists (select 1 from self_review s where s.review_type='overloaded_dept' and s.subject=d.dept_key and s.status='proposed');
-
-  -- Employees with no KPI
-  insert into self_review (review_type, subject, finding, evidence, proposal)
-  select 'missed_kpi', a.agent_key,
-         'Employee has no measurable KPI',
-         'title '||coalesce(a.title,'none')||', department '||a.department,
-         'Assign a KPI tied to a company goal, or retire the role'
-  from org_agents a
-  where a.active
-    and not exists (select 1 from employee_kpi k where k.agent_key=a.agent_key and k.active)
-    and not exists (select 1 from self_review s where s.review_type='missed_kpi' and s.subject=a.agent_key and s.status='proposed');
-
-  -- Recurring failures: any agent failing more than 3 times in 7 days
-  insert into self_review (review_type, subject, finding, evidence, proposal)
-  select 'recurring_failure', r.agent,
-         'Agent failing repeatedly',
-         count(*)||' failures in 7 days; latest: '||left(coalesce(max(r.note),''),160),
-         'Diagnose root cause; this is an automation candidate if the fix is mechanical'
-  from agent_runs r
-  where r.started_at > now() - interval '7 days' and r.status='error'
-  group by r.agent having count(*) > 3
-    and not exists (select 1 from self_review s where s.review_type='recurring_failure' and s.subject=r.agent and s.status='proposed');
-
-  -- Categories with supply but no standard knowledge
-  insert into self_review (review_type, subject, finding, evidence, proposal)
-  select 'stale_sop', v.catalog_slug,
-         'Category has supplier supply but no standard knowledge base',
-         v.supplier_supply||' suppliers in pipeline, coverage '||v.coverage,
-         'Build the 14-module knowledge base; supplier supply is already there'
-  from v_category_coverage v
-  where v.coverage <> 'COMPLIANT' and v.supplier_supply >= 100
-    and not exists (select 1 from self_review s where s.review_type='stale_sop' and s.subject=v.catalog_slug and s.status='proposed');
-
-  return jsonb_build_object(
-    'stale_knowledge', (select count(*) from self_review where review_type='stale_knowledge' and status='proposed'),
-    'depts_cannot_act', (select count(*) from self_review where review_type='overloaded_dept' and status='proposed'),
-    'employees_no_kpi', (select count(*) from self_review where review_type='missed_kpi' and status='proposed'),
-    'recurring_failures', (select count(*) from self_review where review_type='recurring_failure' and status='proposed'),
-    'categories_needing_knowledge', (select count(*) from self_review where review_type='stale_sop' and status='proposed'),
-    'total_open', (select count(*) from self_review where status='proposed'));
-end;
-$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_seniority_rank(p text)
@@ -7273,23 +9276,88 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_sign_supplier_again_when_his_licence_is_read()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_secret text; v_ref text;
+begin
+  select value into v_secret from public.app_secrets where key = 'cred_db_internal';
+  -- resolved defensively, as qd_sign_supplier does: a trigger on the licence path must never refuse the licence
+  begin v_ref := public.qd_project_ref(); exception when others then v_ref := null; end;
+  if v_ref is null or coalesce(v_secret, '') = '' then return null; end if;
+  perform net.http_post(
+    'https://' || v_ref || '.supabase.co/functions/v1/compliance_archive',
+    jsonb_build_object('__secret', v_secret, 'action', 'sign', 'kind', 'supplier', 'email', new.claimed_by, 'force', true),
+    '{}'::jsonb, '{"Content-Type":"application/json"}'::jsonb, 60000);
+  insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+  values ('sales_engineer', 'supplier_agreement_reissued', 'auto_done', 'low',
+          'Supplier Agreement certificate issued again from the trade licence — ' || left(coalesce(nullif(btrim(new.licence_legal_name), ''), nullif(btrim(new.company_name), ''), 'supplier #' || new.id), 120),
+          'No action required. The supplier accepted the Supplier Agreement before attaching the trade licence (founder ruling 1672); now that the licence is read, the certificate of that same acceptance (same time, IP, device, version and text hash) is issued again naming the company as the licence names it and its licence number.',
+          jsonb_build_object('supplier_id', new.id, 'accepted_terms_at', new.accepted_terms_at, 'previous_certificate', old.signed_terms_path,
+                             'licence_legal_name', new.licence_legal_name, 'trade_license_no', new.trade_license_no),
+          'leads', new.id::text);
+  return null;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_signup_customer_held(p_id uuid)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public.inquiries i where i.customer_id = cu.id)
-      or exists (select 1 from public.transactions t where t.customer_id = cu.id)
-      or exists (select 1 from public.po_orders p where p.customer_id = cu.id)
-      or cu.signed_terms_path is not null
-      or exists (select 1 from public.inquiry_intake ii where ii.customer_id = cu.id or lower(ii.email) = lower(cu.email))
-      or exists (select 1 from public.messages m where m.customer_id = cu.id)
-      or exists (select 1 from public.assistant_logs a where a.audience = 'customer:' || cu.id::text)
-      or exists (select 1 from public.inbound_messages im where lower(im.from_email) = lower(cu.email))
-      or exists (select 1 from public.contact_messages cm where lower(cm.email) = lower(cu.email))
-      or exists (select 1 from public.complaint_tickets ct where lower(ct.email) = lower(cu.email))
-    from public.customers cu where cu.id = p_id;
+  select public.fn_signup_customer_shows_intent(cu) from public.customers cu where cu.id = p_id;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_signup_customer_shows_intent(p_cu customers)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select
+    -- a) accepted the terms, by any signal (a certificate that never landed does not undo the acceptance)
+       cu.tos_accepted_at is not null
+    or cu.tos_ip is not null
+    or cu.tos_sha256 is not null
+    or cu.signed_terms_path is not null
+    or cu.signed_terms_at is not null
+    or cu.signed_terms_url is not null
+    -- one read of doc_backups for both: a filed certificate (a) and a filed drawing-files upload (b)
+    or exists (select 1 from public.doc_backups d
+                where d.entity = 'customer' and d.entity_id = cu.id::text
+                  and (d.bucket = 'signed-terms' or d.doc_type = 'Signed Terms & Conditions' or d.bucket = 'drawing-files'))
+    or exists (select 1 from public.agent_actions a
+                where a.agent = 'customer_support' and a.kind = 'customer_terms_resign' and a.target_id = cu.id::text)
+    -- b) sent a file: drawings, BOQs and site photos are stored under the customer's id in drawing-files
+    or exists (select 1 from storage.objects o
+                where o.bucket_id = 'drawing-files'
+                  and (o.name like 'drawings/' || cu.id::text || '/%' or o.name like 'redacted/' || cu.id::text || '/%'))
+    or exists (select 1 from public.cad_read_jobs j where j.customer_id = cu.id or lower(j.owner_email) = lower(cu.email))
+    or exists (select 1 from public.drawing_redaction_runs r where r.customer_id = cu.id or lower(r.owner_email) = lower(cu.email))
+    or exists (select 1 from public.doc_reviews dr where lower(dr.from_email) = lower(cu.email))
+    or exists (select 1 from public.support_document_intake sdi where lower(sdi.sender_ref) = lower(cu.email))
+    -- a request, a sale, an order or a draft (its site_photos and attachments with it)
+    or exists (select 1 from public.inquiries i where i.customer_id = cu.id)
+    or exists (select 1 from public.transactions t where t.customer_id = cu.id)
+    or exists (select 1 from public.po_orders p where p.customer_id = cu.id)
+    or exists (select 1 from public.inquiry_intake ii where ii.customer_id = cu.id or lower(ii.email) = lower(cu.email))
+    -- c) wrote to us, or we hold a case for him
+    or exists (select 1 from public.messages m where m.customer_id = cu.id)
+    or exists (select 1 from public.assistant_logs a where a.audience = 'customer:' || cu.id::text)
+    or exists (select 1 from public.inbound_messages im where lower(im.from_email) = lower(cu.email))
+    or exists (select 1 from public.inbound_mail_queue q where lower(q.from_email) = lower(cu.email))
+    or exists (select 1 from public.contact_messages cm where lower(cm.email) = lower(cu.email))
+    or exists (select 1 from public.complaint_tickets ct where lower(ct.email) = lower(cu.email))
+    or exists (select 1 from public.support_case sc
+                where (sc.party_kind = 'customer' and sc.party_id = cu.id::text) or lower(sc.party_id) = lower(cu.email))
+    or exists (select 1 from public.customer_support_data_request dq where lower(dq.email) = lower(cu.email))
+    or exists (select 1 from public.support_fault_report fr where fr.customer_id = cu.id or lower(fr.email) = lower(cu.email))
+  from (select (p_cu).*) cu;
 $function$
 
 
@@ -7383,6 +9451,76 @@ AS $function$
       or exists (select 1 from public.messages m where m.supplier_id = l.id)
       or exists (select 1 from public.inbound_messages i2 where i2.lead_id = l.id or lower(i2.from_email) = lower(l.claimed_by))
     from public.leads l where l.id = p_id;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_site_photos_merged(p_prev jsonb, p_customer_id uuid, p_photos jsonb, p_via text, p_asked jsonb, p_declined boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with prev as (
+    select case when jsonb_typeof(p_prev) = 'object' then p_prev else '{}'::jsonb end as r
+  ), asked as (
+    select case
+             when jsonb_typeof(prev.r->'asked') = 'array' and jsonb_array_length(prev.r->'asked') > 0 then prev.r->'asked'
+             when jsonb_typeof(p_asked) = 'array' then coalesce((select jsonb_agg(e order by k) from jsonb_array_elements(p_asked) with ordinality x(e, k)
+                                                                  where k <= 6 and jsonb_typeof(e) = 'object' and coalesce(e->>'shot', '') <> ''), '[]'::jsonb)
+             else '[]'::jsonb end as a
+      from prev
+  ), old as (
+    select case when jsonb_typeof(prev.r->'photos') = 'array' then prev.r->'photos' else '[]'::jsonb end as p from prev
+  ), incoming as (
+    select distinct on (lower(e->>'job_id')) lower(e->>'job_id') as job_id, nullif(btrim(e->>'shot'), '') as shot, k
+      from jsonb_array_elements(case when jsonb_typeof(p_photos) = 'array' then p_photos else '[]'::jsonb end) with ordinality x(e, k)
+     where jsonb_typeof(e) = 'object' and coalesce(e->>'job_id', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     order by lower(e->>'job_id'), k
+  ), fresh as (
+    -- only a photo check job of THIS customer, and only one not already on the record
+    select i.job_id, i.shot, i.k
+      from incoming i
+      join public.cad_read_jobs j on j.id = i.job_id::uuid and j.customer_id = p_customer_id and j.why = 'site_photo_check'
+     where not exists (select 1 from old, jsonb_array_elements(old.p) o where lower(o->>'job_id') = i.job_id)
+  ), added as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'shot', case when exists (select 1 from asked, jsonb_array_elements(asked.a) s where s->>'shot' = f.shot) then f.shot end,
+             'job_id', f.job_id,
+             'via', case when p_via = 'whatsapp' then 'whatsapp' else 'portal' end) order by f.k), '[]'::jsonb) as n
+      from fresh f
+  )
+  select jsonb_build_object(
+           'asked', asked.a,
+           'photos', coalesce((select jsonb_agg(e order by k) from jsonb_array_elements(old.p || added.n) with ordinality y(e, k) where k <= 12), '[]'::jsonb))
+         || case when prev.r->'declined' = 'true'::jsonb or coalesce(p_declined, false) then '{"declined": true}'::jsonb else '{}'::jsonb end
+    from prev, asked, old, added;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_site_photos_record(p_table text, p_id uuid, p_customer_id uuid, p_email text, p_photos jsonb, p_via text DEFAULT 'portal'::text, p_asked jsonb DEFAULT NULL::jsonb, p_declined boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v jsonb;
+begin
+  if p_id is null or p_customer_id is null then return null; end if;
+  if p_table = 'inquiry_intake' then
+    update public.inquiry_intake t
+       set site_photos = public.fn_site_photos_merged(t.site_photos, p_customer_id, p_photos, p_via, p_asked, p_declined)
+     where t.id = p_id
+       and (t.customer_id = p_customer_id or (t.customer_id is null and coalesce(p_email, '') <> '' and lower(t.email) = lower(p_email)))
+    returning t.site_photos into v;
+  elsif p_table = 'inquiries' then
+    update public.inquiries t
+       set spec = jsonb_set(case when jsonb_typeof(t.spec) = 'object' then t.spec else '{}'::jsonb end, '{site_photos}',
+                            public.fn_site_photos_merged(t.spec->'site_photos', p_customer_id, p_photos, p_via, p_asked, p_declined))
+     where t.id = p_id and t.customer_id = p_customer_id
+    returning t.spec->'site_photos' into v;
+  end if;
+  return v;
+end
 $function$
 
 
@@ -8044,6 +10182,16 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_stripe_live_hold_reads_off()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce((select lower(btrim(value)) = 'off' from public.app_secrets where key = 'stripe_live_hold'), false)
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_subscription_billing_run(p_dry_run boolean DEFAULT false)
  RETURNS json
  LANGUAGE plpgsql
@@ -8082,6 +10230,50 @@ begin
 
   return json_build_object('billing_starts', v_cfg.start_date, 'fee', v_cfg.fee, 'currency', v_cfg.currency,
     'free_limit', v_cfg.free_limit, 'invoiced', v_flagged, 'dry_run', p_dry_run, 'ran_at', now());
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ack_record(p_transaction uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t public.transactions; c record; v_co text; v_rfq int; v_lang text; v_tok uuid; v_link text; v jsonb; v_ar boolean; v_name text;
+begin
+  -- the moment of the click (clock time), so it orders against the customer's word exactly
+  update public.transactions set supplier_ack_at = clock_timestamp() where id = p_transaction and supplier_ack_at is null returning * into t;
+  if not found then return jsonb_build_object('recorded', false, 'already', true); end if;
+  select cu.id, cu.full_name, cu.email, cu.locale, cu.banned into c from public.customers cu where cu.id = t.customer_id;
+  select l.company_name into v_co from public.leads l where l.id = t.supplier_id;
+  select i.rfq_no into v_rfq from public.inquiries i where i.id = t.inquiry_id;
+  v_lang := public.fn_customer_message_lang(t.inquiry_id, c.locale);
+  v_ar := v_lang = 'ar';
+  -- the same one-tap question as working day 2: a customer who says "not contacted" after this click is a conflict for the CEO
+  insert into public.customer_followup (transaction_id, stage, lang) values (t.id, 'day_two_contact', v_lang)
+  on conflict (transaction_id, stage) do nothing;
+  select f.token into v_tok from public.customer_followup f where f.transaction_id = t.id and f.stage = 'day_two_contact';
+  v_link := 'https://quotesdone.ae/u/followup?t=' || v_tok;
+  v_name := coalesce(nullif(btrim(c.full_name), ''), case when v_ar then 'عميلنا الكريم' else 'there' end);
+  v_co := coalesce(nullif(btrim(v_co), ''), case when v_ar then 'المورّد' else 'the supplier' end);
+  if not coalesce(c.banned, false) then
+    v := public.fn_customer_support_duty_send('supplier_ack.customer', t.id::text, 'customer', c.email, v_lang,
+      case when v_ar then v_co || ' يؤكد أنه تواصل معكم' else v_co || ' says they have contacted you' end,
+      case when v_ar then
+        'السيد/ ' || v_name || ' المحترم،' || chr(10) || 'تحية طيبة وبعد،' || chr(10) || chr(10)
+        || 'أبلغنا ' || v_co || ' بأنه تواصل معكم بشأن طلبكم رقم ' || coalesce(v_rfq::text, '-') || '. إن كان ذلك صحيحًا، فلا يلزمكم أي إجراء.' || chr(10) || chr(10)
+        || 'وإن لم يتواصل معكم، فأخبرونا بنقرة واحدة: ' || v_link || chr(10)
+        || 'وسنواصل متابعته نيابةً عنكم، وإن لم يردّ عليكم ولا علينا حتى يوم العمل الخامس بعد الدفع، فسيُردّ إليكم كامل ما دفعتموه مقابل الكشف (البند 5 من الشروط).' || chr(10) || chr(10)
+        || 'وتفضلوا بقبول فائق الاحترام والتقدير،'
+      else
+        'Dear ' || v_name || ',' || chr(10) || chr(10)
+        || v_co || ' has told us they have contacted you about your request RFQ-' || coalesce(v_rfq::text, '-') || '. If that is right, there is nothing you need to do.' || chr(10) || chr(10)
+        || 'If they have not contacted you, tell us with one tap: ' || v_link || chr(10)
+        || 'We keep chasing them for you, and if they respond neither to you nor to us by the fifth working day after your payment, everything you paid for the reveal is refunded (clause 5 of our Terms).' end,
+      t.customer_id, null, t.inquiry_id);
+  end if;
+  return jsonb_build_object('recorded', true, 'transaction_id', t.id, 'customer_told', coalesce((v->>'sent')::boolean, false),
+                            'delivery', v, 'contact', public.fn_reveal_contact_word(t.id));
 end $function$
 
 
@@ -8612,6 +10804,117 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_close_account(p_lead bigint, p_actor text, p_channel text, p_quotes text, p_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  l record; v_id bigint; v_live jsonb; v_ids uuid[]; v_withdrawn int := 0; v_kept int := 0; v_law jsonb; v_avail record; v_req uuid;
+  v_cc text[]; v_body text; v_q text := case when p_quotes = 'keep' then 'keep' else 'withdraw' end; v_rev int;
+begin
+  select id, claimed_by, company_name, permanently_closed into l from public.leads where id = p_lead for update;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then
+    return jsonb_build_object('ok', false, 'code', 'owner_only', 'error', 'Only the company''s owner can close its account.');
+  end if;
+  if exists (select 1 from public.supplier_account_closure c where c.lead_id = p_lead and c.state = 'closed') then
+    return jsonb_build_object('ok', true, 'already', true);
+  end if;
+  select state, busy_until into v_avail from public.supplier_availability where supplier_id = p_lead;
+  select id into v_id from public.supplier_account_closure where lead_id = p_lead and state = 'proposed' order by id desc limit 1;
+  if v_id is null then
+    insert into public.supplier_account_closure (lead_id, requested_by, channel, quotes, reason)
+    values (p_lead, lower(btrim(p_actor)), p_channel, v_q, left(p_reason, 1000)) returning id into v_id;
+  end if;
+  v_live := coalesce(public.fn_supplier_live_quotes(p_lead), '[]'::jsonb);
+  select coalesce(array_agg((x->>'quote_id')::uuid), '{}') into v_ids from jsonb_array_elements(v_live) x;
+  if v_q = 'withdraw' and cardinality(v_ids) > 0 then
+    update public.quotes set status = 'withdrawn' where supplier_id = p_lead and id = any(v_ids) and status in ('draft', 'submitted');
+    get diagnostics v_withdrawn = row_count;
+  else
+    v_kept := cardinality(v_ids);
+  end if;
+  select count(*) into v_rev from public.transactions t where t.supplier_id = p_lead and t.revealed_at is not null
+     and coalesce(t.refund_status, '') not in ('refunded', 'completed');
+  -- matching stops: the same switch fn_is_matchable and the claim door read, and availability paused for the portal
+  update public.leads set permanently_closed = true, portal_updated_at = now() where id = p_lead;
+  perform public.fn_supplier_set_availability(p_lead, 'paused', null, 'account_closed');
+  v_law := public.fn_supplier_what_the_law_keeps(p_lead);
+  -- the PDPL register: a deletion asked by the owner of a registered company is recorded as deferred, with what is kept and why
+  insert into public.pdpl_requests (kind, email, role, details, status, verified_via, verified_at, handled_by, handled_at, outcome)
+  values ('delete', lower(l.claimed_by), 'supplier', 'Company account closed by its owner (' || p_channel || ')', 'deferred',
+          case p_channel when 'portal' then 'signed_in_owner' when 'email' then 'authenticated_owner_address' else 'confirmed_owner_whatsapp' end,
+          now(), 'customer_support', now(), jsonb_build_object('lead_id', p_lead, 'closure_id', v_id) || v_law)
+  returning id into v_req;
+  update public.supplier_account_closure set state = 'closed', closed_at = now(), quotes = v_q, pdpl_request = v_req,
+         prior = jsonb_build_object('permanently_closed', coalesce(l.permanently_closed, false), 'availability', v_avail.state, 'busy_until', v_avail.busy_until),
+         outcome = jsonb_build_object('withdrawn', v_withdrawn, 'kept', v_kept, 'revealed_open', v_rev) || v_law
+   where id = v_id;
+  select coalesce(array_agg(m.email), '{}') into v_cc from public.supplier_member m where m.lead_id = p_lead and m.status in ('active', 'screening');
+  v_body := 'We have closed the QuotesDone account of ' || coalesce(l.company_name, 'your company') || ', as you asked'
+    || coalesce(' (' || nullif(btrim(p_reason), '') || ')', '') || '.'
+    || E'\n\nWhat changed today:'
+    || E'\n- No new job requests will be sent to you.'
+    || case when v_q = 'withdraw' then E'\n- ' || v_withdrawn || ' quotation' || case when v_withdrawn = 1 then ' was' else 's were' end || ' withdrawn from customers.'
+            else E'\n- ' || v_kept || ' quotation' || case when v_kept = 1 then ' stays' else 's stay' end || ' with customers, as you chose: a customer may still reveal you on ' || case when v_kept = 1 then 'it' else 'them' end || ', and you are bound by ' || case when v_kept = 1 then 'it' else 'them' end || ' as quoted.' end
+    || case when v_rev > 0 then E'\n- ' || v_rev || ' customer' || case when v_rev = 1 then ' who has' else 's who have' end || ' already paid to see your details keep that right; please still answer them.' else '' end
+    || E'\n\nWhat we keep, and why:'
+    || E'\n- ' || (v_law->'kept'->>0) || E'\n- ' || (v_law->'kept'->>1) || E'\n- ' || (v_law->'kept'->>2)
+    || E'\nThese are kept until ' || to_char((v_law->>'kept_until')::date, 'DD Mon YYYY') || ' (' || (v_law->>'law') || '). '
+    || 'Nothing is used for marketing, and we do not share it except where the law requires.'
+    || case when coalesce((v_law->>'legal_hold')::boolean, false) then E'\nAn open dispute, refund or unpaid amount on your account keeps those records until it is settled.' else '' end
+    || E'\n\nYou can ask for a copy of your data at any time by replying to this e-mail. To come back, sign in to your portal and press "Reopen my account" (Settings).';
+  perform public.fn_sales_engineer_writes('supplier_account_closed', 'supplier', l.claimed_by, p_lead, null, null, null,
+    'Your QuotesDone account is closed', v_body, null, null, v_cc, 'supplier_account_closed:' || v_id);
+  return jsonb_build_object('ok', true, 'closure_id', v_id, 'withdrawn', v_withdrawn, 'kept', v_kept, 'revealed_open', v_rev,
+    'pdpl_request', v_req) || v_law;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_close_decide(p_lead bigint, p_actor text, p_decision text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c public.supplier_account_closure;
+begin
+  select * into c from public.supplier_account_closure where lead_id = p_lead and state = 'proposed' order by id desc limit 1;
+  if not found then return jsonb_build_object('ok', false, 'code', 'nothing_waiting'); end if;
+  if p_decision = 'cancel' then
+    update public.supplier_account_closure set state = 'cancelled', cancelled_at = now() where id = c.id;
+    return jsonb_build_object('ok', true, 'cancelled', true);
+  end if;
+  return public.fn_supplier_close_account(p_lead, p_actor, c.channel, c.quotes, c.reason);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_close_propose(p_lead bigint, p_actor text, p_channel text, p_quotes text, p_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; v_id bigint; v_live jsonb;
+begin
+  select id, claimed_by, permanently_closed into l from public.leads where id = p_lead;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then
+    return jsonb_build_object('ok', false, 'code', 'owner_only', 'error', 'Only the company''s owner can close its account.');
+  end if;
+  if exists (select 1 from public.supplier_account_closure c where c.lead_id = p_lead and c.state = 'closed') then
+    return jsonb_build_object('ok', false, 'code', 'already_closed');
+  end if;
+  update public.supplier_account_closure set state = 'cancelled', cancelled_at = now() where lead_id = p_lead and state = 'proposed';
+  insert into public.supplier_account_closure (lead_id, requested_by, channel, quotes, reason)
+  values (p_lead, lower(btrim(p_actor)), p_channel, case when p_quotes = 'keep' then 'keep' else 'withdraw' end, left(p_reason, 1000))
+  returning id into v_id;
+  v_live := public.fn_supplier_live_quotes(p_lead);
+  return jsonb_build_object('ok', true, 'closure_id', v_id, 'quotes', case when p_quotes = 'keep' then 'keep' else 'withdraw' end,
+    'live_quotes', jsonb_array_length(coalesce(v_live, '[]'::jsonb)), 'law', public.fn_supplier_what_the_law_keeps(p_lead));
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_collaboration_cooperated(p_lead bigint, p_quote uuid, p_hold bigint)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -8789,6 +11092,36 @@ QuotesDone sales engineer$en$,
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_company_of(p_email text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_e text := lower(btrim(coalesce(p_email, ''))); l record; m record;
+begin
+  if v_e = '' then return null; end if;
+  select id, claimed_by, company_name into l from public.leads where lower(claimed_by) = v_e order by id limit 1;
+  if found then
+    return jsonb_build_object('role', 'owner', 'lead_id', l.id, 'company_email', l.claimed_by, 'member_email', v_e, 'company_name', l.company_name);
+  end if;
+  select sm.*, le.claimed_by, le.company_name into m
+    from public.supplier_member sm join public.leads le on le.id = sm.lead_id
+   where sm.email = v_e and sm.status in ('invited', 'active', 'screening') order by sm.id limit 1;
+  if not found or m.claimed_by is null then return null; end if;
+  if m.status = 'invited' then
+    return jsonb_build_object('invitation', jsonb_build_object('member_id', m.id, 'lead_id', m.lead_id, 'company_name', m.company_name,
+      'role', m.role, 'invited_by', m.invited_by, 'invited_at', m.invited_at));
+  end if;
+  if not public.fn_supplier_member_counts(m.id) then
+    return jsonb_build_object('held', jsonb_build_object('member_id', m.id, 'company_name', m.company_name, 'why', 'screening'));
+  end if;
+  return jsonb_build_object('role', m.role, 'lead_id', m.lead_id, 'company_email', m.claimed_by, 'member_email', v_e,
+    'member_name', m.name, 'member_id', m.id, 'company_name', m.company_name,
+    'phone_confirmed', m.phone_confirmed_at is not null);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_company_registered_by_another(p leads, p_to text DEFAULT NULL::text)
  RETURNS boolean
  LANGUAGE sql
@@ -8814,6 +11147,265 @@ AS $function$
                          and lower(split_part(coalesce(nullif(btrim(t.claimed_by), ''), t.email, ''), '@', 2))
                              = lower(split_part(coalesce(nullif(btrim(p_to), ''), p.email), '@', 2))))
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_confirms_quote_figure(p_supplier bigint, p_quote uuid, p_channel text DEFAULT 'portal'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare q public.quotes; v_total numeric; v_flag jsonb;
+begin
+  select * into q from public.quotes where id = p_quote and supplier_id = p_supplier;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  v_total := coalesce(q.price_ex_vat, q.quote_amount);
+  if v_total is null or v_total <= 0 then return jsonb_build_object('ok', false, 'code', 'no_total'); end if;
+  insert into public.quote_figure_confirmation (quote_id, supplier_id, amount, channel)
+  values (q.id, p_supplier, v_total, coalesce(nullif(btrim(p_channel), ''), 'portal'))
+  on conflict (quote_id) do update set amount = excluded.amount, channel = excluded.channel, confirmed_at = now();
+  -- the hold desk's flags are refreshed now; its 15-minute tick releases a hold whose flags are gone
+  update public.quote_quality_hold h
+     set flags = public.fn_quote_quality_flags(q), fixes_en = public.fn_quote_quality_fixes_en(public.fn_quote_quality_flags(q)), updated_at = now()
+   where h.quote_id = q.id and h.released_at is null and h.superseded_at is null;
+  v_flag := public.fn_quote_peer_price_flag(q);
+  return jsonb_build_object('ok', true, 'quote_id', q.id, 'confirmed_total', v_total, 'still_flagged', v_flag is not null);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_contact_removals(p_supplier bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object(
+    'terms', count(*),
+    'quotes', count(distinct q.id))
+    from public.quotes q
+    cross join lateral jsonb_array_elements_text(case when jsonb_typeof(q.masked_terms) = 'array' then q.masked_terms else '[]'::jsonb end) t(term)
+   where q.supplier_id = p_supplier and public.fn_is_contact_term(t.term);
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_coverage(p_limit integer DEFAULT 10)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v jsonb;
+begin
+  with sup as materialized (   -- fn_sales_engineer_supply_gap's predicate, demo excluded
+    select sc.supplier_id, sc.trades,
+           array(select distinct lower(btrim(e)) from unnest(coalesce(sc.coverage_emirates, '{}'::text[]) || coalesce(l.service_emirates, '{}'::text[])) e
+                  where nullif(btrim(e), '') is not null) as stated
+      from public.supplier_capabilities sc join public.leads l on l.id = sc.supplier_id
+     where sc.confirmed_at is not null and coalesce(l.is_demo, false) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+       and public.fn_is_matchable(l.verified, l.banned, l.matching_blocked, l.approval_status, l.permanently_closed, l.chat_strikes)),
+  one as materialized (   -- THE predicate of the objective's owner (review 4, item 5): one count per trade and emirate
+    select o.trade, o.emirate, o.verified from public.fn_supplier_target_by_trade_emirate(coalesce(current_setting('qd.duty_fixtures', true), '') = 'on') o),
+  t as (
+    select x.id, x.trade, x.emirate, x.target_suppliers as target, x.status, x.priority, x.demand_basis->>'source' as demand_source,
+           coalesce((select o.verified from one o where o.trade = x.trade and lower(o.emirate) = lower(x.emirate)), 0)::int as verified
+      from public.supplier_coverage_target x where x.status in ('proposed', 'confirmed'))
+  select jsonb_build_object(
+    'at', now(),
+    'targets_confirmed', (select count(*) from t where status = 'confirmed'),
+    'targets_proposed', (select count(*) from t where status = 'proposed'),
+    'target_suppliers', coalesce((select sum(target) from t where status = 'confirmed'), 0),
+    'covered_suppliers', coalesce((select sum(least(verified, target)) from t where status = 'confirmed'), 0),
+    'coverage_pct', (select round(100.0 * sum(least(verified, target)) / nullif(sum(target), 0), 1) from t where status = 'confirmed'),
+    'trades_at_target', (select count(*) from t where status = 'confirmed' and verified >= target),
+    'verified_real_suppliers', (select count(*) from sup),
+    'focus', coalesce((select value from public.decision_policy where key = 'ceo_focus_trades'), '{}'::jsonb),
+    'milestone', (select jsonb_build_object('verified', m->'verified', 'target', m->'target', 'milestone', m->'milestone', 'shortfall', m->'shortfall',
+                                            'pace_per_day', m->'pace_per_day', 'behind', m->'behind')
+                    from (select public.fn_ceo_supplier_target_status(now(), coalesce(current_setting('qd.duty_fixtures', true), '') = 'on') m) z),
+    'gate_1004', (select jsonb_build_object('below_ten', g->'below_ten', 'categories', g->'categories')
+                    from (select public.fn_every_category_has_ten_suppliers(coalesce(current_setting('qd.duty_fixtures', true), '') = 'on') g) z),
+    'gaps', coalesce((select jsonb_agg(jsonb_build_object('trade', g.trade, 'emirate', g.emirate, 'target', g.target, 'verified', g.verified,
+                                 'gap', g.target - g.verified, 'demand', g.demand_source) order by g.priority desc, g.target - g.verified desc, g.trade)
+                        from (select * from t where status = 'confirmed' and verified < target order by priority desc, target - verified desc, trade
+                               limit greatest(coalesce(p_limit, 10), 1)) g), '[]'::jsonb),
+    'basis', 'verified per target = fn_supplier_target_by_trade_emirate (the objective''s owner, the_ceo_tracks_the_supplier_target_by_trade_and_emirate.sql): confirmed capabilities that fn_is_matchable passes, stated emirates hold the emirate (none stated = UAE-wide), demo excluded. covered = sum over confirmed (focus) targets of least(verified, target). milestone = fn_ceo_supplier_target_status, the one company number.')
+  into v;
+  return v;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_coverage_target_propose()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.trade_opening_rule; v_target int; n_inq int := 0; n_wait int := 0; n_gap int := 0;
+        v_rule_src text;
+begin
+  select * into r from public.trade_opening_rule where id = 1;
+  v_target := coalesce(r.open_at_suppliers, (select category_open_min_suppliers from public.pricing_config order by id limit 1), 10);
+  v_rule_src := 'target ' || v_target || ' = trade_opening_rule.open_at_suppliers, the verified suppliers at which a trade opens to customers ('
+                || coalesce(r.reason, 'pricing_config.category_open_min_suppliers') || ')';
+  -- (a) real inquiries, by trade and emirate (demo is never demand: the predicate fn_sales_engineer_supply_gap uses)
+  with d as (
+    select t as trade, coalesce(nullif(btrim(i.emirate), ''), 'UAE') as emirate, count(*) as n_all,
+           count(*) filter (where i.created_at > now() - interval '90 days') as n_90d, max(i.created_at) as last_at
+      from public.inquiries i left join public.customers c on c.id = i.customer_id, unnest(coalesce(i.trades, '{}'::text[])) t
+     where coalesce(public.fn_seat_clock_customer_is_fixture(c), false) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+       and t in (select code from public.taxonomy_trade where active)
+     group by 1, 2),
+  ins as (
+    insert into public.supplier_coverage_target (trade, emirate, target_suppliers, source, demand_basis, priority)
+    select d.trade, d.emirate, v_target,
+           'demand: ' || d.n_all || ' real inquiries in ' || d.trade || ' / ' || d.emirate || ' (public.inquiries, fixtures excluded); ' || v_rule_src,
+           jsonb_build_object('source', 'inquiries', 'inquiries_all', d.n_all, 'inquiries_90d', d.n_90d, 'last_at', d.last_at), 1000 + d.n_all
+      from d
+     where not exists (select 1 from public.supplier_coverage_target x where x.trade = d.trade and x.emirate = d.emirate and x.status <> 'retired')
+    returning 1)
+  select count(*) into n_inq from ins;
+  -- (b) customers waiting for a trade (no emirate is recorded on the waitlist: UAE-wide)
+  with w as (
+    select q.trade, count(*) as n from public.customer_trade_waitlist q
+     where q.status = 'waiting' and q.trade in (select code from public.taxonomy_trade where active)
+       and ((q.customer_id is not null and public.fn_customer_is_demo(q.customer_id)) or (q.phone is not null and public.fn_is_demo_phone(q.phone))) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+     group by 1),
+  ins as (
+    insert into public.supplier_coverage_target (trade, emirate, target_suppliers, source, demand_basis, priority)
+    select w.trade, 'UAE', v_target,
+           'demand: ' || w.n || ' customer(s) waiting for ' || w.trade || ' (public.customer_trade_waitlist, status waiting, fixtures excluded); ' || v_rule_src,
+           jsonb_build_object('source', 'customer_trade_waitlist', 'waiting', w.n), 500 + w.n
+      from w
+     where not exists (select 1 from public.supplier_coverage_target x where x.trade = w.trade and x.emirate = 'UAE' and x.status <> 'retired')
+    returning 1)
+  select count(*) into n_wait from ins;
+  -- (c) the sales engineer's recruitment decisions: no customer demand is recorded there, and the row says so
+  with ins as (
+    insert into public.supplier_coverage_target (trade, emirate, target_suppliers, source, demand_basis, priority)
+    select g.trade, g.emirate, v_target,
+           'no customer demand recorded (supply_gap.demand_90d ' || g.demand_90d || '); recruited by decision ' || coalesce(g.decided_by, '?')
+             || ' (public.supply_gap status recruit, ' || g.uninvited_pool || ' uninvited leads); ' || v_rule_src,
+           jsonb_build_object('source', 'supply_gap', 'demand_90d', g.demand_90d, 'short_open', g.short_open, 'decided_by', g.decided_by,
+                              'uninvited_pool', g.uninvited_pool, 'matchable_then', g.matchable),
+           -- the rank by uninvited pool (largest first, UAE-wide before an emirate on a tie), never a cap all the large pools share
+           greatest(1, 499 - (row_number() over (order by g.uninvited_pool desc nulls last, (g.emirate = 'UAE') desc) - 1))::int
+      from public.supply_gap g
+     where g.status = 'recruit' and g.trade in (select code from public.taxonomy_trade where active) and not (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+       and not exists (select 1 from public.supplier_coverage_target x where x.trade = g.trade and x.emirate = g.emirate and x.status <> 'retired')
+    returning 1)
+  select count(*) into n_gap from ins;
+  return jsonb_build_object('proposed_from_inquiries', n_inq, 'proposed_from_waitlist', n_wait, 'proposed_from_recruitment_decisions', n_gap,
+                            'target_each', v_target, 'proposed_total', (select count(*) from public.supplier_coverage_target where status = 'proposed'));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_customer_not_answering(p_lead bigint, p_actor text, p_inquiry uuid, p_channel text, p_note text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t record; c record; l record; v_id bigint; v_h bigint; v_ref text;
+begin
+  select tx.id, tx.customer_id, tx.quote_id, tx.revealed_at, i.rfq_no, i.category into t
+    from public.transactions tx join public.inquiries i on i.id = tx.inquiry_id
+   where tx.supplier_id = p_lead and tx.inquiry_id = p_inquiry and tx.revealed_at is not null order by tx.revealed_at desc limit 1;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_revealed', 'error', 'This customer has not revealed you on that request.'); end if;
+  if t.revealed_at > now() - interval '1 day' then
+    return jsonb_build_object('ok', false, 'code', 'too_soon', 'error', 'The customer revealed you less than a day ago; please give them until ' || to_char((t.revealed_at + interval '1 day') at time zone 'Asia/Dubai', 'DD Mon HH24:MI') || ' (Dubai).');
+  end if;
+  insert into public.supplier_customer_silence (transaction_id, lead_id, inquiry_id, customer_id, reported_by, channel, note)
+  values (t.id, p_lead, p_inquiry, t.customer_id, lower(btrim(coalesce(p_actor, ''))), p_channel, left(p_note, 500))
+  on conflict (transaction_id) do nothing returning id into v_id;
+  if v_id is null then return jsonb_build_object('ok', true, 'already', true); end if;
+  select email, full_name into c from public.customers where id = t.customer_id;
+  select company_name into l from public.leads where id = p_lead;
+  v_ref := coalesce('RFQ-' || t.rfq_no, 'your request');
+  if coalesce(c.email, '') ~ '@' then
+    v_h := public.fn_sales_engineer_writes('customer_supplier_trying_to_reach', 'customer', c.email, null, t.customer_id, p_inquiry, t.quote_id,
+      coalesce(l.company_name, 'Your supplier') || ' is trying to reach you about ' || v_ref,
+      'Hello ' || coalesce(c.full_name, '') || ',' || E'\n\n' || coalesce(l.company_name, 'The supplier you revealed') || ' tells us they have tried to reach you about '
+      || v_ref || coalesce(' (' || t.category || ')', '') || ' and have not heard back. Their contact details are on your request in your QuotesDone account.'
+      || E'\n\nIf you have already spoken, or no longer need the work, a one-line reply to this e-mail is enough and we will tell them.',
+      'المورّد ' || coalesce(l.company_name, '') || ' يحاول التواصل معكم بشأن ' || v_ref,
+      'مرحبًا ' || coalesce(c.full_name, '') || '،' || E'\n\n' || 'أبلغنا المورّد ' || coalesce(l.company_name, 'الذي كشفتم بياناته') || ' أنه حاول التواصل معكم بشأن ' || v_ref
+      || ' ولم يتلقَّ ردًا. بيانات التواصل معه موجودة في طلبكم على حسابكم في QuotesDone.' || E'\n\n' || 'إن كنتم قد تواصلتم أو لم تعودوا بحاجة إلى العمل، يكفي ردّ بسطر واحد على هذه الرسالة وسنبلغه.',
+      '{}'::text[], 'customer_supplier_trying_to_reach:' || t.id);
+    update public.supplier_customer_silence set nudge_handoff = v_h where id = v_id;
+  end if;
+  return jsonb_build_object('ok', true, 'nudged', coalesce(c.email, '') ~ '@', 'ref', v_ref);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_declines_request(p_supplier bigint, p_inquiry uuid, p_reason text DEFAULT NULL::text, p_channel text DEFAULT 'portal'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  i public.inquiries; v_reason text := nullif(left(btrim(coalesce(p_reason, '')), 1000), '');
+  v_channel text := coalesce(nullif(btrim(p_channel), ''), 'portal'); v_after int; v_withdrew boolean := false;
+  v_trades text[]; v_label text;
+begin
+  if v_channel not in ('portal', 'email', 'whatsapp') then
+    return jsonb_build_object('ok', false, 'code', 'bad_channel');
+  end if;
+  if not exists (select 1 from public.inquiry_matches m where m.inquiry_id = p_inquiry and m.supplier_id = p_supplier) then
+    return jsonb_build_object('ok', false, 'code', 'not_found', 'error', 'This request was not sent to you.');
+  end if;
+  if exists (select 1 from public.quotes q where q.inquiry_id = p_inquiry and q.supplier_id = p_supplier
+              and coalesce(q.status, '') not in ('withdrawn', 'rejected', 'expired', 'cancelled')) then
+    return jsonb_build_object('ok', false, 'code', 'already_quoted',
+      'error', 'You already sent a quotation on this request. To take it back, withdraw the quotation instead.');
+  end if;
+  select * into i from public.inquiries where id = p_inquiry;
+  update public.inquiry_matches
+     set declined_at = coalesce(declined_at, now()),
+         decline_reason = coalesce(v_reason, decline_reason),
+         decline_channel = coalesce(decline_channel, v_channel)
+   where inquiry_id = p_inquiry and supplier_id = p_supplier;
+  -- a strike this request already gave him is withdrawn: he answered
+  if exists (select 1 from public.supplier_strike_event e where e.lead_id = p_supplier and e.inquiry_id = p_inquiry and e.kind = 'strike') then
+    insert into public.supplier_strike_event (lead_id, inquiry_id, kind, strikes_after, detail)
+    select p_supplier, p_inquiry, 'withdrawn', greatest(coalesce(l.chat_strikes, 0) - 1, 0),
+           jsonb_build_object('channel', v_channel, 'reason', v_reason)
+      from public.leads l where l.id = p_supplier
+    on conflict do nothing;
+    if found then
+      update public.leads set chat_strikes = greatest(coalesce(chat_strikes, 0) - 1, 0) where id = p_supplier returning chat_strikes into v_after;
+      v_withdrew := true;
+    end if;
+  end if;
+  select c.trades into v_trades from public.supplier_capabilities c where c.supplier_id = p_supplier;
+  select t.label into v_label from public.taxonomy_trade t where t.code = i.category;
+  return jsonb_build_object('ok', true, 'inquiry_id', p_inquiry, 'rfq_no', 'RFQ-' || i.rfq_no, 'trade', i.category,
+    'trade_label', coalesce(v_label, replace(coalesce(i.category, ''), '_', ' ')),
+    'trade_is_his', i.category = any(coalesce(v_trades, '{}'::text[])),
+    'can_remove_trade', i.category = any(coalesce(v_trades, '{}'::text[])) and cardinality(coalesce(v_trades, '{}'::text[])) > 1,
+    'strike_withdrawn', v_withdrew,
+    'strikes', coalesce(v_after, (select chat_strikes from public.leads where id = p_supplier), 0),
+    'strike_limit', public.fn_matching_strike_limit(), 'reason_recorded', v_reason is not null);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_demand_signal_record(p_lead bigint, p_channel text, p_asked_for text, p_trade text, p_size text, p_words text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint;
+begin
+  if not exists (select 1 from public.leads where id = p_lead) or btrim(coalesce(p_asked_for, '')) = '' then return jsonb_build_object('ok', false); end if;
+  -- one row per supplier per day and ask: a repeated sentence is the same signal
+  select id into v_id from public.supplier_demand_signal where lead_id = p_lead and asked_for = left(btrim(p_asked_for), 200) and created_at > now() - interval '1 day' limit 1;
+  if v_id is null then
+    insert into public.supplier_demand_signal (lead_id, channel, asked_for, trade, size, words)
+    values (p_lead, p_channel, left(btrim(p_asked_for), 200), left(p_trade, 120), left(p_size, 120), left(p_words, 1000)) returning id into v_id;
+  end if;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_doc_reading_escalate(p_minutes integer DEFAULT 30, p_limit integer DEFAULT 50)
@@ -9163,20 +11755,6 @@ begin
 end $function$
 
 
-CREATE OR REPLACE FUNCTION public.fn_supplier_exception_close(p_lead_id bigint, p_outcome text)
- RETURNS void
- LANGUAGE sql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-  update public.leads
-     set exception_closed_at = now(),
-         exception_outcome = p_outcome,
-         licence_gate_reason = case when p_outcome = 'resolved' then null else licence_gate_reason end
-   where id = p_lead_id and exception_closed_at is null;
-$function$
-
-
 CREATE OR REPLACE FUNCTION public.fn_supplier_exception_days()
  RETURNS integer
  LANGUAGE sql
@@ -9185,35 +11763,6 @@ CREATE OR REPLACE FUNCTION public.fn_supplier_exception_days()
 AS $function$
   select greatest(1, coalesce((select nullif(btrim(value),'')::int from app_secrets where key='supplier_exception_days'), 14));
 $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_supplier_exception_open(p_lead_id bigint, p_reason text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare v_days int := public.fn_supplier_exception_days(); r public.leads;
-begin
-  select * into r from public.leads where id = p_lead_id;
-  if not found then return jsonb_build_object('ok', false, 'error', 'lead_not_found'); end if;
-
-  if r.exception_opened_at is not null and r.exception_closed_at is null then
-    return jsonb_build_object('ok', true, 'reopened', false, 'due_at', r.exception_due_at,
-                              'note', 'already open - the clock does not restart on a repeat failure');
-  end if;
-
-  update public.leads
-     set exception_opened_at = now(),
-         exception_due_at = now() + make_interval(days => v_days),
-         exception_reminders = 0, exception_last_reminder_at = null,
-         exception_closed_at = null, exception_outcome = null,
-         licence_gate_reason = coalesce(p_reason, licence_gate_reason)
-   where id = p_lead_id;
-
-  return jsonb_build_object('ok', true, 'reopened', true,
-                            'due_at', now() + make_interval(days => v_days), 'days', v_days);
-end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_expiries(p_supplier_id bigint)
@@ -9240,11 +11789,43 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_funnel_reading(p_days integer DEFAULT 30)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_from timestamptz := now() - make_interval(days => greatest(coalesce(p_days, 30), 1)); v jsonb;
+begin
+  with real_lead as (
+    select l.* from public.leads l
+     where (coalesce(l.is_demo, false) or coalesce(l.company_name, '') ilike 'ZZ DEMO%' or public.fn_is_demo_email(coalesce(l.email, ''))) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on'))
+  select jsonb_build_object(
+    'days', p_days, 'from', v_from,
+    'invited', (select count(distinct n.lead_id) from public.notifications n join real_lead l on l.id = n.lead_id
+                 where n.type in ('supplier_invite', 'supplier_invite_wa') and n.status = 'sent' and n.sent_at >= v_from),
+    'opened', (select count(distinct n.lead_id) from public.email_open_event e join public.notifications n on n.id = e.notification_id
+                 join real_lead l on l.id = n.lead_id
+                where n.type = 'supplier_invite' and e.classification = 'likely_human' and e.opened_at >= v_from),
+    'started', (select count(*) from real_lead l where (l.owner_email_verified or coalesce(l.claimed, false))
+                 and coalesce(l.invite_clicked_at, l.portal_updated_at) >= v_from),
+    'submitted', (select count(*) from real_lead l where l.registration_submitted_at >= v_from),
+    'approved', (select count(*) from real_lead l where l.approval_status = 'approved' and l.approved_at >= v_from),
+    'approved_all_time', (select count(*) from real_lead l where l.approval_status = 'approved'),
+    'started_and_stopped', (select count(*) from public.fn_supplier_registrations_stuck(now())),
+    'submitted_and_held', (select count(*) from public.fn_supplier_registrations_held(now())),
+    'limits', 'invited = leads with a sent supplier_invite or supplier_invite_wa in the window (the outbox, not leads.invite_status); opened = a likely_human load of the tracked share''s image (app_secrets.invite_open_tracking): a floor, never a read receipt, and 0 for the untracked arm by construction; started = the owner verified his e-mail or claimed the listing, dated by his click or portal visit; submitted = registration_submitted_at; approved = approval_status approved, dated approved_at. A WhatsApp reply or a call is not a stage here.')
+  into v;
+  return v;
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_invite_candidates(p_limit integer, p_providers text[])
  RETURNS TABLE(lead_id bigint, to_email text, company_name text, lang text, subject text, body text)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
+ SET enable_nestloop TO 'off'
 AS $function$
 declare v_site text; v_target int;
   v_reach boolean := coalesce((select value from app_secrets where key = 'invite_reachable_only'), '') = 'true';
@@ -9391,13 +11972,18 @@ AS $function$
      and not exists (select 1 from public.sanctions_ban b where b.lead_id = p.id)
      and not exists (select 1 from public.supplier_screening_hit h
                       where h.lead_id = p.id and h.status in ('open', 'confirmed'))
-     -- never twice, read from the outbox rather than from a status column
+     -- never twice, read from the outbox rather than from a status column. 19 Nov 2026 (ceo): an invitation cancelled before it
+     -- left (status cancelled, sent_at null) was never a send; 37 leads were stranded behind such rows (brake 51, the lane cap).
      and not exists (select 1 from public.notifications n
-                      where n.type = 'supplier_invite' and lower(btrim(n.to_email)) = lower(btrim(p.email)))
+                      where n.type = 'supplier_invite' and lower(btrim(n.to_email)) = lower(btrim(p.email))
+                        and (n.status is distinct from 'cancelled' or n.sent_at is not null))
      and coalesce((public.fn_email_sendable(p.email)->>'ok')::boolean, false)
      -- 2 Nov 2026 (ledger 1449): the sales engineer's stored verdict for THIS address (public.lead_email_check)
      and exists (select 1 from public.lead_email_check ec
                   where ec.lead_id = p.id and ec.verdict = 'verified' and ec.email_md5 = md5(lower(btrim(p.email))))
+     -- 19 Nov 2026 (ceo, rulings 1455/1486/1696): only an address with evidence that its mailbox exists. 'true' (syntax + MX) bounced
+     -- 6 of 38 invitations and the unchecked directory rows 8 of 32; 'verified' bounced 1 of 74 (since 28 Oct).
+     and public.fn_invite_address_has_evidence(p.email_verified)
      -- 22 Sep 2026: a COLD invitation needs a measured MX. An A-record-only domain (361 leads), a lookup
      -- that errored (86) or a domain never asked is a bounce risk on a domain with no history to spend.
      and exists (select 1 from public.email_domain_mx m
@@ -9440,8 +12026,10 @@ AS $function$
      and p.id <> all (array(select b.lead_id from public.sanctions_ban b where b.lead_id is not null))
      and p.id <> all (array(select h.lead_id from public.supplier_screening_hit h
                              where h.lead_id is not null and h.status in ('open', 'confirmed')))
+     -- never twice; an invitation cancelled before it left was never a send (19 Nov 2026, as the row rule)
      and not exists (select 1 from public.notifications n
-                      where n.type = 'supplier_invite' and lower(btrim(n.to_email)) = lower(btrim(p.email)))
+                      where n.type = 'supplier_invite' and lower(btrim(n.to_email)) = lower(btrim(p.email))
+                        and (n.status is distinct from 'cancelled' or n.sent_at is not null))
      -- fn_email_sendable(p.email)->>'ok', clause for clause
      and lower(btrim(p.email)) ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$'
      and lower(btrim(p.email)) <> all (array(select lower(s.email) from public.email_suppressions s where s.email is not null))
@@ -9453,6 +12041,8 @@ AS $function$
      -- 2 Nov 2026 (ledger 1449): the sales engineer's stored verdict for THIS address (public.lead_email_check)
      and exists (select 1 from public.lead_email_check ec
                   where ec.lead_id = p.id and ec.verdict = 'verified' and ec.email_md5 = md5(lower(btrim(p.email))))
+     -- 19 Nov 2026 (ceo): only an address with evidence that its mailbox exists (as the row rule)
+     and public.fn_invite_address_has_evidence(p.email_verified)
      -- a measured MX
      and exists (select 1 from public.email_domain_mx m
                   where m.domain = split_part(lower(btrim(p.email)), '@', 2) and m.kind = 'mx')
@@ -9590,6 +12180,47 @@ CREATE OR REPLACE FUNCTION public.fn_supplier_is_demo(p_id bigint)
 AS $function$ select coalesce((select l.is_demo from public.leads l where l.id = p_id), false) $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_job_request_types()
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select array['new_inquiry', 'rfq_invite', 'rfq_addendum']::text[]
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_job_request_whatsapp(p_lead bigint, p_email text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l public.leads; v_to text; o public.supplier_whatsapp_optin;
+begin
+  select * into l from public.leads x
+   where x.id = p_lead or (p_lead is null and p_email is not null and lower(x.claimed_by) = lower(btrim(p_email)))
+   order by x.id limit 1;
+  if l.id is null then return jsonb_build_object('to', null, 'reason', 'no such supplier'); end if;
+  if coalesce(l.whatsapp_opt, '') = 'none' then
+    return jsonb_build_object('to', null, 'reason', 'not sent on WhatsApp: the supplier said he does not use WhatsApp or replied STOP; email carries this job request'); end if;
+  -- his own answer in the portal ("We can send your updates on WhatsApp as well as by email"), number confirmed by code
+  v_to := public.fn_whatsapp_destination('supplier', null, l.id, null);
+  if v_to is not null then
+    return jsonb_build_object('to', v_to, 'source', 'portal_whatsapp_choice', 'at', coalesce(l.whatsapp_verified_at, l.whatsapp_asked_at)); end if;
+  -- a yes to the offer or the consent question, with the number confirmed (it wrote to us, or sent its code)
+  -- REVIEW FIX 1 (item 7): only a yes a model read (answer_read_by) opens job requests; the "Set up my page" tap is no consent to them.
+  -- REVIEW FIX 3 (item 8): a number another company also confirmed names nobody (a phone never joins two companies).
+  select * into o from public.supplier_whatsapp_optin x
+   where x.lead_id = l.id and x.phone_confirmed_at is not null and btrim(coalesce(x.answer_read_by, '')) <> ''
+     and not exists (select 1 from public.supplier_whatsapp_optin y where y.phone = x.phone and y.lead_id <> x.lead_id)
+   order by x.phone_confirmed_at desc, x.id desc limit 1;
+  if o.id is not null then
+    return jsonb_build_object('to', o.phone, 'source', o.source, 'at', o.opted_in_at, 'optin_id', o.id); end if;
+  return jsonb_build_object('to', null, 'reason', 'not sent on WhatsApp: the supplier has not agreed to job requests on WhatsApp with a confirmed number; email carries this job request');
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_knowledge_graph(p_lead_id bigint)
  RETURNS jsonb
  LANGUAGE sql
@@ -9688,14 +12319,109 @@ end $function$
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_listing_has_registered_twin(p_lead_id bigint, p_company_name text)
  RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_key text := public.fn_company_registration_name_key(p_company_name);
+begin
+  if v_key is null then return false; end if;
+  return exists (select 1 from public.leads o
+                  where o.claimed and o.id is distinct from p_lead_id and not coalesce(o.is_demo, false)
+                    and public.fn_company_registration_name_key(o.company_name) = v_key);
+end
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_live_quotes(p_supplier bigint)
+ RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select public.fn_company_registration_name_key(p_company_name) is not null
-     and exists (select 1 from public.leads o
-                  where o.claimed and o.id is distinct from p_lead_id and not coalesce(o.is_demo, false)
-                    and public.fn_company_registration_name_key(o.company_name) = public.fn_company_registration_name_key(p_company_name))
+  select coalesce(jsonb_agg(jsonb_build_object('quote_id', q.id, 'inquiry_id', q.inquiry_id, 'rfq_no', 'RFQ-' || i.rfq_no, 'status', q.status)
+                            order by q.created_at), '[]'::jsonb)
+    from public.quotes q join public.inquiries i on i.id = q.inquiry_id
+   where q.supplier_id = p_supplier and q.status in ('draft', 'submitted')
+     and coalesce(i.status, '') not in ('cancelled', 'closed', 'completed', 'expired', 'lost')
+     and not exists (select 1 from public.transactions t where t.quote_id = q.id);
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_live_standing(p_supplier bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l public.leads; a public.supplier_availability; v_today date := (now() at time zone 'Asia/Dubai')::date;
+  v_away boolean; v_trades text[]; v_services text[]; v_open jsonb;
+begin
+  select * into l from public.leads where id = p_supplier;
+  if not found then return null; end if;
+  select * into a from public.supplier_availability where supplier_id = p_supplier;
+  v_away := a.supplier_id is not null and not public.fn_supplier_available(a.state, a.busy_until);
+  select c.trades, c.services into v_trades, v_services from public.supplier_capabilities c where c.supplier_id = p_supplier;
+  select public.fn_supplier_trade_correction_view(c.id) into v_open
+    from public.supplier_trade_correction c where c.supplier_id = p_supplier and c.status = 'proposed'
+     and c.proposed_at > now() - interval '14 days';   -- a "yes" weeks later answers something else, never this (review 16 Nov 2026)
+  return jsonb_build_object(
+    'supplier_id', p_supplier,
+    'approved', coalesce(l.approval_status, '') = 'approved',
+    'closed', coalesce(l.permanently_closed, false),
+    'banned', coalesce(l.banned, false),
+    'licence_expiry', l.license_expiry,
+    'licence_in_date', l.license_expiry is null or l.license_expiry >= v_today,
+    'availability', case when v_away then a.state else 'available' end,
+    'away', v_away,
+    'back_on', case when v_away and a.state = 'busy' then a.busy_until end,
+    'strikes', coalesce(l.chat_strikes, 0),
+    'strike_limit', public.fn_matching_strike_limit(),
+    'paused_for_unanswered', coalesce(l.chat_strikes, 0) >= public.fn_matching_strike_limit(),
+    'matchable', public.fn_is_matchable(l.verified, l.banned, l.matching_blocked, l.approval_status, l.permanently_closed, l.chat_strikes) and not v_away,
+    'trades', to_jsonb(coalesce(v_trades, '{}'::text[])),
+    'services', to_jsonb(coalesce(v_services, '{}'::text[])),
+    'open_correction', v_open,
+    'contact_details_removed', public.fn_supplier_contact_removals(p_supplier));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_loss_reasons_due(p_limit integer DEFAULT 10)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with ended as (
+    select i.id, i.rfq_no, i.status, i.hired_supplier_id, i.lost_reason, i.category,
+           (select t.supplier_id from public.transactions t where t.inquiry_id = i.id and t.revealed_at is not null order by t.revealed_at desc limit 1) as revealed_supplier,
+           (select max(t.revealed_at) from public.transactions t where t.inquiry_id = i.id and t.revealed_at is not null) as last_reveal
+      from public.inquiries i
+     where i.status in ('completed', 'closed', 'cancelled', 'expired', 'lost', 'revealed')
+       and i.created_at > now() - interval '180 days'),
+  pairs as (
+    select e.*, q.supplier_id,
+           (select jsonb_build_object('ex_vat', q2.price_ex_vat, 'lead_time', q2.lead_time, 'exclusions', left(q2.exclusions, 400), 'submittable', q2.submittable)
+              from public.quotes q2 where q2.inquiry_id = e.id and q2.supplier_id = q.supplier_id and q2.status not in ('draft', 'withdrawn')
+             order by q2.price_ex_vat nulls last limit 1) as mine,
+           coalesce(e.hired_supplier_id, e.revealed_supplier) as chosen_supplier
+      from ended e
+      join (select distinct inquiry_id, supplier_id from public.quotes where status not in ('draft', 'withdrawn')) q on q.inquiry_id = e.id
+     where not exists (select 1 from public.supplier_loss_reason r where r.inquiry_id = e.id and r.supplier_id = q.supplier_id)
+       and q.supplier_id is distinct from e.hired_supplier_id
+       and not exists (select 1 from public.transactions t where t.inquiry_id = e.id and t.supplier_id = q.supplier_id and t.revealed_at is not null)
+       and (e.status <> 'revealed' or e.last_reveal < now() - make_interval(days => public.fn_seat_clock_policy('loss_reason_after_reveal_days', 7)::int)))
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'inquiry_id', p.id, 'supplier_id', p.supplier_id, 'ref', 'RFQ-' || p.rfq_no, 'trade', p.category, 'status', p.status,
+           'outcome', case when p.hired_supplier_id is not null then 'hired_other' when p.revealed_supplier is not null then 'revealed_other'
+                           when p.lost_reason like 'no_exact_spec%' then 'no_exact_spec' else 'no_award' end,
+           'decision_reason', (select d.reason from public.inquiry_decision_reason d where d.inquiry_id = p.id),
+           'mine', p.mine,
+           'chosen', (select jsonb_build_object('ex_vat', c.price_ex_vat, 'lead_time', c.lead_time, 'exclusions', left(c.exclusions, 400), 'submittable', c.submittable)
+                        from public.quotes c where c.inquiry_id = p.id and c.supplier_id = p.chosen_supplier and c.status not in ('draft', 'withdrawn')
+                       order by (c.status = 'accepted') desc, c.price_ex_vat nulls last limit 1),
+           'chosen_name', (select l.company_name from public.leads l where l.id = p.chosen_supplier))), '[]'::jsonb)
+    from (select * from pairs order by id limit greatest(1, least(coalesce(p_limit, 10), 50))) p;
 $function$
 
 
@@ -9848,7 +12574,10 @@ CREATE OR REPLACE FUNCTION public.fn_supplier_mandatory_six(p leads)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   select array_remove(array[
-    case when coalesce(btrim(p.company_name), '') = '' then 'reg_name' end,
+    -- ruling 1672: the name is read from the trade licence, so with no licence on file the licence is what is missing
+    case when coalesce(btrim(p.company_name), '') = ''
+              and exists (select 1 from storage.objects o where o.bucket_id = 'supplier-docs' and o.name = p.license_doc_path)
+         then 'reg_name' end,
     case when not (coalesce(p.owner_phone_verified, false)
                    and regexp_replace(coalesce(nullif(btrim(p.phone), ''), p.phone_e164, ''), '[^0-9]', '', 'g') ~ '^9715[0-9]{8}$')
          then 'reg_mobile' end,
@@ -9915,10 +12644,15 @@ AS $function$
     where (d.trades is not null and d.trades && mine.trades)
        or (d.category is not null and (d.category = any (mine.trades) or public.fn_norm_trades(d.category) && mine.trades))
   ),
+  -- THE MARKET PRICE IS OTHER SUPPLIERS' SUBMITTED QUOTES ONLY (19 Nov 2026, sales_engineer; founder rulings 1683, 1686):
+  -- the asking supplier's own quotes are left out, and so are drafts and withdrawn quotes. With no floor, a cell of two
+  -- quotes sent "low" and "high", which were the two companies' exact prices.
   priced as (
-    select q.quote_amount amt
+    select q.quote_amount amt, q.supplier_id
     from public.quotes q join demand_mine d on d.id = q.inquiry_id, flag
     where (coalesce(q.source, '') = 'qd_demo_fixture') = flag.is_demo
+      and q.supplier_id is distinct from p_lead_id
+      and q.status in ('submitted', 'revealed')
       and q.quote_amount is not null and q.quote_amount > 0
   ),
   figures as (
@@ -9973,26 +12707,35 @@ AS $function$
                 'basis', 'enquiries over the last 28 days, grouped by category',
                 'population', (select count(*) from demand_all))
          end) as topcat_obj,
+      -- AT LEAST 5 QUOTES FROM AT LEAST 3 OTHER COMPANIES, OR NO PRICE. No low, no high and no mean leave this routine:
+      -- the lowest and the highest are each one company's quote, and a mean over a known few is one subtraction from one.
+      -- What leaves is the median and the middle half, each on a step of half an order of magnitude of the median (AED 100
+      -- at the least): median to the nearest step, p25 down to a step, p75 up to one. With 5 quotes p25, the median and
+      -- p75 ARE the 2nd, 3rd and 4th quotes, so unrounded they would be three companies' prices.
       (with s as (
-         select count(*) n, round(avg(amt)) mean,
-                round(percentile_cont(0.5)  within group (order by amt)) mid,
-                round(percentile_cont(0.25) within group (order by amt)) lo,
-                round(percentile_cont(0.75) within group (order by amt)) hi,
-                min(amt) lowest, max(amt) highest
-         from priced)
-       select case when s.n = 0
+         select count(*) n, count(distinct supplier_id) n_sup,
+                percentile_cont(0.5)  within group (order by amt)::numeric mid,
+                percentile_cont(0.25) within group (order by amt)::numeric q1,
+                percentile_cont(0.75) within group (order by amt)::numeric q3
+         from priced),
+       r as (select s.*, case when s.mid > 0 then round(greatest(100, power(10, floor(log(s.mid)))::numeric / 2)) end step from s)
+       select case when r.n < 5 or r.n_sup < 3
          then jsonb_build_object(
                 'available', false, 'value', null, 'currency', 'AED',
-                'basis', 'quotes on enquiries in your category',
-                'population', 0,
-                'note', 'nothing in your category has been priced, so there is no market price')
+                'basis', 'other suppliers'' submitted quotes on enquiries in your category over the last 28 days',
+                'population', r.n, 'suppliers', r.n_sup, 'min_quotes', 5, 'min_suppliers', 3,
+                'note', case when r.n = 0
+                        then 'nothing in your category has been priced by another supplier, so there is no market price'
+                        else 'not enough quotes from other suppliers yet: a market price needs at least 5 quotes from 3 suppliers, '
+                             || 'so that no single competitor''s price can be read from it' end)
          else jsonb_build_object(
                 'available', true, 'currency', 'AED',
-                'value', s.mean, 'median', s.mid, 'p25', s.lo, 'p75', s.hi,
-                'low', s.lowest, 'high', s.highest,
-                'basis', 'quotes on enquiries in your category over the last 28 days',
-                'population', s.n)
-         end from s) as money_obj
+                'value', round(round(r.mid / r.step) * r.step), 'median', round(round(r.mid / r.step) * r.step),
+                'p25', round(floor(r.q1 / r.step) * r.step), 'p75', round(ceil(r.q3 / r.step) * r.step),
+                'rounded_to', r.step,
+                'basis', 'other suppliers'' submitted quotes on enquiries in your category over the last 28 days',
+                'population', r.n, 'suppliers', r.n_sup)
+         end from r) as money_obj
   )
   select jsonb_build_object(
     'lead_id', p_lead_id,
@@ -10044,6 +12787,241 @@ AS $function$
     'avg_market_price', (select money_obj  from figures)
   );
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_accept(p_email text, p_phone text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_e text := lower(btrim(coalesce(p_email, ''))); m public.supplier_member; v_scr jsonb; l record;
+begin
+  select * into m from public.supplier_member where email = v_e and status = 'invited' order by id limit 1 for update;
+  if not found then return jsonb_build_object('ok', false, 'code', 'no_invitation'); end if;
+  if exists (select 1 from public.leads x where lower(x.claimed_by) = v_e) then
+    return jsonb_build_object('ok', false, 'code', 'owns_a_company', 'error', 'This address already manages a company, so it cannot join another.');
+  end if;
+  update public.supplier_member set status = 'active', accepted_at = now(), email_verified_at = now(),
+         phone = coalesce(nullif(left(btrim(coalesce(p_phone, '')), 30), ''), phone)
+   where id = m.id;
+  v_scr := public.fn_supplier_member_screen(m.id);
+  if coalesce(v_scr->>'code', '') = 'refused' then return jsonb_build_object('ok', false, 'code', 'refused'); end if;
+  select claimed_by, company_name into l from public.leads where id = m.lead_id;
+  perform public.fn_sales_engineer_writes('supplier_team_joined', 'supplier', l.claimed_by, m.lead_id, null, null, null,
+    m.name || ' joined your company on QuotesDone',
+    m.name || ' (' || v_e || ') accepted your invitation and is now ' || case when m.role = 'estimator' then 'an estimator' else 'a viewer' end
+    || ' of ' || coalesce(l.company_name, 'your company') || ' on QuotesDone. You can remove him at any time in your portal (Settings, Team).',
+    null, null, '{}'::text[], 'supplier_team_joined:' || m.id);
+  return jsonb_build_object('ok', true, 'lead_id', m.lead_id, 'company_name', l.company_name, 'role', m.role,
+    'screening', not coalesce((v_scr->>'clear')::boolean, true));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_by_phone(p_phone text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object('lead_id', m.lead_id, 'email', m.email, 'name', m.name, 'role', m.role)
+    from public.supplier_member m
+   where m.status in ('active', 'screening') and m.phone_confirmed_at is not null and public.fn_supplier_member_counts(m.id)
+     and right(regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g'), 9) = right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9)
+     and length(right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9)) = 9
+     and coalesce(public.fn_phone_prefix(m.phone) = public.fn_phone_prefix(p_phone), true)
+   order by m.id limit 1;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_confirm_phone(p_phone text, p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_tail text := right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9); m record; v_sha text;
+begin
+  if length(v_tail) < 9 or coalesce(p_code, '') !~ '^[0-9]{6}$' then return jsonb_build_object('ok', false, 'code', 'no_code'); end if;
+  v_sha := encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+  select sm.id, sm.name, sm.role, sm.phone_code_sha, sm.phone_code_tries, le.company_name into m
+    from public.supplier_member sm join public.leads le on le.id = sm.lead_id
+   where sm.status in ('active', 'screening') and sm.phone_code_sha is not null and sm.phone_code_expires > now()
+     and right(regexp_replace(coalesce(sm.phone, ''), '[^0-9]', '', 'g'), 9) = v_tail
+     and coalesce(public.fn_phone_prefix(sm.phone) = public.fn_phone_prefix(p_phone), true)
+   order by sm.id limit 1;
+  if not found then return jsonb_build_object('ok', false, 'code', 'no_pending_code'); end if;
+  if m.phone_code_tries >= 5 then
+    update public.supplier_member set phone_code_sha = null where id = m.id;
+    return jsonb_build_object('ok', false, 'code', 'too_many_tries');
+  end if;
+  if m.phone_code_sha <> v_sha then
+    update public.supplier_member set phone_code_tries = phone_code_tries + 1 where id = m.id;
+    return jsonb_build_object('ok', false, 'code', 'wrong_code');
+  end if;
+  update public.supplier_member set phone_confirmed_at = now(), phone_code_sha = null, phone_code_expires = null where id = m.id;
+  return jsonb_build_object('ok', true, 'name', m.name, 'role', m.role, 'company_name', m.company_name);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_counts(p_member bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce((
+    select case
+             when m.status = 'active' then true
+             when m.status = 'screening' then not exists (
+               select 1 from public.supplier_screening_hit h
+                where h.member_id = m.id and h.status <> 'false_positive')
+             else false end
+      from public.supplier_member m where m.id = p_member), false);
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_invite(p_lead bigint, p_actor text, p_email text, p_role text, p_name text, p_phone text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; v_e text := lower(btrim(coalesce(p_email, ''))); v_name text := btrim(coalesce(p_name, '')); v_id bigint; v_scr jsonb;
+begin
+  select id, claimed_by, company_name, banned into l from public.leads where id = p_lead;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then
+    return jsonb_build_object('ok', false, 'code', 'owner_only', 'error', 'Only the company''s owner can add people.');
+  end if;
+  if coalesce(l.banned, false) or exists (select 1 from public.sanctions_ban b where b.lead_id = p_lead) then
+    return jsonb_build_object('ok', false, 'code', 'company_closed');
+  end if;
+  if p_role not in ('estimator', 'viewer') then return jsonb_build_object('ok', false, 'code', 'bad_role', 'error', 'Choose estimator or viewer.'); end if;
+  if v_e !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return jsonb_build_object('ok', false, 'code', 'bad_email', 'error', 'Enter the person''s e-mail address.'); end if;
+  if length(v_name) < 2 then return jsonb_build_object('ok', false, 'code', 'name_required', 'error', 'Enter the person''s full name as on his ID: every member is screened like the owner.'); end if;
+  if v_e = lower(l.claimed_by) then return jsonb_build_object('ok', false, 'code', 'is_owner', 'error', 'That is the owner''s own address.'); end if;
+  if exists (select 1 from public.leads x where lower(x.claimed_by) = v_e) then
+    return jsonb_build_object('ok', false, 'code', 'owns_a_company', 'error', 'That address already manages a company on QuotesDone. It cannot be added to a second one.');
+  end if;
+  if exists (select 1 from public.customers c where lower(c.email) = v_e) then
+    return jsonb_build_object('ok', false, 'code', 'is_customer', 'error', 'That address is a customer account on QuotesDone. Ask him to use his work address.');
+  end if;
+  if exists (select 1 from public.supplier_member m where m.email = v_e and m.status in ('invited', 'active', 'screening')) then
+    return jsonb_build_object('ok', false, 'code', 'already_member', 'error', 'That person is already a member of a company on QuotesDone.');
+  end if;
+  if (select count(*) from public.supplier_member m where m.lead_id = p_lead and m.status in ('invited', 'active', 'screening')) >= 10 then
+    return jsonb_build_object('ok', false, 'code', 'team_full', 'error', 'A company can have up to 10 members besides the owner.');
+  end if;
+  insert into public.supplier_member (lead_id, email, name, phone, role, invited_by)
+  values (p_lead, v_e, left(v_name, 120), nullif(left(btrim(coalesce(p_phone, '')), 30), ''), p_role, lower(btrim(p_actor)))
+  returning id into v_id;
+  v_scr := public.fn_supplier_member_screen(v_id);
+  if coalesce(v_scr->>'code', '') = 'refused' then
+    return jsonb_build_object('ok', false, 'code', 'refused', 'error', 'We cannot add this person automatically. Please write to management@quotesdone.com.');
+  end if;
+  perform public.fn_sales_engineer_writes('supplier_team_invitation', 'supplier', v_e, p_lead, null, null, null,
+    'You have been added to ' || coalesce(l.company_name, 'a company') || ' on QuotesDone',
+    'Hello ' || v_name || ',' || E'\n\n' || coalesce(l.company_name, 'Your company') || ' has added you to its QuotesDone account as '
+    || case when p_role = 'estimator' then 'an estimator: you can read its job requests and send quotations for it.'
+            else 'a viewer: you can read its job requests and quotations.' end
+    || E'\n\nTo accept, sign in at https://quotesdone.ae/supplier with this e-mail address (we send you a sign-in code), then press "Accept".'
+    || E'\nIf you do not know this company, ignore this e-mail: nothing happens until you accept.',
+    null, null, '{}'::text[], 'supplier_team_invitation:' || v_id);
+  return jsonb_build_object('ok', true, 'member_id', v_id, 'screening', not coalesce((v_scr->>'clear')::boolean, true));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_phone_code(p_email text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare m public.supplier_member; v_code text;
+begin
+  select * into m from public.supplier_member where email = lower(btrim(coalesce(p_email, ''))) and status in ('active', 'screening') order by id limit 1;
+  if not found or not public.fn_supplier_member_counts(m.id) then return jsonb_build_object('ok', false, 'code', 'not_a_member'); end if;
+  if length(regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g')) < 9 then return jsonb_build_object('ok', false, 'code', 'no_phone'); end if;
+  -- six digits from gen_random_uuid (a cryptographic source), never random()
+  v_code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint % 1000000))::text, 6, '0');
+  update public.supplier_member set phone_code_sha = encode(sha256(convert_to(v_code, 'UTF8')), 'hex'),
+         phone_code_expires = now() + interval '30 minutes', phone_code_tries = 0 where id = m.id;
+  return jsonb_build_object('ok', true, 'code_to_send', v_code, 'phone_tail', right(regexp_replace(m.phone, '[^0-9]', '', 'g'), 4), 'expires_in_min', 30);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_remove(p_lead bigint, p_actor text, p_email text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_e text := lower(btrim(coalesce(p_email, ''))); v_n int;
+begin
+  if not exists (select 1 from public.leads l where l.id = p_lead and lower(l.claimed_by) = lower(btrim(coalesce(p_actor, '')))) then
+    -- a member may leave on his own
+    if v_e <> lower(btrim(coalesce(p_actor, ''))) then return jsonb_build_object('ok', false, 'code', 'owner_only'); end if;
+  end if;
+  update public.supplier_member set status = 'removed', removed_at = now(), removed_by = lower(btrim(coalesce(p_actor, ''))),
+         phone_code_sha = null
+   where lead_id = p_lead and email = v_e and status in ('invited', 'active', 'screening');
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('ok', v_n > 0, 'code', case when v_n > 0 then null else 'not_a_member' end);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_member_screen(p_member bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare m public.supplier_member; v_new int := 0; v_hits int := 0; h record; v_title text; l record;
+begin
+  select * into m from public.supplier_member where id = p_member;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  if exists (select 1 from public.sanctions_ban b where lower(b.account_email) = m.email or lower(b.contact_email) = m.email) then
+    update public.supplier_member set status = 'removed', removed_at = now(), removed_by = 'sanctions_screen', screened_at = now(),
+           screen = jsonb_build_object('banned_address', true) where id = p_member;
+    return jsonb_build_object('ok', false, 'code', 'refused');
+  end if;
+  for h in
+    select e.id as entry_id, e.run_id, e.name, e.source, coalesce(e.reference, '') as reference, e.entry_type,
+           case when s.norm = e.name_norm then 'exact' else 'token_overlap' end as kind,
+           case when s.norm = e.name_norm then 1.0
+                else round(least(cardinality(s.toks), cardinality(e.tokens))::numeric / greatest(cardinality(s.toks), cardinality(e.tokens), 1), 2) end as score
+      from (select public.fn_screening_normalise(m.name) as norm, public.fn_screening_tokens(m.name) as toks) s
+      join public.screening_entry e
+        on e.run_id in (select distinct on (r.source) r.id from public.screening_run r order by r.source, r.fetched_at desc)
+       and ((s.norm = e.name_norm and length(s.norm) >= 6)
+         or (cardinality(s.toks) >= 2 and cardinality(e.tokens) >= 2 and e.tokens <@ s.toks))
+  loop
+    v_hits := v_hits + 1;
+    -- no conflict target: valid under the key of today (a second member on the same entry is then not recorded) and under the
+    -- widened key that includes member_id (the weekly screen file), where both are.
+    insert into public.supplier_screening_hit (run_id, lead_id, field, supplier_value, member_id, entry_id, entry_name, entry_source, entry_reference, entry_type, match_kind, score)
+    values (h.run_id, m.lead_id, 'member', m.name, m.id, h.entry_id, h.name, h.source, h.reference, h.entry_type, h.kind, h.score)
+    on conflict do nothing;
+    if found then v_new := v_new + 1; end if;
+  end loop;
+  update public.supplier_member set screened_at = now(), screen = jsonb_build_object('hits', v_hits, 'new', v_new),
+         -- review wave2joint: only a member who accepted is held; an invited one stays invited, and accepting re-screens him here
+         status = case when v_hits > 0 and status = 'active' then 'screening' else status end
+   where id = p_member;
+  if v_new > 0 then
+    select company_name into l from public.leads where id = m.lead_id;
+    v_title := 'Sanctions screening hit (team member): ' || coalesce(l.company_name, 'lead #' || m.lead_id) || ' — lead #' || m.lead_id;
+    if not exists (select 1 from public.org_tasks where title = v_title and status not in ('done', 'cancelled')) then
+      insert into public.org_tasks (dept_key, title, detail, status, tier, needs_founder, action_class, assigned_agent)
+      values (null, v_title,
+              'A person the company added as a team member matched a sanctions listing when he was added. Compare his name with the '
+              || 'listing and decide each hit with public.fn_supplier_screening_decide(<hit_id>, ''confirmed'' | ''false_positive'', ''ceo''). '
+              || 'He cannot act for the company until every hit is decided not to be him; the company is frozen like an owner hit.',
+              'assigned', 'supervised', false, 'compliance_check', 'ceo');
+    end if;
+  end if;
+  return jsonb_build_object('ok', true, 'hits', v_hits, 'clear', v_hits = 0);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_name_norm(p_name text)
@@ -10210,7 +13188,7 @@ AS $function$
   -- ONLY THE ENQUIRIES WE SENT THIS SUPPLIER (public.inquiry_matches is the answer to "what may this
   -- supplier quote for"; matching is exact trade or none).
   cand as (
-    select i.id, i.category, i.emirate, i.summary_masked as summary, i.scope_type, i.created_at, i.budget_masked as budget,
+    select i.id, i.rfq_no, i.category, i.emirate, i.summary_masked as summary, i.scope_type, i.created_at, i.budget_masked as budget,
            nullif(btrim(coalesce(i.raw_input_masked, '')), '') requirement,
            lower(coalesce(i.category, '')) cat
       from public.inquiries i
@@ -10257,11 +13235,12 @@ AS $function$
       select jsonb_agg(x order by x->>'fit_score' desc) from (
         select jsonb_build_object(
           'inquiry_id', r.id,
-          'project_title', coalesce(nullif(btrim(coalesce(public.fn_supplier_safe_text(r.id, r.summary), '')), ''), r.category, 'Untitled project'),
+          -- before a reveal: the trade and the emirate only, never the customer's sentence or his whole chat (13 Nov 2026)
+          'project_title', case when exists (select 1 from public.transactions t where t.inquiry_id = r.id and t.supplier_id = p_lead_id and t.revealed_at is not null) then coalesce(nullif(btrim(coalesce(r.summary, '')), ''), r.category, 'Untitled project') else upper(left(btrim(replace(replace(coalesce(r.category, 'general'), '_', ' '), '-', ' ')), 1)) || substr(btrim(replace(replace(coalesce(r.category, 'general'), '_', ' '), '-', ' ')), 2) || ' work' || coalesce(' in ' || r.emirate, '') || ' · Job ' || coalesce(r.rfq_no::text, upper(left(r.id::text, 8))) end,
           'category', r.category,
           'emirate', r.emirate,
-          'requirement', public.fn_supplier_safe_text(r.id, r.requirement),
-          'estimated_value', public.fn_supplier_safe_text(r.id, r.budget),
+          'requirement', case when exists (select 1 from public.transactions t where t.inquiry_id = r.id and t.supplier_id = p_lead_id and t.revealed_at is not null) then r.requirement end,
+          'estimated_value', case when exists (select 1 from public.transactions t where t.inquiry_id = r.id and t.supplier_id = p_lead_id and t.revealed_at is not null) then r.budget end,
           'fit_score', r.fit_score,
           'match_pct', r.fit_score,
           'reasons', jsonb_build_array(
@@ -10346,6 +13325,250 @@ begin
   where not (excluded.status = 'needs_reasoning' and r.status = 'reasoned');
   return jsonb_build_object('supplier_id', p_supplier_id, 'word', btrim(p_word), 'status', v_status);
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claim_decide(p_claim bigint, p_decision text, p_reasoning text, p_message text, p_decided_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c public.supplier_ownership_claim; l record; v_msg text := nullif(left(btrim(coalesce(p_message, '')), 1500), '');
+        v_why text := nullif(left(btrim(coalesce(p_reasoning, '')), 3000), ''); v_at timestamptz; v_cc text[];
+begin
+  if p_decision not in ('transfer', 'ask', 'refuse') then return jsonb_build_object('ok', false, 'code', 'bad_decision'); end if;
+  if v_why is null or v_msg is null then return jsonb_build_object('ok', false, 'code', 'reasons_required'); end if;
+  select * into c from public.supplier_ownership_claim where id = p_claim for update;
+  if not found or c.state <> 'open' then return jsonb_build_object('ok', false, 'code', 'not_open'); end if;
+  select id, claimed_by, email, company_name into l from public.leads where id = c.lead_id;
+  if p_decision = 'transfer' then
+    -- THE OWNER'S THREE DAYS: from the moment he was told, and never less than three days from now
+    v_at := greatest(c.opened_at, now()) + interval '3 days';
+    update public.supplier_ownership_claim set state = 'approved_waiting', decision = 'transfer', reasoning = v_why, message = v_msg,
+           decided_by = coalesce(p_decided_by, 'sales_engineer'), decided_at = now(), effective_at = v_at, updated_at = now() where id = c.id;
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_approved', 'supplier', c.claimant_email, c.lead_id, null, null, null,
+      'Your request to take over ' || coalesce(l.company_name, 'the company') || ' is approved',
+      v_msg || E'\n\nThe company passes to you on ' || to_char(v_at at time zone 'Asia/Dubai', 'DD Mon YYYY') || ' unless the owner keeps it before then.',
+      null, null, '{}'::text[], 'supplier_ownership_claim_approved:' || c.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+    v_cc := case when l.email is not null and lower(l.email) <> lower(l.claimed_by) then array[l.email] else '{}'::text[] end;
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_owner_notice', 'supplier', l.claimed_by, c.lead_id, null, null, null,
+      coalesce(l.company_name, 'Your company') || ' passes to ' || c.claimant_email || ' in three days',
+      'Our sales engineer has approved the request of ' || c.claimant_email || ', a member of ' || coalesce(l.company_name, 'your company')
+      || ', to become its owner, because you have left the company. It takes effect on ' || to_char(v_at at time zone 'Asia/Dubai', 'DD Mon YYYY')
+      || ' (in three days).' || E'\n\nIf you are still the owner, sign in and press "Keep ownership" (Settings, Team), or reply to this e-mail, before then.',
+      null, null, v_cc, 'supplier_ownership_claim_owner_final:' || c.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+  elsif p_decision = 'ask' then
+    update public.supplier_ownership_claim set state = 'waiting_claimant', decision = 'ask', reasoning = v_why, message = v_msg,
+           decided_by = coalesce(p_decided_by, 'sales_engineer'), decided_at = now(), updated_at = now() where id = c.id;
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_question', 'supplier', c.claimant_email, c.lead_id, null, null, null,
+      'One question about taking over ' || coalesce(l.company_name, 'the company'),
+      v_msg || E'\n\nReply to this e-mail, or answer in your portal (Settings, Team). Nothing changes until we have it.',
+      null, null, '{}'::text[], 'supplier_ownership_claim_question:' || c.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+  else
+    update public.supplier_ownership_claim set state = 'refused', decision = 'refuse', reasoning = v_why, message = v_msg,
+           decided_by = coalesce(p_decided_by, 'sales_engineer'), decided_at = now(), updated_at = now() where id = c.id;
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_refused', 'supplier', c.claimant_email, c.lead_id, null, null, null,
+      'Your request to take over ' || coalesce(l.company_name, 'the company') || ' on QuotesDone', v_msg,
+      null, null, '{}'::text[], 'supplier_ownership_claim_refused:' || c.id);
+  end if;
+  -- a refusal closes the task; a transfer keeps it open until the company passes or the owner keeps it
+  if p_decision = 'refuse' then
+    update public.agent_actions set status = 'done' where kind = 'supplier_ownership_claim' and target_id = 'supplier_ownership_claim:' || c.id
+       and status = 'pending';
+  end if;
+  return jsonb_build_object('ok', true, 'claim_id', c.id, 'decision', p_decision, 'effective_at', v_at);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claim_evidence(p_lead bigint, p_member bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object(
+    'company', (select jsonb_build_object('name', l.company_name, 'licence_legal_name', l.licence_legal_name, 'trade_licence_no', l.trade_license_no,
+                       'licence_authority', l.license_authority, 'licence_expiry', l.license_expiry, 'licence_on_file', l.license_doc_path is not null,
+                       'listed_email_domain', l.email_domain, 'approval_status', l.approval_status)
+                  from public.leads l where l.id = p_lead),
+    'owner', (select jsonb_build_object('email', l.claimed_by, 'name_we_hold', l.contact_name,
+                     'last_sign_in_at', (select max(u.last_sign_in_at) from auth.users u where lower(u.email) = lower(l.claimed_by)),
+                     'last_portal_change_at', l.portal_updated_at,
+                     'mail_bounced_90d', (select count(*) from public.notifications n where lower(n.to_email) = lower(l.claimed_by)
+                                           and n.created_at > now() - interval '90 days'
+                                           and (n.provider_status in ('undelivered', 'failed') or n.status in ('bounced', 'failed'))),
+                     'mail_delivered_90d', (select count(*) from public.notifications n where lower(n.to_email) = lower(l.claimed_by)
+                                             and n.created_at > now() - interval '90 days' and n.provider_status in ('delivered', 'read')),
+                     'quotes_sent_90d', (select count(*) from public.quotes q where q.supplier_id = l.id and q.created_at > now() - interval '90 days'))
+                from public.leads l where l.id = p_lead),
+    'claimant', (select jsonb_build_object('email', m.email, 'name', m.name, 'role', m.role, 'member_since', m.accepted_at,
+                        'email_domain', split_part(m.email, '@', 2), 'phone_confirmed', m.phone_confirmed_at is not null)
+                   from public.supplier_member m where m.id = p_member),
+    'members', coalesce((select jsonb_agg(jsonb_build_object('name', m.name, 'role', m.role, 'member_since', m.accepted_at,
+                                 'email_domain', split_part(m.email, '@', 2)) order by m.accepted_at)
+                           from public.supplier_member m where m.lead_id = p_lead and m.status in ('active', 'screening')), '[]'::jsonb),
+    'earlier_hand_overs', coalesce((select jsonb_agg(jsonb_build_object('from', t.from_email, 'to', t.to_email, 'at', coalesce(t.confirmed_at, t.created_at),
+                                           'confirmed', t.confirmed_at is not null) order by t.id)
+                                      from public.supplier_ownership_transfer t where t.lead_id = p_lead), '[]'::jsonb),
+    'earlier_claims', coalesce((select jsonb_agg(jsonb_build_object('by', c.claimant_email, 'state', c.state, 'decision', c.decision, 'at', c.opened_at) order by c.id)
+                                  from public.supplier_ownership_claim c where c.lead_id = p_lead and c.state in ('transferred', 'refused', 'objected')), '[]'::jsonb));
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claim_object(p_lead bigint, p_actor text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; c public.supplier_ownership_claim;
+begin
+  select id, claimed_by, company_name into l from public.leads where id = p_lead;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then return jsonb_build_object('ok', false, 'code', 'owner_only'); end if;
+  select * into c from public.supplier_ownership_claim where lead_id = p_lead and state in ('open', 'waiting_claimant', 'approved_waiting') for update;
+  if not found then return jsonb_build_object('ok', true, 'nothing_waiting', true); end if;
+  update public.supplier_ownership_claim set state = 'objected', objected_at = now(), updated_at = now() where id = c.id;
+  update public.agent_actions set status = 'done' where kind = 'supplier_ownership_claim' and target_id = 'supplier_ownership_claim:' || c.id and status = 'pending';
+  perform public.fn_sales_engineer_writes('supplier_ownership_claim_kept', 'supplier', c.claimant_email, p_lead, null, null, null,
+    'The owner keeps ' || coalesce(l.company_name, 'the company'),
+    'The owner of ' || coalesce(l.company_name, 'the company') || ' (' || l.claimed_by || ') has told us he is still the owner, so the company '
+    || 'stays his and nothing changed. Please speak to him; he can hand it to you himself in Settings, Team.',
+    null, null, '{}'::text[], 'supplier_ownership_claim_kept:' || c.id);
+  return jsonb_build_object('ok', true, 'claim_id', c.id, 'state', 'objected');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claim_open(p_lead bigint, p_actor text, p_reason text, p_channel text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_e text := lower(btrim(coalesce(p_actor, ''))); v_why text := nullif(left(btrim(coalesce(p_reason, '')), 1500), '');
+        l record; m record; c public.supplier_ownership_claim; v_id bigint; v_cc text[];
+begin
+  if p_channel not in ('portal', 'email', 'whatsapp') then return jsonb_build_object('ok', false, 'code', 'bad_channel'); end if;
+  select id, claimed_by, email, company_name into l from public.leads where id = p_lead;
+  if not found or l.claimed_by is null then return jsonb_build_object('ok', false, 'code', 'no_company'); end if;
+  if lower(l.claimed_by) = v_e then
+    return jsonb_build_object('ok', false, 'code', 'is_owner', 'error', 'You are the owner. To hand the company to a member, use Settings, Team, Hand over.');
+  end if;
+  select * into m from public.supplier_member where lead_id = p_lead and email = v_e and status in ('active', 'screening') order by id limit 1;
+  if not found or not public.fn_supplier_member_counts(m.id) then
+    return jsonb_build_object('ok', false, 'code', 'not_a_member', 'error', 'Only a member of this company can ask to take it over.');
+  end if;
+
+  select * into c from public.supplier_ownership_claim where lead_id = p_lead and state in ('open', 'waiting_claimant', 'approved_waiting') for update;
+  if found then
+    if c.state = 'approved_waiting' then
+      return jsonb_build_object('ok', true, 'already', true, 'claim_id', c.id, 'state', c.state, 'effective_at', c.effective_at);
+    end if;
+    -- his (or a colleague's) next word joins the same case; one we were waiting on is open again for the sales engineer
+    update public.supplier_ownership_claim
+       set reason = left(reason || E'\n[' || to_char(now() at time zone 'Asia/Dubai', 'DD Mon YYYY HH24:MI') || ', ' || m.name || '] '
+                         || coalesce(v_why, '(no new words)'), 6000),
+           state = 'open', evidence = public.fn_supplier_ownership_claim_evidence(p_lead, c.member_id), updated_at = now()
+     where id = c.id;
+    return jsonb_build_object('ok', true, 'already', true, 'claim_id', c.id, 'state', 'open');
+  end if;
+  if exists (select 1 from public.supplier_ownership_claim where lead_id = p_lead and state = 'objected' and objected_at > now() - interval '30 days') then return jsonb_build_object('ok', false, 'code', 'owner_kept_recently', 'error', 'The owner told us this month that he is still the owner, so nothing was opened. Please speak to him; he can hand the company to you himself in Settings, Team.'); end if;
+  if v_why is null then
+    return jsonb_build_object('ok', false, 'code', 'reason_required', 'error', 'Tell us what happened to the owner, in a sentence or two.');
+  end if;
+
+  insert into public.supplier_ownership_claim (lead_id, claimant_email, member_id, reason, channel, evidence)
+  values (p_lead, v_e, m.id, v_why, p_channel, public.fn_supplier_ownership_claim_evidence(p_lead, m.id))
+  returning id into v_id;
+
+  insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+  values ('sales_engineer', 'supplier_ownership_claim', 'pending', 'medium',
+          left('A member asks to take over ' || coalesce(l.company_name, 'supplier #' || p_lead) || ': the owner has left', 200),
+          'Read the evidence on the case and decide: transfer (after the owner''s three days), ask the member for proof, or refuse with the reason.',
+          jsonb_build_object('claim_id', v_id, 'supplier_id', p_lead, 'claimant', v_e, 'channel', p_channel),
+          'supplier_ownership_claim', 'supplier_ownership_claim:' || v_id);
+
+  perform public.fn_sales_engineer_writes('supplier_ownership_claim_received', 'supplier', v_e, p_lead, null, null, null,
+    'We have your request to take over ' || coalesce(l.company_name, 'your company') || ' on QuotesDone',
+    'We received your request to become the owner of ' || coalesce(l.company_name, 'your company') || ' on QuotesDone, because the owner ('
+    || l.claimed_by || ') has left.' || E'\n\nOur sales engineer reads the company''s record and decides within two working days. He may ask you '
+    || 'for proof, for example the current trade licence page that names the manager. We have also told the owner at the addresses we hold: '
+    || 'if he is still with the company he can keep it. Nothing changes until then.',
+    null, null, '{}'::text[], 'supplier_ownership_claim_received:' || v_id);
+  v_cc := case when l.email is not null and lower(l.email) <> lower(l.claimed_by) then array[l.email] else '{}'::text[] end;
+  perform public.fn_sales_engineer_writes('supplier_ownership_claim_owner_notice', 'supplier', l.claimed_by, p_lead, null, null, null,
+    'A member asks to take over ' || coalesce(l.company_name, 'your company') || ' on QuotesDone',
+    m.name || ' (' || v_e || '), a member of ' || coalesce(l.company_name, 'your company') || ' on QuotesDone, tells us that you have left the '
+    || 'company and asks to become its owner.' || E'\n\nIf you are still the owner, sign in and press "Keep ownership" (Settings, Team), or '
+    || 'reply to this e-mail. Nothing changes while our sales engineer looks into it, and if he approves, the hand-over still waits three days for you.',
+    null, null, v_cc, 'supplier_ownership_claim_owner_notice:' || v_id);
+  return jsonb_build_object('ok', true, 'claim_id', v_id, 'state', 'open');
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claims_complete()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c record; v_n int := 0; v_skipped int := 0; v_from text;
+begin
+  for c in select x.*, l.claimed_by as owner_email, l.company_name from public.supplier_ownership_claim x join public.leads l on l.id = x.lead_id
+            where x.state = 'approved_waiting' and x.effective_at <= now() order by x.id for update of x, l loop
+    -- the member must still count (not removed, not held by the screen) when the day comes
+    if not exists (select 1 from public.supplier_member m where m.id = c.member_id and m.status in ('active', 'screening'))
+       or not public.fn_supplier_member_counts(c.member_id) then
+      update public.supplier_ownership_claim set state = 'refused', reasoning = coalesce(reasoning, '') || E'\n[system] the member no longer counts on the day',
+             updated_at = now() where id = c.id;
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+    -- REVIEW W3PEOPLE: exact facts the owner has not left, read on the day: the owner changed since the case opened (a hand-over in
+    -- the three days), or the owner signed in after the decision. The case goes back to the sales engineer with the fact; nothing moves.
+    if lower(coalesce(c.owner_email, '')) <> lower(coalesce(c.evidence -> 'owner' ->> 'email', c.owner_email))
+       or exists (select 1 from auth.users u where lower(u.email) = lower(c.owner_email) and u.last_sign_in_at > c.decided_at) then
+      update public.supplier_ownership_claim set state = 'open', decision = null, effective_at = null, updated_at = now(),
+             evidence = public.fn_supplier_ownership_claim_evidence(c.lead_id, c.member_id),
+             reason = left(reason || E'\n[system] on the day: the owner changed, or signed in after the decision; nothing moved', 6000)
+       where id = c.id;
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+    v_from := lower(c.owner_email);
+    update public.supplier_member set status = 'became_owner', removed_at = now(), removed_by = 'ownership_claim' where id = c.member_id;
+    -- the old owner's channels stop speaking as the owner, exactly as fn_supplier_transfer_confirm; he LEFT, so he is not kept
+    update public.leads set claimed_by = c.claimant_email, owner_email_verified = true, portal_updated_at = now(),
+           email = case when lower(coalesce(email, '')) = v_from then c.claimant_email else email end,
+           whatsapp_opt = 'none', whatsapp_phone = null, whatsapp_verified_at = null
+     where id = c.lead_id;
+    update public.supplier_ownership_claim set state = 'transferred', completed_at = now(), updated_at = now() where id = c.id;
+    update public.agent_actions set status = 'done' where kind = 'supplier_ownership_claim' and target_id = 'supplier_ownership_claim:' || c.id and status = 'pending';
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_done', 'supplier', c.claimant_email, c.lead_id, null, null, null,
+      'You are now the owner of ' || coalesce(c.company_name, 'your company') || ' on QuotesDone',
+      'You are now the owner of ' || coalesce(c.company_name, 'your company') || ' on QuotesDone. You sign its quotations and manage its team '
+      || 'and account. Please set the company''s WhatsApp number in Settings, and check its details and trade licence.',
+      null, null, '{}'::text[], 'supplier_ownership_claim_done:' || c.id);
+    perform public.fn_sales_engineer_writes('supplier_ownership_claim_done', 'supplier', v_from, c.lead_id, null, null, null,
+      coalesce(c.company_name, 'The company') || ' now has a new owner on QuotesDone',
+      'As we wrote three days ago, ' || coalesce(c.company_name, 'the company') || ' on QuotesDone now belongs to ' || c.claimant_email
+      || ', because you have left it. If this is wrong, reply to this e-mail and our sales engineer will look into it.',
+      null, null, '{}'::text[], 'supplier_ownership_claim_done_old:' || c.id);
+    v_n := v_n + 1;
+  end loop;
+  return jsonb_build_object('transferred', v_n, 'member_no_longer_counts', v_skipped);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_ownership_claims_due(p_limit integer DEFAULT 5)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(jsonb_agg(jsonb_build_object('claim_id', c.id, 'supplier_id', c.lead_id, 'opened_at', c.opened_at, 'channel', c.channel,
+                    'his_words', c.reason, 'evidence', public.fn_supplier_ownership_claim_evidence(c.lead_id, c.member_id)) order by c.opened_at), '[]'::jsonb)
+    from (select * from public.supplier_ownership_claim where state = 'open' order by opened_at limit greatest(1, least(coalesce(p_limit, 5), 20))) c;
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_portfolio_gaps(p_lead_id bigint)
@@ -11109,6 +14332,41 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_referral_link(p_lead bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; v_code text; v_try int := 0;
+begin
+  select id, company_name, approval_status, coalesce(permanently_closed, false) as closed into l from public.leads where id = p_lead;
+  if not found then return jsonb_build_object('ok', false, 'code', 'no_company'); end if;
+  if coalesce(l.approval_status, '') <> 'approved' or l.closed
+     or exists (select 1 from public.sanctions_ban b where b.lead_id = p_lead) then
+    return jsonb_build_object('ok', false, 'code', 'not_approved',
+      'why', 'A referral link is given once the company is approved on QuotesDone.');
+  end if;
+  select code into v_code from public.supplier_referral_code where lead_id = p_lead;
+  while v_code is null and v_try < 5 loop
+    v_try := v_try + 1;
+    insert into public.supplier_referral_code (lead_id, code)
+    values (p_lead, 'qd' || substr(md5(gen_random_uuid()::text), 1, 10))
+    on conflict do nothing
+    returning code into v_code;
+    if v_code is null then select code into v_code from public.supplier_referral_code where lead_id = p_lead; end if;
+  end loop;
+  if v_code is null then return jsonb_build_object('ok', false, 'code', 'unavailable'); end if;
+  return jsonb_build_object('ok', true, 'referral_code', v_code,
+    'url', 'https://quotesdone.com/en/supplier?utm_source=referral&utm_medium=supplier&utm_content=' || v_code,
+    'registered', (select count(*) from public.supplier_referral r where r.referrer_lead_id = p_lead),
+    'approved', (select count(*) from public.supplier_referral r join public.leads x on x.id = r.referred_lead_id
+                  where r.referrer_lead_id = p_lead and x.approval_status = 'approved'),
+    'how', 'Send this link to companies you know in your trade. When one registers through it we record that you referred it. '
+        || 'Registration is free; nobody pays to rank higher or for more requests.');
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_registration_reminder_compose(p leads, p_stage text, p_step integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -11292,6 +14550,36 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_registrations_held(p_at timestamp with time zone DEFAULT now())
+ RETURNS SETOF bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select l.id from public.leads l
+   where l.registration_submitted_at is not null and l.registration_submitted_at < p_at - interval '2 days'
+     and coalesce(l.approval_status, '') not in ('approved', 'rejected')
+     and (coalesce(l.is_demo, false) or coalesce(l.company_name, '') ilike 'ZZ DEMO%' or public.fn_is_demo_email(coalesce(l.email, ''))) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+     and not coalesce(l.banned, false)
+   order by l.registration_submitted_at
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_registrations_stuck(p_at timestamp with time zone DEFAULT now())
+ RETURNS SETOF bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select l.id from public.leads l
+   where (l.owner_email_verified or coalesce(l.claimed, false)) and l.registration_submitted_at is null
+     and coalesce(l.portal_updated_at, l.invite_clicked_at) < p_at - interval '3 days'
+     and (coalesce(l.is_demo, false) or coalesce(l.company_name, '') ilike 'ZZ DEMO%' or public.fn_is_demo_email(coalesce(l.email, ''))) = (coalesce(current_setting('qd.duty_fixtures', true), '') = 'on')
+     and not coalesce(l.banned, false)
+   order by coalesce(l.portal_updated_at, l.invite_clicked_at)
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_reminder_is_open(p_stage text)
  RETURNS boolean
  LANGUAGE sql
@@ -11306,6 +14594,32 @@ AS $function$
                                where f.detector_key = 'deliverability:supplier_invite' and f.status = 'open' and f.state = 'paused'
                                  and f.evidence->>'paused_by' <> 'invite_same_day_brake')))
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_reopen_account(p_lead bigint, p_actor text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c public.supplier_account_closure; l record;
+begin
+  select id, claimed_by, company_name into l from public.leads where id = p_lead for update;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then return jsonb_build_object('ok', false, 'code', 'owner_only'); end if;
+  if exists (select 1 from public.sanctions_ban b where b.lead_id = p_lead) then return jsonb_build_object('ok', false, 'code', 'company_closed'); end if;
+  select * into c from public.supplier_account_closure where lead_id = p_lead and state = 'closed' order by id desc limit 1 for update;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_closed'); end if;
+  update public.leads set permanently_closed = coalesce((c.prior->>'permanently_closed')::boolean, false), portal_updated_at = now() where id = p_lead;
+  perform public.fn_supplier_set_availability(p_lead, 'available', null, 'account_reopened');
+  update public.supplier_account_closure set state = 'reopened', reopened_at = now() where id = c.id;
+  if c.pdpl_request is not null then
+    update public.pdpl_requests set status = 'cancelled', cancelled_at = now() where id = c.pdpl_request and status = 'deferred';
+  end if;
+  perform public.fn_sales_engineer_writes('supplier_account_reopened', 'supplier', l.claimed_by, p_lead, null, null, null,
+    'Your QuotesDone account is open again', 'Welcome back. ' || coalesce(l.company_name, 'Your company') || ' receives job requests in its trades again. Quotations withdrawn when the account closed stay withdrawn.',
+    null, null, '{}'::text[], 'supplier_account_reopened:' || c.id);
+  return jsonb_build_object('ok', true);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_reply_answer(p_intent text, p_link text)
@@ -11325,6 +14639,23 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_reply_due_by(p_received timestamp with time zone)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v timestamp := p_received at time zone 'Asia/Dubai'; d date := v::date;
+begin
+  if public.fn_is_working_day(d) and extract(hour from v) < 15 then
+    return (d + time '17:00') at time zone 'Asia/Dubai';
+  end if;
+  d := d + 1;
+  while not public.fn_is_working_day(d) loop d := d + 1; end loop;
+  return (d + time '12:00') at time zone 'Asia/Dubai';
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_reply_intent(p_text text)
  RETURNS text
  LANGUAGE sql
@@ -11339,6 +14670,64 @@ AS $function$
     when coalesce(p_text, '') ~* '(\mlater\M|\mnot now\M|\mnot yet\M|\mnext (week|month|year)\M|\mafter (eid|ramadan|the holidays?)\M|\mbusy\M|\mfew (days|weeks|months)\M|\msome other time\M)' then 'later'
     else 'interested' end
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_reply_kind(p_text text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select case
+    when i <> 'interested' then i
+    -- a question: a question mark, or a line that opens like one ("how do we", "what is", "can you", "is there")
+    when coalesce(p_text, '') ~ '\?' or coalesce(p_text, '') ~* '(^|\n)\s*(how|what|which|when|where|who|why|is|are|do|does|can|could|would|will|should)\M'
+      then 'question'
+    else 'interested' end
+    from (select public.fn_supplier_reply_intent(p_text) as i) x
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_request_reached_him(p_supplier bigint, p_inquiry uuid, p_sent_at timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_claimed text; v_notices int; v_delivered int; v_undelivered int; v_read int; v_opened int; v_login timestamptz; v_accepted int;
+begin
+  select lower(btrim(coalesce(l.claimed_by, ''))) into v_claimed from public.leads l where l.id = p_supplier;
+  select count(*),
+         count(*) filter (where n.provider_status in ('delivered', 'read')),
+         count(*) filter (where n.provider_status in ('undelivered', 'failed') or n.status in ('failed', 'suppressed', 'bounced')),
+         count(*) filter (where n.provider_status = 'read'),
+         -- accepted by the provider 3+ days ago with no bounce since: an RFQ e-mail is never open-tracked (send_outbox/open_tracking.ts
+         -- OPEN_TRACKED_TYPES) and most WhatsApp read receipts are off, so "seen" alone would almost never be known (review 16 Nov 2026)
+         count(*) filter (where n.status = 'sent' and coalesce(n.sent_at, n.created_at) <= now() - interval '3 days'
+                            and coalesce(n.provider_status, '') not in ('undelivered', 'failed', 'bounced', 'complained'))
+    into v_notices, v_delivered, v_undelivered, v_read, v_accepted
+    from public.notifications n
+   where n.lead_id = p_supplier and n.inquiry_id = p_inquiry and coalesce(n.to_role, 'supplier') = 'supplier';
+  select count(*) into v_opened
+    from public.email_open_event e join public.notifications n on n.id = e.notification_id
+   where n.lead_id = p_supplier and n.inquiry_id = p_inquiry and coalesce(e.classification, 'unknown') <> 'machine_prefetch';
+  if v_claimed <> '' then
+    select max(u.last_sign_in_at) into v_login from auth.users u where lower(u.email) = v_claimed;
+  end if;
+  return jsonb_build_object(
+    'seen', v_read > 0 or v_opened > 0 or (v_login is not null and v_login >= p_sent_at),
+    -- REACHED HIM: seen, or delivered and not bounced. Only a request never sent or not delivered is not his silence.
+    'counts', v_read > 0 or v_opened > 0 or (v_login is not null and v_login >= p_sent_at) or v_delivered > 0 or v_accepted > 0,
+    'delivered', v_delivered > 0,
+    'undelivered', v_notices > 0 and v_undelivered = v_notices,
+    'notices', v_notices, 'opened', v_opened, 'read_on_whatsapp', v_read,
+    'portal_sign_in_after_send', v_login is not null and v_login >= p_sent_at,
+    'why', case when v_read > 0 or v_opened > 0 or (v_login is not null and v_login >= p_sent_at) then 'seen'
+                when v_notices = 0 then 'never_sent'
+                when v_undelivered = v_notices then 'not_delivered'
+                else 'delivered_not_seen' end);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_safe_text(p_inquiry uuid, p_text text)
@@ -11387,13 +14776,13 @@ AS $function$
 declare
   v_reh boolean := p_rehearsal_tag is not null;
   v_suppliers int := 0; v_entries int := 0; v_new int := 0; v_leads_hit int := 0; v_open int := 0;
-  v_sources text; r record; h record; v_task bigint; v_hold bigint; v_title text; v_hold_title text; v_hits text;
+  v_sources text; r record; h record; v_task bigint; v_hold bigint; v_title text; v_hold_title text; v_hits text; v_cust jsonb;
 begin
   select string_agg(distinct source || ' (' || entries || ' entries, fetched ' || to_char(fetched_at, 'DD Mon YYYY HH24:MI') || ' UTC, sha256 ' || left(coalesce(sha256, '?'), 12) || ')', '; ')
     into v_sources from public.screening_run where id = any(p_run_ids);
 
   create temp table tmp_screen_sup on commit drop as
-    select l.id, f.field, f.val, public.fn_screening_normalise(f.val) as norm, public.fn_screening_tokens(f.val) as toks
+    select l.id, f.field, f.val, null::bigint as member_id, public.fn_screening_normalise(f.val) as norm, public.fn_screening_tokens(f.val) as toks
       from public.leads l
       cross join lateral (values ('legal_name', l.company_name), ('licence_name', l.name_corrected_from),
                                  ('owner', l.signatory_name), ('contact', l.contact_name),
@@ -11401,12 +14790,21 @@ begin
      where (l.lifecycle_stage = 'registered' or l.approval_status = 'approved')
        and case when v_reh then l.company_name like 'ZZ DEMO — %'
                 else coalesce(l.company_name, '') not like 'ZZ DEMO — %' and coalesce(l.email, '') not ilike '%@example.invalid' end
-       and nullif(btrim(coalesce(f.val, '')), '') is not null;
+       and nullif(btrim(coalesce(f.val, '')), '') is not null
+    -- 16 Nov 2026 (review supplierw2): a company's MEMBERS are screened every week by the owner's rule, not only when added
+    -- (fn_supplier_member_screen). A hit is field 'member', the value his name and member_id him, as fn_supplier_member_counts reads it.
+    union all
+    select m.lead_id, 'member', m.name, m.id, public.fn_screening_normalise(m.name), public.fn_screening_tokens(m.name)
+      from public.supplier_member m join public.leads l on l.id = m.lead_id
+     where m.status in ('invited', 'active', 'screening')
+       and case when v_reh then l.company_name like 'ZZ DEMO — %'
+                else coalesce(l.company_name, '') not like 'ZZ DEMO — %' and m.email not ilike '%@example.invalid' end
+       and nullif(btrim(coalesce(m.name, '')), '') is not null;
   select count(distinct id) into v_suppliers from tmp_screen_sup;
   select count(*) into v_entries from public.screening_entry where run_id = any(p_run_ids);
 
   for h in
-    select s.id as lead_id, s.field, s.val, e.id as entry_id, e.run_id, e.name, e.source, coalesce(e.reference, '') as reference, e.entry_type,
+    select s.id as lead_id, s.field, s.val, s.member_id, e.id as entry_id, e.run_id, e.name, e.source, coalesce(e.reference, '') as reference, e.entry_type,
            case when s.field = 'email_domain' or s.norm = e.name_norm then 'exact' else 'token_overlap' end as kind,
            case when s.field = 'email_domain' or s.norm = e.name_norm then 1.0
                 else round(least(cardinality(s.toks), cardinality(e.tokens))::numeric / greatest(cardinality(s.toks), cardinality(e.tokens), 1), 2) end as score
@@ -11414,15 +14812,25 @@ begin
       join public.screening_entry e
         on e.run_id = any(p_run_ids)
        and ((s.field <> 'email_domain' and s.norm = e.name_norm and length(s.norm) >= 6)
-         or (s.field <> 'email_domain' and cardinality(s.toks) >= 2 and cardinality(e.tokens) >= 2
+         -- a company name matches by shared tokens either way (a listed firm inside a longer trade name, or the reverse)
+         or (s.field in ('legal_name', 'licence_name') and cardinality(s.toks) >= 2 and cardinality(e.tokens) >= 2
              and (s.toks <@ e.tokens or e.tokens <@ s.toks))
+         -- a PERSON (owner, contact) matches as a customer does: exact, or every word of the listing in his name. An open hit
+         -- now freezes matching, and an owner's two common names inside a four-part listing is not a match (the customer
+         -- measurement of 16 Nov: 61 of 64 hits on 22 common names were that direction; the same names, the same list, 3 hits
+         -- left). SELECT 16 Nov: 2 live owner/contact values on registered suppliers, 0 hits under either rule (4,378 entries).
+         or (s.field in ('owner', 'contact', 'member') and cardinality(s.toks) >= 2 and cardinality(e.tokens) >= 2 and e.tokens <@ s.toks)
          or (s.field = 'email_domain' and length(s.norm) >= 6 and replace(e.name_norm, ' ', '') = s.norm))
   loop
-    insert into public.supplier_screening_hit (run_id, lead_id, field, supplier_value, entry_id, entry_name, entry_source, entry_reference, entry_type, match_kind, score)
-    values (h.run_id, h.lead_id, h.field, h.val, h.entry_id, h.name, h.source, h.reference, h.entry_type, h.kind, h.score)
-    on conflict (lead_id, entry_source, entry_reference, field) do nothing;
+    insert into public.supplier_screening_hit (run_id, lead_id, field, supplier_value, member_id, entry_id, entry_name, entry_source, entry_reference, entry_type, match_kind, score)
+    values (h.run_id, h.lead_id, h.field, h.val, h.member_id, h.entry_id, h.name, h.source, h.reference, h.entry_type, h.kind, h.score)
+    on conflict (lead_id, entry_source, entry_reference, field, member_id) do nothing;
     if found then v_new := v_new + 1; end if;
   end loop;
+  -- a member with an open hit stops acting for the company until a person decides (fn_supplier_member_counts reads 'screening')
+  update public.supplier_member m set status = 'screening', screened_at = now()
+   where m.status = 'active'   -- review wave2joint: an invited one stays invited (else, once cleared, he acts without accepting)
+     and exists (select 1 from public.supplier_screening_hit sh where sh.member_id = m.id and sh.status = 'open');
 
   -- THE TEAM UPDATE, ON SEATS THAT EXIST (18 Sep 2026). One DECISION task on the ceo, because a confirmed
   -- hit removes a supplier and every approval in this company is the CEO's; one HOLD on the sales_engineer,
@@ -11470,18 +14878,50 @@ begin
        -- SANCTIONS_EVIDENCE_KEPT (18 Sep 2026): an entry a hit cites is evidence, not a stale copy of
        -- the list. Kept here, and a00_entry_cited_is_kept refuses it for every other caller.
        and not exists (select 1 from public.supplier_screening_hit sh
-                        where sh.entry_id = e.id or (sh.entry_source = e.source and sh.entry_reference = e.reference));
+                        where sh.entry_id = e.id or (sh.entry_source = e.source and sh.entry_reference = e.reference))
+       -- 16 Nov 2026: an entry a CUSTOMER hit cites is the same kind of evidence.
+       and not exists (select 1 from public.customer_screening_hit ch
+                        where ch.entry_id = e.id or (ch.entry_source = e.source and ch.entry_reference = e.reference));
   end if;
+
+  -- THE CUSTOMERS, AT THE SAME POINT (16 Nov 2026, FAILURES item 3): every caller of this screen (the weekly fetch, the
+  -- accountant's daily re-screen) screens the buyers too, against the same runs. Their hits wait for the same CEO reasoning.
+  v_cust := public.fn_customer_sanctions_screen(p_run_ids, p_rehearsal_tag);
 
   select count(*) into v_open from public.supplier_screening_hit where status = 'open';
   insert into public.agent_runs (agent, status, counts, note, started_at, finished_at)
   values ('supplier_sanctions_screen', 'ok',
           jsonb_build_object('suppliers', v_suppliers, 'entries', v_entries, 'hits_new', v_new, 'leads_hit', v_leads_hit, 'hits_open', v_open,
-                             'runs', to_jsonb(p_run_ids), 'rehearsal', v_reh),
+                             'runs', to_jsonb(p_run_ids), 'rehearsal', v_reh, 'customers', v_cust),
           'Sanctions screening: ' || v_suppliers || ' registered supplier(s) screened against ' || v_entries || ' list entries (' || coalesce(v_sources, 'no run') || '): '
           || v_new || ' new hit(s) on ' || v_leads_hit || ' supplier(s); ' || v_open || ' open. A hit opens ONE decision task on the ceo and ONE hold on the sales_engineer; nobody is removed automatically.'
           || case when v_reh then ' [rehearsal ' || p_rehearsal_tag || ']' else '' end, now(), now());
-  return jsonb_build_object('suppliers', v_suppliers, 'entries', v_entries, 'hits_new', v_new, 'leads_hit', v_leads_hit, 'hits_open', v_open, 'sources', v_sources);
+  return jsonb_build_object('suppliers', v_suppliers, 'entries', v_entries, 'hits_new', v_new, 'leads_hit', v_leads_hit, 'hits_open', v_open, 'sources', v_sources,
+                            'customers', v_cust);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_says_available(p_supplier bigint, p_channel text DEFAULT 'portal'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_prev int; v_avail jsonb;
+begin
+  select coalesce(chat_strikes, 0) into v_prev from public.leads where id = p_supplier;
+  if not found then return jsonb_build_object('ok', false, 'code', 'no_company'); end if;
+  if v_prev > 0 then
+    update public.leads set chat_strikes = 0 where id = p_supplier;
+    insert into public.supplier_strike_event (lead_id, inquiry_id, kind, strikes_after, detail)
+    values (p_supplier, null, 'cleared', 0, jsonb_build_object('cleared_from', v_prev, 'said_available', true, 'channel', p_channel));
+  end if;
+  if not public.fn_supplier_available((select a.state from public.supplier_availability a where a.supplier_id = p_supplier),
+                                      (select a.busy_until from public.supplier_availability a where a.supplier_id = p_supplier)) then
+    perform public.fn_supplier_set_availability(p_supplier, 'available', null, 'supplier (' || coalesce(p_channel, 'portal') || ')');
+  end if;
+  v_avail := public.fn_supplier_availability_of(p_supplier);
+  return jsonb_build_object('ok', true, 'cleared_from', v_prev, 'strikes', 0, 'availability', v_avail);
 end $function$
 
 
@@ -11892,20 +15332,53 @@ begin
   select count(*) into v_pending_reviews from quotes where supplier_id=p_supplier_id and coalesce(review_status,'')='pending';
   select count(distinct q.inquiry_id) into v_active_rfqs from quotes q join inquiries i on i.id=q.inquiry_id
     where q.supplier_id=p_supplier_id and coalesce(i.status,'') in ('open','active','collecting','live');
-  with myq as (select inquiry_id, quote_amount from quotes where supplier_id=p_supplier_id and quote_amount is not null and quote_amount>0),
-  peer as (select inquiry_id, min(quote_amount) lo, avg(quote_amount) av, count(*) n
-             from quotes where quote_amount is not null and quote_amount>0 group by inquiry_id),
+  -- PRICE POSITIONING WITHOUT A RIVAL'S PRICE (19 Nov 2026, sales_engineer; founder rulings 1683, 1686). The block this
+  -- replaces compared every quote of mine with every quote on the inquiry, ANY status (drafts and withdrawn ones too), from
+  -- a floor of two quotes, and sent avg_pct_above_lowest and avg_pct_vs_average to 0.1%. On one inquiry with one rival the
+  -- rival's price was mine / (1 + pct_above_lowest/100) to the fils, served raw by supplier_portal (overview.ts
+  -- buildDashboard, actions/dashboard.ts 'overview', insights_summary.ts). Now:
+  --   * only SUBMITTED or REVEALED quotes count (a draft is not a bid; a withdrawn quote is no longer one);
+  --   * only ENDED requests count (completed, closed, cancelled, expired, lost: _shared/request_closed.ts, the one list).
+  --     On a request still taking quotes the supplier can re-send his own price (supplier_api/actions/quotes.ts) and read
+  --     how the answer moves: review of #c1d1fd657 binary-searched his amount until times_lowest flipped, and recovered the
+  --     lowest rival to 0.01% through the 5-point rounding (two neighbouring flips are 20 x his step / N apart);
+  --   * my side is my lowest such quote per inquiry, the other side each OTHER company's lowest, so three options from one
+  --     rival are one rival;
+  --   * an inquiry counts only with at least 3 other companies on it, and no figure at all is sent until 5 inquiries count;
+  --   * every percentage is rounded to a 5-point step, and the band is read from the ROUNDED average, so it says nothing the
+  --     rounded figure does not; times_lowest is no longer sent (null), lowest_rate is a 5-point share.
+  with myq as (select q.inquiry_id, min(q.quote_amount) quote_amount
+                 from quotes q join inquiries i on i.id = q.inquiry_id
+                where q.supplier_id=p_supplier_id and q.status in ('submitted','revealed') and q.quote_amount>0
+                  and i.status in ('completed','closed','cancelled','expired','lost')
+                group by q.inquiry_id),
+  rival as (select q.inquiry_id, q.supplier_id, min(q.quote_amount) amt
+              from quotes q join myq m using (inquiry_id)
+             where q.supplier_id is distinct from p_supplier_id
+               and q.status in ('submitted','revealed') and q.quote_amount>0
+             group by q.inquiry_id, q.supplier_id),
+  peer as (select inquiry_id, min(amt) lo, avg(amt) av, count(*) n from rival group by inquiry_id),
   pos as (select m.quote_amount, p.lo, p.av,
-                 case when p.lo>0 then (m.quote_amount-p.lo)/p.lo*100 end pct_low,
-                 case when p.av>0 then (m.quote_amount-p.av)/p.av*100 end pct_avg,
+                 (m.quote_amount-p.lo)/p.lo*100 pct_low,
+                 (m.quote_amount-p.av)/p.av*100 pct_avg,
                  (m.quote_amount<=p.lo*1.0001) as is_lowest
-            from myq m join peer p using(inquiry_id) where p.n>=2)
-  select jsonb_build_object('competitive_rfqs', count(*),'times_lowest', count(*) filter (where is_lowest),
-    'lowest_rate', round(100.0*count(*) filter (where is_lowest)/nullif(count(*),0),0),
-    'avg_pct_above_lowest', round(avg(pct_low)::numeric,1),'avg_pct_vs_average', round(avg(pct_avg)::numeric,1),
-    'band', case when count(*)=0 then 'not enough data' when avg(pct_avg) <= -4 then 'below market average'
-                 when avg(pct_avg) < 5 then 'around market average' else 'above market average' end
-  ) into v_pos from pos;
+            from myq m join peer p using(inquiry_id) where p.n>=3),
+  agg as (select count(*) n,
+                 round(100.0*count(*) filter (where is_lowest)/nullif(count(*),0)/5)*5 lowest_rate,
+                 round(avg(pct_low)/5)*5 pct_low5,
+                 round(avg(pct_avg)/5)*5 pct_avg5
+            from pos)
+  select case when n < 5 then jsonb_build_object('ready', false, 'competitive_rfqs', n,
+    'min_comparisons', 5, 'min_other_suppliers', 3, 'step_pct', 5,
+    'times_lowest', null, 'lowest_rate', null, 'avg_pct_above_lowest', null, 'avg_pct_vs_average', null,
+    'band', 'not enough comparisons yet')
+  else jsonb_build_object('ready', true, 'competitive_rfqs', n,
+    'min_comparisons', 5, 'min_other_suppliers', 3, 'step_pct', 5,
+    'times_lowest', null, 'lowest_rate', lowest_rate,
+    'avg_pct_above_lowest', pct_low5, 'avg_pct_vs_average', pct_avg5,
+    'band', case when pct_avg5 <= -5 then 'below market average'
+                 when pct_avg5 < 5 then 'around market average' else 'above market average' end)
+  end into v_pos from agg;
   with months as (select date_trunc('month', (now() - (n||' month')::interval)) m from generate_series(0,11) n),
   qb as (select date_trunc('month',created_at) m, count(*) c from quotes where supplier_id=p_supplier_id group by 1),
   rb as (select date_trunc('month',revealed_at) m, count(*) c from transactions where supplier_id=p_supplier_id group by 1)
@@ -11928,6 +15401,139 @@ CREATE OR REPLACE FUNCTION public.fn_supplier_strike_event_append_only()
 AS $function$
 begin
   raise exception 'supplier_strike_event is append-only' using errcode = '42501';
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_strike_notice(p_supplier bigint, p_kind text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l public.leads; v_refs text; v_n int; v_limit int := public.fn_matching_strike_limit(); v_subject text; v_body text;
+begin
+  select * into l from public.leads where id = p_supplier;
+  if not found or coalesce(nullif(btrim(l.claimed_by), ''), nullif(btrim(l.email), '')) is null then return null; end if;
+  select count(*) into v_n from public.supplier_strike_event where lead_id = p_supplier and kind = 'strike';
+  select string_agg(coalesce('RFQ-' || i.rfq_no, 'a request in ' || coalesce(i.category, 'your trade')), ', ' order by e.created_at)
+    into v_refs
+    from (select * from public.supplier_strike_event
+           where lead_id = p_supplier and kind = 'strike'
+             and created_at > coalesce((select max(c.created_at) from public.supplier_strike_event c
+                                         where c.lead_id = p_supplier and c.kind = 'cleared'), '-infinity'::timestamptz)) e
+    left join public.inquiries i on i.id = e.inquiry_id;
+  if p_kind = 'warning' then
+    v_subject := 'Please answer your QuotesDone job requests';
+    v_body := 'You did not answer ' || (v_limit - 1) || ' job requests we sent you'
+      || coalesce(' (' || v_refs || ')', '') || '. If one more request goes unanswered, we will stop sending you new requests.'
+      || E'\n\nWhat to do:'
+      || E'\n- If a request is not your kind of work, press "Not for me" on it in your portal, or reply "not for me" to its e-mail or on WhatsApp. That never counts against you, and you can tell us why.'
+      || E'\n- If you no longer do a trade, tell us and we will stop sending you those jobs.'
+      || E'\n- If you are away, set yourself busy until the date you are back (portal, Settings, Availability).'
+      || E'\n- If you are available, reply "I''m available" and this count goes back to zero.';
+  elsif p_kind = 'stopped' then
+    v_subject := 'We have paused new job requests to you';
+    v_body := 'You did not answer ' || v_limit || ' job requests in a row' || coalesce(' (' || v_refs || ')', '')
+      || ', so we have paused new requests to you. Requests you already have stay open.'
+      || E'\n\nTo receive requests again, reply "I''m available" here or on WhatsApp, or send a quotation on any open request. '
+      || 'If those requests were not your kind of work, press "Not for me" on them and tell us why: we will correct the trades we send you.';
+  else
+    raise exception 'unknown strike notice kind %', p_kind;
+  end if;
+  return public.fn_sales_engineer_writes('supplier_strike_' || p_kind, 'supplier',
+    coalesce(nullif(btrim(l.claimed_by), ''), l.email), p_supplier, null, null, null, v_subject, v_body, null, null, '{}'::text[],
+    'supplier_strike_' || p_kind || ':' || p_supplier || ':' || v_n);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_strike_warning_redeliver()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_limit int := public.fn_matching_strike_limit(); r record; w record; v_since timestamptz; v_dest text; v_addr text;
+  v_wa int := 0; v_mail int := 0; v_task int := 0; v_body text;
+begin
+  for r in select l.id, l.claimed_by, l.email, l.company_name, coalesce(l.is_demo, false) as is_demo
+             from public.leads l
+            where coalesce(l.chat_strikes, 0) = v_limit - 1 and coalesce(l.claimed_by, '') <> ''
+              and exists (select 1 from public.notifications n where n.type = 'supplier_strike_warning' and n.lead_id = l.id)
+            order by l.id limit 200 loop
+    v_since := coalesce((select max(x.created_at) from public.supplier_strike_event x where x.lead_id = r.id and x.kind = 'cleared'), '-infinity'::timestamptz);
+    -- REACHED (the production stop rule's own test, on every channel): nothing to do
+    continue when exists (select 1 from public.notifications n
+                           where n.type = 'supplier_strike_warning' and n.lead_id = r.id and n.created_at > v_since
+                             and (n.provider_status in ('delivered', 'read')
+                                  or (n.status = 'sent' and coalesce(n.sent_at, n.created_at) <= now() - interval '3 days'
+                                      and coalesce(n.provider_status, '') not in ('undelivered', 'failed'))));
+    -- the latest e-mail warning since the clear; none at all: nothing to copy (the strike routine never wrote one)
+    select n.subject, n.body into w from public.notifications n
+     where n.type = 'supplier_strike_warning' and n.lead_id = r.id and n.channel = 'email' and n.created_at > v_since
+     order by n.id limit 1;
+    continue when not found;
+    -- STILL ON ITS WAY: an e-mail copy not failed and less than a day old, or a WhatsApp copy queued or sent and not failed
+    continue when exists (select 1 from public.notifications n
+                           where n.type = 'supplier_strike_warning' and n.lead_id = r.id and n.channel = 'email' and n.created_at > v_since
+                             and coalesce(n.provider_status, '') not in ('undelivered', 'failed')
+                             and coalesce(n.status, '') not in ('failed', 'bounced', 'skipped')
+                             and (n.status = 'sent' or n.created_at > now() - interval '1 day'));
+    continue when exists (select 1 from public.notifications n
+                           where n.type = 'supplier_strike_warning' and n.lead_id = r.id and n.channel = 'whatsapp' and n.created_at > v_since
+                             and coalesce(n.provider_status, '') not in ('undelivered', 'failed')
+                             and coalesce(n.status, '') not in ('failed', 'skipped', 'bounced')
+                             and (n.status = 'sent' or n.created_at > now() - interval '1 day'));
+    v_body := regexp_replace(coalesce(w.body, ''), E'\\n\\nQuotesDone sales engineer\\s*$', '');
+
+    -- 1. ANOTHER CHANNEL: his confirmed WhatsApp number, when no copy is on its way (at most two copies)
+    v_dest := public.fn_whatsapp_destination('supplier', null, r.id, r.claimed_by);
+    if v_dest is not null and (select count(*) from public.notifications n where n.type = 'supplier_strike_warning' and n.lead_id = r.id
+                                  and n.channel = 'whatsapp' and n.created_at > v_since) < 2 then
+      insert into public.notifications (type, to_email, to_role, to_phone, lead_id, subject, body, channel, status)
+      values ('supplier_strike_warning', r.claimed_by, 'supplier', v_dest, r.id, w.subject, v_body, 'whatsapp', 'queued');
+      insert into public.supplier_strike_warning_retry (lead_id, step, address) values (r.id, 'whatsapp', right(v_dest, 4));
+      v_wa := v_wa + 1;
+      continue;
+    end if;
+
+    -- 2. ANOTHER ADDRESS the company has, each tried once: its listed e-mail, then each active member's
+    select a.addr into v_addr
+      from (select lower(btrim(r.email)) as addr, 0 as ord
+            union all
+            select lower(m.email), 1 from public.supplier_member m
+             where m.lead_id = r.id and m.status in ('active', 'screening') and public.fn_supplier_member_counts(m.id)) a
+     where coalesce(a.addr, '') like '%@%'
+       and not exists (select 1 from public.notifications n where n.type = 'supplier_strike_warning' and n.lead_id = r.id
+                         and n.created_at > v_since and lower(n.to_email) = a.addr)
+     order by a.ord, a.addr limit 1;
+    if v_addr is not null then
+      perform public.fn_sales_engineer_writes('supplier_strike_warning', 'supplier', v_addr, r.id, null, null, null,
+        coalesce(w.subject, 'Please answer your QuotesDone job requests'), v_body, null, null, '{}'::text[],
+        'supplier_strike_warning_retry:' || r.id || ':' || v_addr);
+      insert into public.supplier_strike_warning_retry (lead_id, step, address) values (r.id, 'other_address', v_addr);
+      v_mail := v_mail + 1;
+      continue;
+    end if;
+
+    -- 3. NOTHING LEFT TO TRY: one task for the sales engineer, never silent
+    if not exists (select 1 from public.agent_actions a where a.kind = 'supplier_strike_warning_undelivered'
+                    and a.target_id = 'supplier_strike_warning_undelivered:' || r.id and a.status = 'pending') then
+      insert into public.agent_actions (agent, kind, status, risk, title, recommendation, detail, target_table, target_id)
+      values ('sales_engineer', 'supplier_strike_warning_undelivered', 'pending', 'low',
+              left('The unanswered-requests warning never reached ' || coalesce(r.company_name, 'supplier #' || r.id), 200),
+              'He is one unanswered request short of the stop and the warning reached no address or number we hold. The stop waits until a '
+              || 'warning reaches him. Reach him another way (his phone), and correct his e-mail or WhatsApp number.',
+              jsonb_build_object('supplier_id', r.id, 'tried', (select jsonb_agg(jsonb_build_object('to', n.to_email, 'channel', n.channel,
+                                   'status', n.status, 'provider_status', n.provider_status) order by n.id)
+                                   from public.notifications n where n.type = 'supplier_strike_warning' and n.lead_id = r.id and n.created_at > v_since),
+                                 'demo', r.is_demo),
+              'leads', 'supplier_strike_warning_undelivered:' || r.id);
+      insert into public.supplier_strike_warning_retry (lead_id, step) values (r.id, 'task');
+      v_task := v_task + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('whatsapp', v_wa, 'other_address', v_mail, 'tasks', v_task);
 end $function$
 
 
@@ -11982,6 +15588,26 @@ AS $function$
                    and (em.emirate = 'UAE' or cardinality(s.stated) = 0 or lower(em.emirate) = any(s.stated))
    where t.active
    group by t.code, t.label, em.emirate
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_team(p_lead bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object(
+    'owner', (select jsonb_build_object('email', l.claimed_by, 'company_name', l.company_name) from public.leads l where l.id = p_lead),
+    'members', coalesce((select jsonb_agg(jsonb_build_object('email', m.email, 'name', m.name, 'role', m.role,
+                          'status', case when m.status = 'screening' and public.fn_supplier_member_counts(m.id) then 'active' else m.status end,
+                          'invited_at', m.invited_at, 'accepted_at', m.accepted_at,
+                          'phone_tail', right(regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g'), 4),
+                          'phone_confirmed', m.phone_confirmed_at is not null) order by m.invited_at)
+                         from public.supplier_member m where m.lead_id = p_lead and m.status in ('invited', 'active', 'screening')), '[]'::jsonb),
+    'transfer', (select jsonb_build_object('to_email', t.to_email, 'expires', t.code_expires) from public.supplier_ownership_transfer t
+                  where t.lead_id = p_lead and t.confirmed_at is null and t.cancelled_at is null and t.code_expires > now()
+                  order by t.id desc limit 1));
 $function$
 
 
@@ -12070,6 +15696,156 @@ AS $function$
     (select nullif(lower(btrim(sc.trades[1])), '') from public.supplier_capabilities sc where sc.supplier_id = p_lead and sc.confirmed_at is not null),
     (select nullif(lower(btrim(l.sector)), '') from public.leads l where l.id = p_lead))
 $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_trade_codes(p_lead bigint)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select array(select distinct lower(t) from unnest(
+           coalesce((select sc.trades from public.supplier_capabilities sc where sc.supplier_id = p_lead), '{}'::text[])
+           || coalesce((select public.fn_norm_trades(l.sector) from public.leads l where l.id = p_lead), '{}'::text[])) t
+         where nullif(btrim(t), '') is not null)
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_trade_correction_decide(p_id bigint, p_supplier bigint, p_decision text, p_channel text, p_result jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_n int;
+begin
+  if p_decision not in ('applied', 'declined', 'failed') then return jsonb_build_object('ok', false, 'code', 'bad_decision'); end if;
+  update public.supplier_trade_correction
+     set status = p_decision, decided_at = now(), decided_channel = p_channel, result = p_result
+   where id = p_id and supplier_id = p_supplier and status = 'proposed';
+  get diagnostics v_n = row_count;
+  return case when v_n = 1 then jsonb_build_object('ok', true, 'status', p_decision)
+              else jsonb_build_object('ok', false, 'code', 'not_open') end;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_trade_correction_propose(p_supplier bigint, p_source text, p_trades text[], p_services text[], p_why text DEFAULT NULL::text, p_inquiry uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c public.supplier_trade_correction; v_held text[]; v_trades text[]; v_services text[];
+begin
+  select coalesce(trades, '{}') into v_held from public.supplier_capabilities where supplier_id = p_supplier;
+  -- only what he holds can be removed; a trade that is his last is not removed (pausing is the way to stop everything)
+  v_trades := array(select distinct t from unnest(coalesce(p_trades, '{}'::text[])) t where t = any(coalesce(v_held, '{}')));
+  v_services := array(select distinct s from unnest(coalesce(p_services, '{}'::text[])) s where s ~ '^[a-z0-9_]+\.[a-z0-9_]+$');
+  if cardinality(v_trades) + cardinality(v_services) = 0 then
+    return jsonb_build_object('ok', false, 'code', 'nothing_to_remove');
+  end if;
+  if cardinality(v_trades) >= cardinality(coalesce(v_held, '{}')) then
+    return jsonb_build_object('ok', false, 'code', 'last_trade',
+      'error', 'That is the only trade on your profile. To stop all requests for a while, set yourself paused or busy instead.');
+  end if;
+  update public.supplier_trade_correction set status = 'expired', decided_at = now()
+   where supplier_id = p_supplier and status = 'proposed';
+  insert into public.supplier_trade_correction (supplier_id, source, inquiry_id, remove_trades, remove_services, why)
+  values (p_supplier, p_source, p_inquiry, v_trades, v_services, nullif(left(btrim(coalesce(p_why, '')), 1000), ''))
+  returning * into c;
+  return jsonb_build_object('ok', true, 'correction', public.fn_supplier_trade_correction_view(c.id));
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_trade_correction_view(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object('id', c.id, 'status', c.status, 'source', c.source, 'proposed_at', c.proposed_at,
+    'remove_trades', to_jsonb(c.remove_trades), 'remove_services', to_jsonb(c.remove_services), 'why', c.why,
+    'labels', to_jsonb(array(
+      select coalesce(t.label, replace(x, '_', ' ')) from unnest(c.remove_trades) x left join public.taxonomy_trade t on t.code = x
+      union all
+      select coalesce(s.label_en, replace(split_part(y, '.', 2), '_', ' '))
+        from unnest(c.remove_services) y left join public.taxonomy_trade_service s on s.trade_code || '.' || s.code = y)))
+    from public.supplier_trade_correction c where c.id = p_id;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_transfer_confirm(p_lead bigint, p_actor text, p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; t public.supplier_ownership_transfer; m record; v_from text;
+begin
+  select id, claimed_by, company_name into l from public.leads where id = p_lead for update;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then return jsonb_build_object('ok', false, 'code', 'owner_only'); end if;
+  select * into t from public.supplier_ownership_transfer where lead_id = p_lead and confirmed_at is null and cancelled_at is null
+   order by id desc limit 1 for update;
+  if not found or t.code_expires <= now() then return jsonb_build_object('ok', false, 'code', 'no_pending_transfer'); end if;
+  if t.tries >= 5 then
+    update public.supplier_ownership_transfer set cancelled_at = now() where id = t.id;
+    return jsonb_build_object('ok', false, 'code', 'too_many_tries');
+  end if;
+  if coalesce(p_code, '') !~ '^[0-9]{6}$' or encode(sha256(convert_to(p_code, 'UTF8')), 'hex') <> t.code_sha then
+    update public.supplier_ownership_transfer set tries = tries + 1 where id = t.id;
+    return jsonb_build_object('ok', false, 'code', 'wrong_code');
+  end if;
+  select * into m from public.supplier_member where lead_id = p_lead and email = t.to_email and status in ('active', 'screening') order by id limit 1 for update;
+  if not found or not public.fn_supplier_member_counts(m.id) then return jsonb_build_object('ok', false, 'code', 'not_an_active_member'); end if;
+  v_from := lower(l.claimed_by);
+  update public.supplier_member set status = 'became_owner', removed_at = now(), removed_by = 'ownership_transfer' where id = m.id;
+  -- review supplierw2: the former owner's own channels stop speaking as the owner. His confirmed WhatsApp (fn_whatsapp_owner's lead
+  -- branch) and the listed address resend_inbound accepts would otherwise outlive his removal; the new owner sets his number in Settings.
+  update public.leads set claimed_by = t.to_email, owner_email_verified = true, portal_updated_at = now(),
+         email = case when lower(coalesce(email, '')) = v_from then t.to_email else email end,
+         whatsapp_opt = 'none', whatsapp_phone = null, whatsapp_verified_at = null
+   where id = p_lead;
+  insert into public.supplier_member (lead_id, email, name, role, status, invited_by, accepted_at, email_verified_at, screened_at, screen)
+  values (p_lead, v_from, coalesce(nullif(btrim((select contact_name from public.leads where id = p_lead)), ''), 'Former owner'),
+          'estimator', 'active', 'ownership_transfer', now(), now(), now(), jsonb_build_object('former_owner', true));
+  update public.supplier_ownership_transfer set confirmed_at = now() where id = t.id;
+  perform public.fn_sales_engineer_writes('supplier_ownership_changed', 'supplier', t.to_email, p_lead, null, null, null,
+    'You are now the owner of ' || coalesce(l.company_name, 'your company') || ' on QuotesDone',
+    v_from || ' handed ' || coalesce(l.company_name, 'the company') || ' to you on QuotesDone. You now sign the company''s quotations, '
+    || 'manage its team and its account. ' || v_from || ' stays a member (estimator) until you remove him (Settings, Team).',
+    null, null, array[v_from]::text[], 'supplier_ownership_changed:' || t.id);
+  return jsonb_build_object('ok', true, 'owner', t.to_email, 'former_owner', v_from);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_transfer_start(p_lead bigint, p_actor text, p_to text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; v_to text := lower(btrim(coalesce(p_to, ''))); m record; v_code text; v_id bigint;
+begin
+  select id, claimed_by, company_name into l from public.leads where id = p_lead;
+  if not found or lower(coalesce(l.claimed_by, '')) <> lower(btrim(coalesce(p_actor, ''))) then return jsonb_build_object('ok', false, 'code', 'owner_only'); end if;
+  select * into m from public.supplier_member where lead_id = p_lead and email = v_to and status in ('active', 'screening') order by id limit 1;
+  if not found or not public.fn_supplier_member_counts(m.id) then
+    return jsonb_build_object('ok', false, 'code', 'not_an_active_member', 'error', 'Ownership can be handed only to a member who has accepted his invitation.');
+  end if;
+  update public.supplier_ownership_transfer set cancelled_at = now() where lead_id = p_lead and confirmed_at is null and cancelled_at is null;
+  v_code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint % 1000000))::text, 6, '0');
+  insert into public.supplier_ownership_transfer (lead_id, from_email, to_email, code_sha, code_expires)
+  values (p_lead, lower(l.claimed_by), v_to, encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), now() + interval '30 minutes')
+  returning id into v_id;
+  -- the code goes to the OWNER's own address: whoever holds the session must also hold his mailbox
+  perform public.fn_sales_engineer_writes('supplier_ownership_code', 'supplier', l.claimed_by, p_lead, null, null, null,
+    'Your code to hand ' || coalesce(l.company_name, 'your company') || ' to ' || m.name,
+    'Someone signed in as the owner of ' || coalesce(l.company_name, 'your company') || ' on QuotesDone asked to make ' || m.name || ' (' || v_to
+    || ') the owner. Your code is ' || v_code || ' (valid 30 minutes).' || E'\n\nIf this was not you, do nothing: nothing changes without this code. '
+    || 'You stay a member (estimator) after the hand-over, and the new owner can remove you.',
+    null, null, '{}'::text[], 'supplier_ownership_code:' || v_id);
+  return jsonb_build_object('ok', true, 'transfer_id', v_id, 'to', v_to, 'expires_in_min', 30);
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_supplier_twin(p_lead_id bigint)
@@ -12253,6 +16029,31 @@ AS $function$
 $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_what_the_law_keeps(p_lead bigint)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with f as (
+    select (select count(*) from public.quotes q where q.supplier_id = p_lead) as quotes,
+           (select count(*) from public.transactions t where t.supplier_id = p_lead and t.revealed_at is not null) as reveals,
+           (select count(*) from public.supplier_dues d where d.supplier_id = p_lead) as dues,
+           public.fn_conversation_party_on_hold('supplier', p_lead::text) as on_hold,
+           public.fn_conversation_party_last_activity('supplier', p_lead::text) as last_act)
+  select jsonb_build_object(
+    'kept_until', (greatest(coalesce(f.last_act, now()), date_trunc('year', now()) + interval '1 year') + interval '5 years')::date,
+    'legal_hold', coalesce(f.on_hold, false),
+    'quotes', f.quotes, 'reveals', f.reveals, 'dues', f.dues,
+    'kept', jsonb_build_array(
+      'your company record, trade licence and the agreement you accepted (supplier checks: the relationship plus 5 years)',
+      'your quotations, the requests they answered and any reveal, invoice or payment (tax records: 5 years from the end of the year they were made)',
+      'the messages exchanged with us and with customers (our own retention, not a legal duty: kept 5 years after the account goes quiet for any dispute or claim, then their text is removed)'),
+    'law', 'UAE Personal Data Protection Law (Federal Decree-Law 45/2021) for your rights over your data; Cabinet Decision 74/2023 (Tax Procedures Executive Regulation), Art. 3 for the 5-year tax records rule')
+  from f;
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_consent_ask_record(p_phone text, p_question text, p_asked_by text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -12271,15 +16072,204 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_consent_read(p_from text, p_read_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_phone text := '+' || regexp_replace(coalesce(p_from, ''), '\D', '', 'g'); v_id bigint;
+begin
+  if v_phone !~ '^\+[0-9]{8,15}$' or btrim(coalesce(p_read_by, '')) = '' then return jsonb_build_object('ok', false, 'reason', 'no number or no reader'); end if;
+  update public.supplier_whatsapp_consent_ask set answer_read_by = btrim(p_read_by)
+   where id = (select a.id from public.supplier_whatsapp_consent_ask a
+                where a.phone = v_phone and a.answered_at is null and a.asked_at > now() - interval '7 days'
+                order by a.asked_at desc, a.id desc limit 1)
+  returning id into v_id;
+  return jsonb_build_object('ok', v_id is not null, 'ask_id', v_id);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_lead_by_email(p_email text)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with m as (select l.id from public.leads l
+              where btrim(coalesce(p_email, '')) <> ''
+                and (lower(btrim(l.email)) = lower(btrim(p_email)) or lower(btrim(l.claimed_by)) = lower(btrim(p_email))))
+  select case when (select count(*) from m) = 1 then (select id from m) end
+$function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_no_cancels_queued_job_requests()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  update public.notifications set status = 'cancelled', last_error = 'the supplier said no to WhatsApp before it was sent; email carries this job request'
+   where lead_id = new.id and channel = 'whatsapp' and type = any (public.fn_supplier_job_request_types())
+     and status in ('queued', 'pending', 'held');
+  return new;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_offer_declined_from_mail(p_inbound_id bigint, p_answer text, p_read_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare m public.inbound_messages; v_addr text; v_lead bigint; v_id bigint;
+begin
+  if btrim(coalesce(p_read_by, '')) = '' then return jsonb_build_object('ok', false, 'code', 'no_reader', 'why', 'a no is recorded only when a model read it'); end if;
+  select * into m from public.inbound_messages where id = p_inbound_id;
+  if m.id is null then return jsonb_build_object('ok', false, 'code', 'no_mail'); end if;
+  v_addr := lower(coalesce(substring(m.from_email from '<([^<>[:space:]]+@[^<>[:space:]]+)>'), substring(m.from_email from '([^<>[:space:]"]+@[^<>[:space:]"]+)'), ''));
+  v_lead := public.fn_supplier_whatsapp_lead_by_email(v_addr);
+  if v_lead is null then return jsonb_build_object('ok', false, 'code', 'not_a_lead'); end if;
+  -- his no closes any code still waiting for his number
+  update public.supplier_whatsapp_optin_pending set closed_at = now(), closed_why = 'he said no to the WhatsApp offer'
+   where lead_id = v_lead and closed_at is null;
+  insert into public.supplier_whatsapp_offer_declined (lead_id, inbound_id, answer, answer_read_by)
+  values (v_lead, m.id, left(btrim(coalesce(p_answer, '')), 500), btrim(p_read_by)) returning id into v_id;
+  return jsonb_build_object('ok', true, 'code', 'declined', 'lead_id', v_lead, 'declined_id', v_id);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_offer_state(p_email text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_lead bigint := public.fn_supplier_whatsapp_lead_by_email(p_email); l public.leads; v_gate jsonb;
+begin
+  if v_lead is null then return jsonb_build_object('state', 'not_a_lead'); end if;
+  select * into l from public.leads where id = v_lead;
+  if coalesce(l.whatsapp_opt, '') = 'none' then return jsonb_build_object('state', 'declined', 'lead_id', v_lead); end if;
+  v_gate := public.fn_supplier_job_request_whatsapp(v_lead, null);
+  if v_gate->>'to' is not null then return jsonb_build_object('state', 'consented', 'lead_id', v_lead, 'source', v_gate->>'source'); end if;
+  if exists (select 1 from public.supplier_whatsapp_optin_pending p where p.lead_id = v_lead and p.closed_at is null and p.code_expires > now()) then
+    return jsonb_build_object('state', 'pending', 'lead_id', v_lead); end if;
+  -- he said no to the offer: it is never shown to him again
+  if exists (select 1 from public.supplier_whatsapp_offer_declined d where d.lead_id = v_lead) then
+    return jsonb_build_object('state', 'declined', 'lead_id', v_lead); end if;
+  return jsonb_build_object('state', 'offer', 'lead_id', v_lead, 'offer', public.fn_wa_job_request_offer());
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_optin_confirm(p_phone text, p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_phone text := '+' || regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'); p public.supplier_whatsapp_optin_pending;
+  l public.leads; v_misses int; v_other bigint; v_optin bigint;
+begin
+  if v_phone !~ '^\+[0-9]{8,15}$' or coalesce(p_code, '') !~ '^[0-9]{8}$' then return jsonb_build_object('ok', false, 'code', 'no_code'); end if;
+  select count(*) into v_misses from public.supplier_whatsapp_optin_code_miss where phone = v_phone and at > now() - interval '24 hours';
+  if v_misses >= 5 then return jsonb_build_object('ok', false, 'code', 'too_many_tries'); end if;
+  select * into p from public.supplier_whatsapp_optin_pending
+   where code_sha = encode(sha256(convert_to(p_code, 'UTF8')), 'hex') and closed_at is null and code_expires > now()
+   order by id desc limit 1 for update;
+  if p.id is null then
+    insert into public.supplier_whatsapp_optin_code_miss (phone) values (v_phone);
+    return jsonb_build_object('ok', false, 'code', 'no_pending_code');
+  end if;
+  select * into l from public.leads where id = p.lead_id;
+  if coalesce(l.whatsapp_opt, '') = 'none' then
+    update public.supplier_whatsapp_optin_pending set closed_at = now(), closed_why = 'he said no to WhatsApp before confirming' where id = p.id;
+    return jsonb_build_object('ok', false, 'code', 'declined');
+  end if;
+  -- a number that already speaks for another party is not joined to this one (a phone tail never joins two people)
+  select coalesce(o.lead_id, -1) into v_other from public.fn_whatsapp_owner(v_phone, true) o
+   where o.party_kind = 'customer' or o.lead_id is distinct from p.lead_id limit 1;
+  if v_other is null then
+    select o.lead_id into v_other from public.supplier_whatsapp_optin o
+     where o.phone = v_phone and o.lead_id <> p.lead_id and o.phone_confirmed_at is not null limit 1;
+  end if;
+  if v_other is not null then
+    update public.supplier_whatsapp_optin_pending set closed_at = now(), closed_why = 'the number already belongs to another party' where id = p.id;
+    return jsonb_build_object('ok', false, 'code', 'number_belongs_to_another');
+  end if;
+  insert into public.supplier_whatsapp_optin (lead_id, phone, source, consent_question, consent_answer, answer_read_by, evidence,
+                                              phone_confirmed_at, phone_confirmed_how)
+  values (p.lead_id, v_phone, 'email_consent_reply', p.consent_question, p.consent_answer, p.answer_read_by,
+          'answered yes to the WhatsApp offer by e-mail (inbound ' || coalesce(p.inbound_id::text, '?') || ', read by ' || p.answer_read_by
+          || ') and sent its code from this WhatsApp at ' || to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM-DD HH24:MI') || ' Dubai',
+          now(), 'the code from his e-mail was sent from this WhatsApp number')
+  on conflict (lead_id, phone) do update
+     set phone_confirmed_at = now(), phone_confirmed_how = excluded.phone_confirmed_how,
+         consent_question = excluded.consent_question, consent_answer = excluded.consent_answer,
+         answer_read_by = excluded.answer_read_by, evidence = excluded.evidence, source = excluded.source, opted_in_at = now()
+  returning id into v_optin;
+  update public.supplier_whatsapp_optin_pending set closed_at = now(), closed_why = 'confirmed', optin_id = v_optin where id = p.id;
+  return jsonb_build_object('ok', true, 'lead_id', p.lead_id, 'optin_id', v_optin, 'company_name', l.company_name);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_optin_from_mail(p_inbound_id bigint, p_answer text, p_read_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare m public.inbound_messages; v_addr text; v_lead bigint; l public.leads; v_since timestamptz; v_question text;
+  v_rule jsonb; v_code text; v_id bigint;
+begin
+  select * into m from public.inbound_messages where id = p_inbound_id;
+  if m.id is null then return jsonb_build_object('ok', false, 'code', 'no_mail'); end if;
+  v_addr := lower(coalesce(substring(m.from_email from '<([^<>[:space:]]+@[^<>[:space:]]+)>'), substring(m.from_email from '([^<>[:space:]"]+@[^<>[:space:]"]+)'), ''));
+  v_lead := public.fn_supplier_whatsapp_lead_by_email(v_addr);
+  if v_lead is null then return jsonb_build_object('ok', false, 'code', 'not_a_lead', 'why', 'the sender is not one supplier by his exact address'); end if;
+  select * into l from public.leads where id = v_lead;
+  if coalesce(l.whatsapp_opt, '') = 'none' then return jsonb_build_object('ok', false, 'code', 'declined', 'why', 'he said he does not use WhatsApp, or replied STOP'); end if;
+  if public.fn_supplier_job_request_whatsapp(v_lead, null)->>'to' is not null then
+    return jsonb_build_object('ok', true, 'code', 'already', 'lead_id', v_lead, 'why', 'job requests already reach his confirmed WhatsApp'); end if;
+  -- the fact: one of our mails to this address carried the offer (a stored reply with the sentence, or a campaign mail sent
+  -- after the offer went into the campaign text)
+  select (value->>'since')::timestamptz into v_since from public.decision_policy where key = 'wa_job_request_offer';
+  if not exists (select 1 from public.notifications n
+                  where lower(btrim(n.to_email)) = v_addr and coalesce(n.channel, 'email') = 'email' and n.status = 'sent'
+                    and n.created_at <= m.created_at
+                    and (position(public.fn_wa_job_request_offer() in coalesce(n.body, '')) > 0
+                         or (n.type in ('supplier_invite', 'supplier_invite_nudge') and v_since is not null and n.sent_at >= v_since))) then
+    return jsonb_build_object('ok', false, 'code', 'not_offered', 'why', 'none of our mails to this address offered WhatsApp, so his words answer no consent question');
+  end if;
+  v_question := public.fn_wa_job_request_offer();
+  v_rule := public.fn_wa_optin_counts('email_consent_reply', null, v_question, p_answer, p_read_by);
+  if not (v_rule->>'counts')::boolean then return jsonb_build_object('ok', false, 'code', 'rule', 'why', v_rule->>'why'); end if;
+  -- one open code per supplier: a newer yes replaces the older code
+  update public.supplier_whatsapp_optin_pending set closed_at = now(), closed_why = 'replaced by a newer yes'
+   where lead_id = v_lead and closed_at is null;
+  -- eight digits from gen_random_uuid (a cryptographic source), never random(); only its sha256 is kept
+  v_code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12))::bit(48)::bigint % 100000000))::text, 8, '0');
+  insert into public.supplier_whatsapp_optin_pending (lead_id, inbound_id, consent_question, consent_answer, answer_read_by, code_sha, code_expires)
+  values (v_lead, m.id, v_question, left(btrim(p_answer), 500), btrim(p_read_by), encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), now() + interval '7 days')
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'code', 'pending', 'lead_id', v_lead, 'pending_id', v_id, 'code_to_send', v_code, 'expires_in_days', 7,
+                            'why', v_rule->>'why');
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_optin_obeys_the_rule()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare v jsonb := public.fn_wa_optin_rule(new.source, new.button_payload, new.consent_question, new.consent_answer);
+declare v jsonb := public.fn_wa_optin_counts(new.source, new.button_payload, new.consent_question, new.consent_answer, new.answer_read_by);
 begin
   if not (v->>'counts')::boolean then
     raise exception 'supplier_whatsapp_optin refused (ledger 1341): %', v->>'why' using errcode = 'check_violation';
+  end if;
+  if new.source in ('wa_button', 'wa_consent_reply') and new.phone_confirmed_at is null then
+    new.phone_confirmed_at := coalesce(new.opted_in_at, now());
+    new.phone_confirmed_how := 'the number wrote to us on WhatsApp';
   end if;
   return new;
 end $function$
@@ -12291,8 +16281,8 @@ CREATE OR REPLACE FUNCTION public.fn_supplier_whatsapp_optin_record(p_lead_id bi
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare l public.leads; v_phone text; v_id bigint;
-  v_rule jsonb := public.fn_wa_optin_rule(p_source, null, p_question, p_answer);
+declare l public.leads; v_phone text; v_id bigint; v_read_by constant text := 'the sales engineer seat';
+  v_rule jsonb := public.fn_wa_optin_counts(p_source, null, p_question, p_answer, v_read_by);
 begin
   if p_source not in ('email_consent_reply', 'call_consent_reply') then
     return jsonb_build_object('ok', false, 'reason', 'p_source is email_consent_reply or call_consent_reply'); end if;
@@ -12302,13 +16292,14 @@ begin
   if coalesce(l.whatsapp_opt, '') = 'none' then return jsonb_build_object('ok', false, 'reason', 'the lead opted out of WhatsApp'); end if;
   v_phone := '+' || regexp_replace(coalesce(p_phone, l.phone_e164, ''), '\D', '', 'g');
   if v_phone !~ '^\+[0-9]{8,15}$' then return jsonb_build_object('ok', false, 'reason', 'no usable number'); end if;
-  insert into public.supplier_whatsapp_optin (lead_id, phone, source, consent_question, consent_answer, evidence)
-  values (l.id, v_phone, p_source, p_question, p_answer,
+  insert into public.supplier_whatsapp_optin (lead_id, phone, source, consent_question, consent_answer, answer_read_by, evidence)
+  values (l.id, v_phone, p_source, p_question, p_answer, v_read_by,
           'answered yes to the consent question (' || replace(p_source, '_consent_reply', '') || ') at '
           || to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM-DD HH24:MI') || ' Dubai')
   on conflict (lead_id, phone) do nothing
   returning id into v_id;
-  return jsonb_build_object('ok', true, 'lead_id', l.id, 'phone', v_phone, 'new', v_id is not null, 'why', v_rule->>'why');
+  return jsonb_build_object('ok', true, 'lead_id', l.id, 'phone', v_phone, 'new', v_id is not null, 'why', v_rule->>'why',
+                            'confirmed', false, 'next', 'the number is used for job requests only after the supplier sends a code from it');
 end $function$
 
 
@@ -12349,20 +16340,24 @@ AS $function$
             -- the one place in the portal that read around the masking and the reveal gate at once.
             -- Post-reveal this supplier has paid for the customer's identity, so the unmasked summary
             -- is theirs to read; before it, the masked column through the inbox's seed scrub.
-            'title', case when exists (select 1 from public.transactions t
-                                        where t.inquiry_id = i.id and t.supplier_id = p_lead_id)
+            -- BEFORE A REVEAL THE TITLE IS THE TRADE AND THE EMIRATE ONLY (13 Nov 2026, sales_engineer; founder ruling 1683; review
+            -- of F2 item 3): fn_supplier_safe_text(summary_masked) kept "Al Nahda", "Villa 15 Al Barsha 2 near Mall of the
+            -- Emirates" and "AED 32,816.70", measured on production. No customer sentence passes a SQL mask to a supplier any
+            -- more; the gated summary is supplier_api's inbox. And a reveal is a transactions row WITH revealed_at.
+            'title', case when exists (select 1 from public.transactions t where t.inquiry_id = i.id and t.supplier_id = p_lead_id and t.revealed_at is not null)
                           then coalesce(nullif(btrim(coalesce(i.summary, '')), ''), i.category,
                                         'RFQ ' || coalesce(i.rfq_no::text, i.id::text))
-                          else coalesce(nullif(btrim(coalesce(public.fn_supplier_safe_text(i.id, i.summary_masked), '')), ''), i.category,
-                                        'RFQ ' || coalesce(i.rfq_no::text, i.id::text)) end,
+                          else upper(left(btrim(replace(replace(coalesce(i.category, 'general'), '_', ' '), '-', ' ')), 1)) || substr(btrim(replace(replace(coalesce(i.category, 'general'), '_', ' '), '-', ' ')), 2) || ' work' || coalesce(' in ' || i.emirate, '') || ' · Job ' || coalesce(i.rfq_no::text, upper(left(i.id::text, 8))) end,
             'category', i.category,
             'emirate', i.emirate,
+            'rfq_no', i.rfq_no,
             'status', i.status,
             'created_at', i.created_at
           ),
           'files', (
             select coalesce(jsonb_agg(jsonb_build_object(
-              'name', d.file_name, 'kind', d.kind, 'created_at', d.created_at,
+              -- a customer's file name can carry his name, his site or his old supplier's: before a reveal it is not served
+              'name', case when exists (select 1 from public.transactions t where t.inquiry_id = i.id and t.supplier_id = p_lead_id and t.revealed_at is not null) then d.file_name else 'Job file (' || coalesce(d.kind, 'document') || ')' end, 'kind', d.kind, 'created_at', d.created_at,
               'category', case
                 when d.kind ~* 'drawing|dwg|plan|layout'        then 'drawings'
                 when d.kind ~* 'spec|datasheet|boq|schedule'    then 'specifications'
@@ -12420,48 +16415,6 @@ AS $function$
     )
   );
 $function$
-
-
-CREATE OR REPLACE FUNCTION public.fn_suppliers_board(p_search text DEFAULT ''::text, p_sector text DEFAULT ''::text, p_limit integer DEFAULT 60, p_offset integer DEFAULT 0)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_catalog'
-AS $function$
-declare out jsonb;
-begin
-  with base as (
-    select l.id, l.company_name,
-      coalesce(nullif(trim(l.sector),''),'general') as sector,
-      coalesce(nullif(trim(l.emirate),''),'—') as emirate,
-      l.app_rating as rating,
-      l.verified, (l.approved_at is not null) as approved, l.banned,
-      (l.invited_at is not null) as invited, l.claimed, (l.registration_submitted_at is not null) as registered,
-      coalesce(l.capability_score,0) as capability_score, l.created_at,
-      case when l.approved_at is not null then 'approved' when l.verified then 'verified'
-           when l.registration_submitted_at is not null then 'registered' when l.invited_at is not null then 'invited'
-           when l.contacted then 'contacted' else 'sourced' end as stage
-    from leads l
-    where (coalesce(p_search,'') = '' or l.company_name ilike '%'||p_search||'%' or l.sector ilike '%'||p_search||'%' or l.emirate ilike '%'||p_search||'%')
-      and (coalesce(p_sector,'') = '' or l.sector = p_sector)
-  ),
-  ranked as (select *, row_number() over (partition by stage order by created_at desc, id desc) as rn from base),
-  stagecounts as (select stage, count(*) as c from base group by stage)
-  select jsonb_build_object(
-    'total', (select count(*) from base),
-    'stages', (
-      select jsonb_agg(jsonb_build_object('key', s.key, 'label', s.label,
-        'count', coalesce((select c from stagecounts sc where sc.stage=s.key),0),
-        'cards', coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'company_name',r.company_name,'sector',r.sector,'emirate',r.emirate,'rating',r.rating,'verified',r.verified,'approved',r.approved,'banned',r.banned,'capability_score',r.capability_score) order by r.rn) from ranked r where r.stage=s.key and r.rn<=12),'[]'::jsonb))
-        order by s.ord)
-      from (values ('sourced','Sourced',1),('contacted','Contacted',2),('invited','Invited',3),('registered','Registered',4),('verified','Verified',5),('approved','Approved',6)) s(key,label,ord)
-    ),
-    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'company_name',b.company_name,'sector',b.sector,'emirate',b.emirate,'rating',b.rating,'verified',b.verified,'approved',b.approved,'banned',b.banned,'invited',b.invited,'registered',b.registered,'stage',b.stage,'capability_score',b.capability_score,'created_at',b.created_at) order by b.created_at desc, b.id desc),'[]'::jsonb)
-             from (select * from base order by created_at desc, id desc limit greatest(1,least(p_limit,200)) offset greatest(0,p_offset)) b),
-    'sectors', (select coalesce(jsonb_agg(jsonb_build_object('label',x.sector,'n',x.n) order by x.n desc),'[]'::jsonb) from (select sector, count(*) n from base group by sector order by count(*) desc limit 12) x)
-  ) into out;
-  return out;
-end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_support_anonymity_scan(p_text text, p_subject text, p_attachment_ref text, p_supplier_lead_id bigint, p_quote_id text DEFAULT NULL::text)
@@ -12675,6 +16628,16 @@ begin
   if new.state <> 'closed' or old.state = 'closed' or new.csat_requested_at is not null then return null; end if;
   if exists (select 1 from public.feedback f where f.case_id = new.case_id and f.kind = 'csat') then return null; end if;
   select * into v_p from public.support_customer_profile where id = new.customer_profile_id;
+  -- 18 Nov 2026 (sales_engineer): an invited supplier who has not registered is a sale in progress, not a service he can rate. His
+  -- case closes without a survey; the chase (supplier_reply_followup) carries the conversation on until he registers or declines.
+  if exists (select 1 from public.leads l
+              where (l.id = v_p.lead_id or (v_p.lead_id is null and lower(btrim(l.email)) = lower(btrim(coalesce(v_p.email, new.party_id, '')))))
+                and (l.invited_at is not null or l.invite_status is not null)
+                and not coalesce(l.claimed, false) and l.registration_submitted_at is null) then
+    update public.support_case set csat_requested_at = now(), csat_request_error = 'not asked: an invited supplier who has not registered (a sale in progress, not a service to rate)'
+     where case_id = new.case_id;
+    return null;
+  end if;
   v_body := case when v_lang = 'ar'
     then 'كيف كانت خدمتنا في البلاغ ' || new.case_ref || E'؟\nأرسلوا رقمًا من ١ (غير راضٍ) إلى ٥ (راضٍ جدًا)، '
          || 'ويمكنكم إضافة رقم ثانٍ من ١ (صعب جدًا) إلى ٧ (سهل جدًا) لمدى سهولة حل المشكلة. مثال: ٥ ٧'
@@ -12712,6 +16675,7 @@ CREATE OR REPLACE FUNCTION public.fn_support_case_closed_tells_the_reporter()
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+
 declare v_h public.agent_actions; v_email text; v_lang text; v_notif bigint;
 begin
   if new.state <> 'closed' or old.state = 'closed' then return null; end if;
@@ -12723,7 +16687,7 @@ begin
   elsif new.party_kind = 'supplier' then
     select l.email into v_email from public.leads l where l.id::text = new.party_id;
   end if;
-  if v_email ~ '@' then
+  if v_email ~ '@' and coalesce(current_setting('qd.support_case_close_silently', true), '') <> 'on' then
    begin   -- a refused notice (a guard on notifications) must never undo the close itself
     insert into public.notifications (type, kind, to_email, to_role, channel, lang, subject, body, requested_by, sender)
     values ('support_case_closed', 'support_case_closed', v_email, new.party_kind, 'email', v_lang,
@@ -12746,6 +16710,42 @@ begin
   end if;
   return null;
 end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_support_case_email_summaries_owed(p_limit integer DEFAULT 3)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.last_inbound_at), '[]'::jsonb)
+    from (
+      select c.case_ref, c.summary_text, c.summary_version, c.last_inbound_at, p.id as profile,
+             left(coalesce(m.subject, '') || E'\n' || coalesce(m.body, ''), 1500) as their_message,
+             left(n.body, 1500) as our_reply
+        from public.support_case c
+        join public.support_customer_profile p on p.id = c.customer_profile_id
+        cross join lateral (
+          select i.* from public.inbound_messages i
+           where p.email is not null and lower(substring(coalesce(i.from_email, '') from '([^<>[:space:]"]+@[^<>[:space:]"]+)')) = lower(p.email)
+             and i.replied_at is not null and i.created_at >= c.last_inbound_at - interval '2 minutes'
+           order by i.replied_at desc limit 1) m
+        cross join lateral (
+          select x.body from public.notifications x
+           where x.type = 'inbound_reply' and x.channel = 'email' and lower(btrim(x.to_email)) = lower(p.email)
+             and x.created_at >= m.replied_at - interval '2 minutes' and coalesce(btrim(x.body), '') <> ''
+           order by x.id limit 1) n
+       where c.state <> 'closed' and c.last_channel = 'email'
+         and c.last_inbound_at between now() - interval '24 hours' and now() - interval '5 minutes'
+         and not exists (select 1 from public.support_case c2
+                          where c2.customer_profile_id = c.customer_profile_id and c2.summary_updated_at >= c.last_inbound_at)
+         -- each catch-up is a paid model call: a fixture address only while a rehearsal window is open
+         and (not public.fn_is_demo_email(p.email)
+              or coalesce((select (d.value #>> '{}')::boolean from public.decision_policy d where d.key = 'demo_rehearsal_active'), false))
+       order by c.last_inbound_at
+       limit greatest(1, least(coalesce(p_limit, 3), 20))
+    ) x;
+$function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_support_case_idle_close()
@@ -12833,6 +16833,68 @@ begin
     new.last_activity_at := now();
   end if;
   return new;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_support_case_links_a_fault(p_party_kind text, p_party_id text, p_email text, p_phone text, p_issue_key text, p_channel text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_cust uuid; v_lead bigint; v_email text := nullif(lower(btrim(coalesce(p_email, ''))), ''); v_tail text; c public.support_case;
+  v_handset boolean; v_prefix text;
+  v_entry jsonb;
+begin
+  if coalesce(p_issue_key, '') !~ '^support:fault:[0-9a-f]{16}$' then return jsonb_build_object('linked', false, 'reason', 'not a fault key'); end if;
+  -- only a fault support really filed is linked: a caller cannot plant a status on someone's case
+  if not exists (select 1 from public.support_fault_report r where r.issue_key = p_issue_key) then
+    return jsonb_build_object('linked', false, 'reason', 'no filed report has this key');
+  end if;
+  if p_party_kind = 'customer' and p_party_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_cust := p_party_id::uuid; end if;
+  if p_party_kind = 'supplier' and p_party_id ~ '^[0-9]{1,18}$' then v_lead := p_party_id::bigint; end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+$' then v_email := null; end if;
+  if length(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g')) >= 9 then v_tail := right(regexp_replace(p_phone, '[^0-9]', '', 'g'), 9); end if;
+  if v_cust is null and v_lead is null and v_email is null and v_tail is null then return jsonb_build_object('linked', false, 'reason', 'no identity'); end if;
+
+  -- A PHONE MAY CONFIRM, NEVER SELECT (a_phone_tail_never_joins_two_people.sql, applied before this file; release wave C): a
+  -- number alone is the handset that wrote: it names its confirmed owner (one party or nobody), and only the unnamed handset
+  -- profile on the same number and country; beside an account or an address it selects nothing.
+  v_handset := v_cust is null and v_lead is null and v_email is null;
+  if v_handset and v_tail is not null then
+    v_prefix := public.fn_phone_prefix(p_phone);
+    select o.customer_id, o.lead_id into v_cust, v_lead from public.fn_whatsapp_owner(p_phone) o limit 1;
+  end if;
+
+  -- the newest open case of any profile that is theirs; their newest case when none is open (a read: no profile is created)
+  select s.* into c from public.support_case s join public.support_customer_profile p on p.id = s.customer_profile_id
+   where (v_cust is not null and p.customer_id = v_cust) or (v_lead is not null and p.lead_id = v_lead)
+      or (v_email is not null and p.email = v_email
+          and not (v_cust is not null and p.customer_id is not null and p.customer_id <> v_cust)
+          and not (v_lead is not null and p.lead_id is not null and p.lead_id <> v_lead))
+      or (v_handset and v_tail is not null and p.phone_tail = v_tail
+          and p.customer_id is null and p.lead_id is null and p.email is null
+          and (p.phone_prefix is null or v_prefix is null or p.phone_prefix = v_prefix))
+   order by (s.state <> 'closed') desc, s.last_activity_at desc, s.case_id desc
+   limit 1
+   for update of s;
+  if c.case_id is null then return jsonb_build_object('linked', false, 'reason', 'the person has no case yet'); end if;
+
+  if exists (select 1 from jsonb_array_elements(case when jsonb_typeof(c.linked_refs -> 'faults') = 'array' then c.linked_refs -> 'faults' else '[]'::jsonb end) f
+              where f ->> 'issue_key' = p_issue_key) then
+    return jsonb_build_object('linked', true, 'case_ref', c.case_ref, 'already', true);
+  end if;
+  v_entry := jsonb_build_object('issue_key', p_issue_key, 'channel', left(coalesce(p_channel, ''), 20), 'at', now());
+  -- newest 20 faults are kept on one case; every other key of linked_refs is left as it is
+  update public.support_case
+     set linked_refs = jsonb_set(coalesce(linked_refs, '{}'::jsonb), '{faults}',
+           (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (
+              select e, n from jsonb_array_elements(case when jsonb_typeof(linked_refs -> 'faults') = 'array' then linked_refs -> 'faults' else '[]'::jsonb end
+                                                    || jsonb_build_array(v_entry)) with ordinality q(e, n)
+               order by n desc limit 20) z), true)
+   where case_id = c.case_id;
+  return jsonb_build_object('linked', true, 'case_ref', c.case_ref);
 end $function$
 
 
@@ -13056,6 +17118,8 @@ AS $function$
          -- to the newest open case, the step after the reply may record it on another one, and the exchange is then recorded
          and not exists (select 1 from public.support_case c2
                           where c2.customer_profile_id = c.customer_profile_id and c2.summary_updated_at >= c.last_inbound_at)
+         -- the catch-up reads the turns BY TAIL: a tail another profile shares would mix two people (a_phone_tail_never_joins_two_people.sql)
+         and not exists (select 1 from public.support_customer_profile p2 where p2.phone_tail = p.phone_tail and p2.id <> p.id)
          and exists (select 1 from public.wa_messages m
                       where m.created_at >= c.last_inbound_at - interval '2 minutes'
                         and right(regexp_replace(coalesce(m.wa_from, ''), '[^0-9]', '', 'g'), 9) = p.phone_tail
@@ -13090,9 +17154,8 @@ begin
       into v_base from public.customers cu where cu.id = p.customer_id;
     v_entity := 'customer'; v_id := p.customer_id::text;
   elsif p.lead_id is not null then
-    select '/QuotesDone Backup/Suppliers/' || public.fn_dbx_category(l.id) || '/' || public.fn_dbx_safe(coalesce(l.company_name, 'Supplier'))
-           || ' (' || l.id || ')/'
-      into v_base from public.leads l where l.id = p.lead_id;
+    -- 13 Nov 2026 (ruling 1680): his ruled folder; none yet (no name or no main category) and the summary waits for its next version
+    v_base := public.fn_dbx_supplier_folder(p.lead_id);
     v_entity := 'supplier'; v_id := p.lead_id::text;
   end if;
   if v_base is null then return false; end if;
@@ -13478,6 +17541,64 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_support_fault_fixed(p_issue_key text, p_lead_id bigint, p_observed text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r public.support_fault_report; v_owed boolean; n_told int := 0; n_no_email int := 0; n_covered int := 0; v_ar boolean; v_prev text;
+  v_reached text[] := '{}'; v_keys text[] := '{}'; v_leads bigint[] := '{}'; k text;
+begin
+  if coalesce(btrim(p_observed), '') = '' then raise exception 'fn_support_fault_fixed: a fix is told only against what was observed'; end if;
+  for r in select * from public.support_fault_report
+            where told_at is null and ((p_issue_key is not null and issue_key = p_issue_key) or (p_lead_id is not null and lead_id = p_lead_id))
+            order by id for update skip locked loop
+    v_ar := r.lang = 'ar' and r.audience <> 'supplier';
+    v_keys := v_keys || r.issue_key;
+    if r.email is null then
+      update public.support_fault_report set told_at = now(), told = 'no_email: the channel gave no address to write to', fixed_observed = left(p_observed, 500) where id = r.id;
+      n_no_email := n_no_email + 1;
+    elsif r.email = any (v_reached) or public.fn_it_told_recently(r.email, 'fixed') is not null then
+      v_prev := coalesce(public.fn_it_told_recently(r.email, 'fixed'), 'it_fault.fixed');
+      update public.support_fault_report set told_at = now(), told = 'covered: told once by ' || v_prev || ' (one notice per person per repair)',
+             fixed_observed = left(p_observed, 500) where id = r.id;
+      n_covered := n_covered + 1;
+    else
+      v_owed := public.fn_it_tells_the_person('it_fault.fixed', r.id::text, r.audience, r.email, r.lang,
+        case when v_ar then 'QuotesDone: تم إصلاح المشكلة' else 'QuotesDone: the problem you told us about is fixed' end,
+        case when v_ar then 'أخبرتمونا أن شيئًا لا يعمل على QuotesDone. تم إصلاحه الآن، ويمكنكم المتابعة من حيث توقفتم.' || chr(10) || chr(10) || 'فريق QuotesDone'
+             else 'You told us something was not working on QuotesDone. It is fixed now, and you can carry on from where you stopped.' || chr(10) || chr(10) || 'The QuotesDone team' end,
+        'Write a short e-mail telling them the problem they reported to us is fixed and they can carry on from where they stopped. Thank them for telling us.',
+        'STATUS: fixed' || chr(10) || 'WHAT THEY CAN DO NOW: carry on from where they stopped');
+      update public.support_fault_report set told_at = now(), told = case when v_owed then 'owed' else 'not_owed: already told or not reachable in this mode' end,
+             fixed_observed = left(p_observed, 500) where id = r.id;
+      v_reached := v_reached || r.email;
+      if v_owed then n_told := n_told + 1; end if;
+    end if;
+    if r.handoff_id is not null then
+      -- the originator (customer_support) closes its hand-over once the fix is observed (trg_handoff_only_originator_closes)
+      perform set_config('qd.handoff_closer', 'customer_support', true);
+      perform public.fn_seat_handoff_complete(r.handoff_id, jsonb_build_object('verdict', 'fixed', 'observed', left(p_observed, 500), 'told', r.email is not null,
+                                                                          'closed_by', 'customer_support'));
+      perform set_config('qd.handoff_closer', '', true);
+    end if;
+    if r.lead_id is not null and not r.lead_id = any (v_leads) then
+      v_leads := v_leads || r.lead_id;
+      perform public.fn_emit('support.registration_rescued', 'leads', r.lead_id::text, 'customer_support',
+        jsonb_build_object('supplier_id', r.lead_id, 'issue_key', r.issue_key, 'report_id', r.id, 'told', r.email is not null, 'observed', left(p_observed, 300)));
+    end if;
+  end loop;
+  if p_issue_key like 'support:fault:%' then v_keys := v_keys || p_issue_key; end if;
+  foreach k in array array(select distinct x from unnest(v_keys) x where x like 'support:fault:%') loop
+    if not exists (select 1 from public.support_fault_report where issue_key = k and told_at is null) then
+      perform public.fn_it_engineer_finding_close(k, 'fixed and verified: ' || left(p_observed, 400));
+    end if;
+  end loop;
+  return jsonb_build_object('told', n_told, 'covered', n_covered, 'no_email', n_no_email);
+end $function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_support_feedback_record(p_case_ref text, p_csat numeric, p_ces numeric DEFAULT NULL::numeric, p_comment text DEFAULT NULL::text, p_channel text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -13502,6 +17623,61 @@ begin
     on conflict (case_id, kind) where case_id is not null and kind is not null do nothing;
   end if;
   return jsonb_build_object('ok', true, 'case_ref', v_case.case_ref, 'csat_recorded', n = 1);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_support_hands_it_a_fault(p_channel text, p_case_key text, p_lang text, p_audience text, p_turns jsonb, p_email text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_fx boolean := coalesce(current_setting('qd.duty_fixtures', true), '') = 'on';
+  v_email text := lower(nullif(btrim(coalesce(p_email, '')), ''));
+  v_hour text := to_char(now() at time zone 'UTC', 'YYYYMMDDHH24');
+  v_key text := 'support:fault:' || left(md5(coalesce(p_case_key, '')), 16);
+  v_turns jsonb; v_lead bigint; v_cust uuid; v_demo boolean; r public.support_fault_report; v_h bigint;
+begin
+  if p_channel is null or p_channel not in ('widget', 'whatsapp', 'email', 'portal') then
+    return jsonb_build_object('filed', false, 'reason', 'unknown channel');
+  end if;
+  if coalesce(length(btrim(p_case_key)), 0) not between 3 and 200 then return jsonb_build_object('filed', false, 'reason', 'no case key'); end if;
+  if v_email is not null and v_email !~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' then v_email := null; end if;
+  -- the person's last turns, masked, at most 3, each at most 1000 characters
+  select coalesce(jsonb_agg(jsonb_build_object('role', left(coalesce(t->>'role', 'person'), 20), 'text', public.fn_it_mask_text(t->>'text'))), '[]'::jsonb)
+    into v_turns
+    from (select t from jsonb_array_elements(case when jsonb_typeof(p_turns) = 'array' then p_turns else '[]'::jsonb end) with ordinality x(t, n)
+           order by n desc limit 3) z;
+  v_demo := (v_email is not null and public.fn_is_demo_email(v_email)) or coalesce(p_turns::text, '') ~* 'ZZ DEMO' or p_case_key ~* 'demo';
+  if v_demo is distinct from v_fx then return jsonb_build_object('filed', false, 'reason', case when v_demo then 'a demo report is not filed (ruling 1199)' else 'a live report is not filed in a fixture run' end); end if;
+
+  if v_email is not null then
+    select l.id into v_lead from public.leads l where lower(btrim(l.claimed_by)) = v_email and not coalesce(l.banned, false) order by l.id desc limit 1;
+    if v_lead is null then select c.id into v_cust from public.customers c where lower(btrim(c.email)) = v_email order by c.created_at desc limit 1; end if;
+  end if;
+
+  insert into public.support_fault_report (channel, case_key, hour_key, lang, audience, email, lead_id, customer_id, turns, issue_key, fixture)
+  values (p_channel, p_case_key, v_hour, case when p_lang = 'ar' then 'ar' else 'en' end,
+          case when p_audience in ('customer', 'supplier') then p_audience else 'visitor' end, v_email, v_lead, v_cust, v_turns, v_key, v_fx)
+  on conflict (case_key, hour_key) do nothing
+  returning * into r;
+  if r.id is null then return jsonb_build_object('filed', false, 'reason', 'already filed for this case this hour', 'issue_key', v_key); end if;
+
+  perform public.fn_it_engineer_finding_upsert(v_key,
+    'A person told support something is broken (' || p_channel || ')',
+    'customer_support -> it_engineer (support.root_cause, live_fault)', 'internal', 1,
+    jsonb_build_object('owner_seat', 'it_engineer', 'subject', 'support', 'duty', 'support_fault', 'report_id', r.id, 'channel', p_channel,
+                       'lead_id', v_lead, 'customer_id', v_cust, 'can_tell', v_email is not null, 'turns', v_turns, 'demo', v_fx),
+    '{}'::text[], array['which fault the person hit: the IT engineer reads their account and the telemetry of the hour'], 'customer_support');
+
+  if v_fx then perform set_config('qd.probe_files_demo_handoff', 'on', true); end if;
+  v_h := public.fn_seat_handoff('customer_support', 'it_engineer', 'support.root_cause', 'support_fault_report', r.id::text,
+    jsonb_build_object('path', 'live_fault', 'report_id', r.id, 'issue_key', v_key, 'channel', p_channel, 'lead_id', v_lead,
+                       'customer_id', v_cust, 'can_tell', v_email is not null, 'turns', v_turns, 'demo', v_fx));
+  if v_fx then perform set_config('qd.probe_files_demo_handoff', '', true); end if;
+  update public.support_fault_report set handoff_id = v_h where id = r.id;
+  return jsonb_build_object('filed', true, 'report_id', r.id, 'issue_key', v_key, 'handoff_id', v_h, 'can_tell', v_email is not null, 'lead_id', v_lead);
 end $function$
 
 
@@ -13984,7 +18160,14 @@ begin
     select jsonb_agg(jsonb_build_object('case_ref', x.case_ref, 'title', coalesce(x.title, left(x.subject, 160)),
                                         'summary_text', x.summary_text, 'summary_version', x.summary_version,
                                         'status', x.status_plain, 'channels', x.channels, 'last_activity_at', x.last_activity_at,
-                                        'prior_activity_at', x.prior_activity_at)
+                                        'prior_activity_at', x.prior_activity_at,
+                                        -- the promises still open on this case (16 Nov 2026): every reply keeps them, whichever case it works from
+                                        'promises', coalesce((
+                                          select jsonb_agg(jsonb_build_object('what', pr.what, 'due_text', pr.due_text, 'due_at', pr.due_at,
+                                                                              'owner_seat', pr.owner_seat) order by pr.due_at nulls last, pr.id)
+                                            from (select * from public.support_case_promise
+                                                   where case_id = x.case_id and status = 'open'
+                                                   order by due_at nulls last, id limit 5) pr), '[]'::jsonb))
                      order by x.last_activity_at desc)
       from (select * from public.support_case where customer_profile_id = v_prof and state <> 'closed'
              order by last_activity_at desc limit 5) x), '[]'::jsonb));
@@ -14017,7 +18200,7 @@ begin
   select id, email into v_lead, v_to from public.leads
    where lower(email) = lower(btrim(p_claimed_email)) order by id limit 1;
 
-  v_code := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  v_code := public.fn_one_time_code_six_digits();
 
   if v_lead is not null then
     insert into public.support_identity_challenge
@@ -14078,6 +18261,72 @@ begin
 end $function$
 
 
+CREATE OR REPLACE FUNCTION public.fn_support_profile_collisions()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with p as (select * from public.support_customer_profile where phone_tail is not null),
+  wa as (
+    select m.wa_from, m.created_at, right(regexp_replace(coalesce(m.wa_from, ''), '[^0-9]', '', 'g'), 9) as tail
+      from public.wa_messages m
+     where coalesce(btrim(m.inbound), '') <> '' and coalesce(m.meta ->> 'audience', '') <> 'founder'),
+  handsets as (
+    select p.id, count(distinct public.fn_phone_prefix(w.wa_from)) as n
+      from p join wa w on w.tail = p.phone_tail and w.created_at >= p.created_at - interval '1 minute'
+     group by p.id having count(distinct public.fn_phone_prefix(w.wa_from)) > 1),
+  unconfirmed as (
+    select p.id from p
+     where (p.customer_id is not null or p.lead_id is not null or p.email is not null)
+       and exists (select 1 from wa w
+                    where w.tail = p.phone_tail and w.created_at >= p.created_at - interval '1 minute'
+                      and not exists (select 1 from public.fn_whatsapp_owner(w.wa_from) o
+                                       where o.customer_id = p.customer_id or o.lead_id = p.lead_id))),
+  other_c as (
+    select p.id, array_agg(distinct c.id::text) as ids from p
+      join public.customers c on right(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g'), 9) = p.phone_tail
+                             and c.id is distinct from p.customer_id
+     where not exists (select 1 from public.support_customer_profile x where x.customer_id = c.id)
+       and (exists (select 1 from public.inbound_messages m
+                     where lower(substring(coalesce(m.from_email, '') from '([^<>\s"]+@[^<>\s"]+)')) = lower(btrim(c.email))
+                       and m.created_at >= p.created_at and m.triaged_at is not null)
+            or exists (select 1 from public.assistant_logs a where a.audience = 'customer:' || c.id::text and a.created_at >= p.created_at))
+     group by p.id),
+  other_l as (
+    select p.id, array_agg(distinct l.id::text) as ids from p
+      join public.leads l on right(regexp_replace(coalesce(l.phone_e164, l.phone, ''), '[^0-9]', '', 'g'), 9) = p.phone_tail
+                         and l.id is distinct from p.lead_id
+     where not exists (select 1 from public.support_customer_profile x where x.lead_id = l.id)
+       and (exists (select 1 from public.inbound_messages m
+                     where lower(substring(coalesce(m.from_email, '') from '([^<>\s"]+@[^<>\s"]+)')) = lower(btrim(l.email))
+                       and m.created_at >= p.created_at and m.triaged_at is not null)
+            or exists (select 1 from public.assistant_logs a where a.audience = 'supplier:' || l.id::text and a.created_at >= p.created_at))
+     group by p.id),
+  flagged as (
+    select p.id,
+           array_remove(array[case when h.id is not null then 'two_country_prefixes_on_one_tail' end,
+                              case when u.id is not null then 'whatsapp_from_a_number_that_is_not_theirs' end,
+                              case when oc.id is not null or ol.id is not null then 'another_registered_person_on_the_tail_wrote_in' end], null) as reasons,
+           coalesce(oc.ids, '{}') as other_customer_ids, coalesce(ol.ids, '{}') as other_lead_ids
+      from p
+      left join handsets h on h.id = p.id left join unconfirmed u on u.id = p.id
+      left join other_c oc on oc.id = p.id left join other_l ol on ol.id = p.id
+     where h.id is not null or u.id is not null or oc.id is not null or ol.id is not null)
+  select jsonb_build_object(
+    'profiles_to_review', (select count(*) from flagged),
+    'how', 'read both people''s records, then fn_support_profile_split(profile, the case refs that are the other person''s, '
+           || 'their kind and id, e-mail, phone, reviewed_by, reason) with p_dry_run => true first',
+    'items', coalesce((select jsonb_agg(jsonb_build_object(
+               'profile_id', f.id, 'reasons', to_jsonb(f.reasons),
+               'other_customer_ids', to_jsonb(f.other_customer_ids), 'other_lead_ids', to_jsonb(f.other_lead_ids),
+               'cases', coalesce((select jsonb_agg(jsonb_build_object('case_ref', c.case_ref, 'channels', c.channels, 'opened_at', c.opened_at,
+                                                                      'state', c.state) order by c.opened_at)
+                                    from public.support_case c where c.customer_profile_id = f.id), '[]'::jsonb)) order by f.id)
+                         from flagged f), '[]'::jsonb));
+$function$
+
+
 CREATE OR REPLACE FUNCTION public.fn_support_profile_resolve(p_kind text, p_party_id text, p_email text, p_phone text)
  RETURNS bigint
  LANGUAGE plpgsql
@@ -14085,39 +18334,106 @@ CREATE OR REPLACE FUNCTION public.fn_support_profile_resolve(p_kind text, p_part
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_cust uuid; v_lead bigint; v_email text; v_tail text; v_name text; v_id bigint;
+  v_cust uuid; v_lead bigint; v_email text; v_tail text; v_prefix text; v_name text; v_id bigint;
   v_kind text := case when p_kind in ('customer', 'supplier') then p_kind else 'unknown' end;
+  v_confirms boolean := false;    -- the number may confirm: the sending handset itself, or the record's verified number
+  v_okind text; v_ocust uuid; v_olead bigint;
+  v_clash bigint[] := '{}'; v_clash_on text;
 begin
+  -- A HANDSET WITH NO OTHER NAME is first asked who its confirmed owner is (one party or nobody), so the WhatsApp case read
+  -- (case_memory.ts startWaCase: phone only) lands on the profile the wiring recorded the message on.
+  if v_kind = 'unknown' and nullif(btrim(coalesce(p_email, '')), '') is null and nullif(btrim(coalesce(p_phone, '')), '') is not null then
+    select o.party_kind, o.customer_id, o.lead_id into v_okind, v_ocust, v_olead from public.fn_whatsapp_owner(p_phone) o limit 1;
+    if v_okind = 'customer' then v_kind := 'customer'; p_party_id := v_ocust::text;
+    elsif v_okind = 'supplier' then v_kind := 'supplier'; p_party_id := v_olead::text; end if;
+  end if;
+
   if v_kind = 'customer' and p_party_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     v_cust := p_party_id::uuid;
-    select lower(btrim(c.email)), c.phone, c.full_name into v_email, p_phone, v_name
+    select lower(btrim(c.email)), c.phone, c.full_name, coalesce(c.phone_verified, false) into v_email, p_phone, v_name, v_confirms
       from public.customers c where c.id = v_cust;
     v_email := coalesce(v_email, lower(btrim(p_email)));
   elsif v_kind = 'supplier' and p_party_id ~ '^[0-9]+$' then
     v_lead := p_party_id::bigint;
-    select lower(btrim(l.email)), coalesce(l.phone_e164, l.phone), l.company_name into v_email, p_phone, v_name
+    -- owner_phone_verified is about l.phone (the owner's number, as fn_whatsapp_owner reads it); phone_e164 is the listed
+    -- company's number we found, so it confirms only when it is that same number (review of d2523facd)
+    select lower(btrim(l.email)), coalesce(l.phone_e164, l.phone), l.company_name,
+           coalesce(l.owner_phone_verified, false)
+             and right(regexp_replace(coalesce(l.phone, ''), '[^0-9]', '', 'g'), 9)
+               = right(regexp_replace(coalesce(l.phone_e164, l.phone, ''), '[^0-9]', '', 'g'), 9)
+      into v_email, p_phone, v_name, v_confirms
       from public.leads l where l.id = v_lead;
     v_email := coalesce(v_email, lower(btrim(p_email)));
   else
     v_email := lower(btrim(p_email));
+    -- a number with no other name is the handset the message came from; a number typed beside an address is a claim
+    v_confirms := nullif(v_email, '') is null;
   end if;
+  v_confirms := coalesce(v_confirms, false);
   if v_email !~ '^[^@\s]+@[^@\s]+$' then v_email := null; end if;
   v_tail := right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9);
   if length(v_tail) < 9 then v_tail := null; end if;
+  v_prefix := case when v_tail is not null then public.fn_phone_prefix(p_phone) end;
   if v_cust is null and v_lead is null and v_email is null and v_tail is null then return null; end if;
 
+  -- 1. the account itself
   select p.id into v_id from public.support_customer_profile p
    where (v_cust is not null and p.customer_id = v_cust)
       or (v_lead is not null and p.lead_id = v_lead)
-      or (v_email is not null and p.email = v_email)
-      or (v_tail is not null and p.phone_tail = v_tail)
-   order by (p.customer_id = v_cust) desc nulls last, (p.lead_id = v_lead) desc nulls last,
-            (p.email = v_email) desc nulls last, p.id
+   order by (p.customer_id = v_cust) desc nulls last, p.id
    limit 1;
 
+  -- 2. the mailbox (e-mail is the identity), unless that profile is a different account
+  if v_id is null and v_email is not null then
+    select p.id into v_id from public.support_customer_profile p
+     where p.email = v_email
+       and not (v_cust is not null and p.customer_id is not null and p.customer_id <> v_cust)
+       and not (v_lead is not null and p.lead_id is not null and p.lead_id <> v_lead)
+     order by p.id
+     limit 1;
+    if v_id is null then
+      select coalesce(array_agg(p.id order by p.id), '{}') into v_clash from public.support_customer_profile p where p.email = v_email;
+      if cardinality(v_clash) > 0 then v_clash_on := 'email'; end if;
+    end if;
+  end if;
+
+  -- 3. the number: it may confirm, never select. Only a confirming number, only a profile nobody has named (no e-mail, customer
+  --    or lead), only with the same country prefix where both are known.
+  if v_id is null and v_tail is not null and v_confirms then
+    select p.id into v_id from public.support_customer_profile p
+     where p.phone_tail = v_tail
+       and p.customer_id is null and p.lead_id is null and p.email is null
+       and (p.phone_prefix is null or v_prefix is null or p.phone_prefix = v_prefix)
+     order by (p.phone_prefix = v_prefix) desc nulls last, p.id
+     limit 1;
+  end if;
+  -- the hole this file closes: a different named person on the same tail is a collision, not a match
+  if v_id is null and v_clash_on is null and v_tail is not null
+     and (v_cust is not null or v_lead is not null or v_email is not null) then
+    select coalesce(array_agg(p.id order by p.id), '{}') into v_clash from public.support_customer_profile p
+     where p.phone_tail = v_tail and (p.customer_id is not null or p.lead_id is not null or p.email is not null);
+    if cardinality(v_clash) > 0 then v_clash_on := 'phone_tail'; end if;
+  end if;
+
   if v_id is null then
-    insert into public.support_customer_profile (party_kind, customer_id, lead_id, email, phone_tail, display_name)
-    values (v_kind, v_cust, v_lead, v_email, v_tail, v_name) returning id into v_id;
+    insert into public.support_customer_profile (party_kind, customer_id, lead_id, email, phone_tail, phone_prefix, display_name)
+    values (v_kind, v_cust, v_lead, v_email, v_tail, v_prefix, v_name) returning id into v_id;
+    if v_clash_on is not null then
+      begin
+        perform public.fn_it_engineer_finding_upsert('customer_support:profile_identity_collision:' || v_id,
+          'Two named people met on one ' || case v_clash_on when 'email' then 'e-mail address' else 'phone number (last nine digits)' end
+            || '; support profile ' || v_id || ' was opened apart, nothing was joined',
+          'public.fn_support_profile_resolve', 'internal', cardinality(v_clash) + 1,
+          jsonb_build_object('profile_id', v_id, 'kept_apart_from', to_jsonb(v_clash), 'key', v_clash_on, 'party_kind', v_kind,
+                             'owner_seat', 'customer_support',
+                             'fixture', coalesce(v_email like '%@example.invalid', false) or public.fn_is_demo_phone(p_phone)),
+          '{}'::text[],
+          array['whether the two are in fact one person: then read both records and join them by hand; never on the number alone'],
+          'customer_support');
+      exception when others then
+        raise warning 'fn_support_profile_resolve: collision of profile % not recorded: %', v_id, sqlerrm;
+      end;
+    end if;
   else
     update public.support_customer_profile p
        set party_kind   = case when p.party_kind = 'unknown' then v_kind else p.party_kind end,
@@ -14125,11 +18441,116 @@ begin
            lead_id      = coalesce(p.lead_id, case when not exists (select 1 from public.support_customer_profile x where x.lead_id = v_lead) then v_lead end),
            email        = coalesce(p.email, v_email),
            phone_tail   = coalesce(p.phone_tail, v_tail),
+           phone_prefix = case when p.phone_tail is null or p.phone_tail = v_tail then coalesce(p.phone_prefix, v_prefix) else p.phone_prefix end,
            display_name = coalesce(p.display_name, v_name),
            last_seen_at = now()
      where p.id = v_id;
   end if;
   return v_id;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public.fn_support_profile_split(p_profile bigint, p_case_refs text[], p_kind text, p_party_id text, p_email text, p_phone text, p_reviewed_by text, p_reason text, p_dry_run boolean DEFAULT true)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  s public.support_customer_profile; t public.support_customer_profile;
+  v_kind text := case when p_kind in ('customer', 'supplier') then p_kind else 'unknown' end;
+  v_cust uuid; v_lead bigint; v_email text := nullif(lower(btrim(coalesce(p_email, ''))), '');
+  v_tail text := nullif(right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9), '');
+  v_cases bigint[]; v_unknown text[]; v_clear text[] := '{}'; v_target bigint; v_feedback int; v_action bigint;
+begin
+  if coalesce(btrim(p_reviewed_by), '') = '' or coalesce(btrim(p_reason), '') = '' then
+    return jsonb_build_object('ok', false, 'reason', 'a split is a reviewed decision: name who read both records and why');
+  end if;
+  select * into s from public.support_customer_profile where id = p_profile for update;
+  if s.id is null then return jsonb_build_object('ok', false, 'reason', 'no such profile'); end if;
+  if coalesce(cardinality(p_case_refs), 0) = 0 then return jsonb_build_object('ok', false, 'reason', 'name the cases that are the other person''s'); end if;
+  select coalesce(array_agg(c.case_id), '{}') into v_cases from public.support_case c
+   where c.case_ref = any (p_case_refs) and c.customer_profile_id = p_profile;
+  select coalesce(array_agg(r), '{}') into v_unknown from unnest(p_case_refs) r
+   where not exists (select 1 from public.support_case c where c.case_ref = r and c.customer_profile_id = p_profile);
+  if cardinality(v_unknown) > 0 then
+    return jsonb_build_object('ok', false, 'reason', 'these cases are not on the profile', 'cases', to_jsonb(v_unknown));
+  end if;
+  if v_kind = 'customer' then
+    if coalesce(p_party_id, '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      return jsonb_build_object('ok', false, 'reason', 'a customer is named by their customer id');
+    end if;
+    v_cust := p_party_id::uuid;
+    if not exists (select 1 from public.customers c where c.id = v_cust) then return jsonb_build_object('ok', false, 'reason', 'no such customer'); end if;
+  elsif v_kind = 'supplier' then
+    if coalesce(p_party_id, '') !~ '^[0-9]+$' then return jsonb_build_object('ok', false, 'reason', 'a supplier is named by their lead id'); end if;
+    v_lead := p_party_id::bigint;
+    if not exists (select 1 from public.leads l where l.id = v_lead) then return jsonb_build_object('ok', false, 'reason', 'no such supplier'); end if;
+  elsif v_email is null and v_tail is null then
+    return jsonb_build_object('ok', false, 'reason', 'name the other person: an account, an e-mail or the number');
+  end if;
+  if v_email is not null and v_email !~ '^[^@\s]+@[^@\s]+$' then return jsonb_build_object('ok', false, 'reason', 'not an e-mail address'); end if;
+  if v_tail is not null and length(v_tail) < 9 then v_tail := null; end if;
+
+  -- what moves off the source with the person
+  if v_cust is not null and s.customer_id = v_cust then v_clear := v_clear || 'customer_id'::text; end if;
+  if v_lead is not null and s.lead_id = v_lead then v_clear := v_clear || 'lead_id'::text; end if;
+  if v_email is not null and s.email = v_email then v_clear := v_clear || 'email'::text; end if;
+  -- the other person's own profile, when one exists already (their account, else their mailbox)
+  select * into t from public.support_customer_profile x
+   where x.id <> p_profile
+     and ((v_cust is not null and x.customer_id = v_cust) or (v_lead is not null and x.lead_id = v_lead)
+          or (v_email is not null and x.email = v_email
+              and not (v_cust is not null and x.customer_id is not null and x.customer_id <> v_cust)
+              and not (v_lead is not null and x.lead_id is not null and x.lead_id <> v_lead)))
+   order by (x.customer_id = v_cust) desc nulls last, (x.lead_id = v_lead) desc nulls last, x.id
+   limit 1;
+  select count(*) into v_feedback from public.feedback f where f.case_id = any (v_cases);
+
+  if p_dry_run then
+    return jsonb_build_object('ok', true, 'dry_run', true, 'profile', p_profile,
+      'would', jsonb_build_object(
+        'target', case when t.id is not null then jsonb_build_object('use_profile', t.id) else jsonb_build_object('open_profile', v_kind) end,
+        'move_cases', to_jsonb(p_case_refs), 'move_ratings', v_feedback,
+        'clear_on_source', to_jsonb(v_clear),
+        'cases_left_on_source', (select count(*) from public.support_case c where c.customer_profile_id = p_profile) - cardinality(v_cases)));
+  end if;
+
+  if cardinality(v_clear) > 0 then
+    update public.support_customer_profile
+       set customer_id = case when 'customer_id' = any (v_clear) then null else customer_id end,
+           lead_id     = case when 'lead_id' = any (v_clear) then null else lead_id end,
+           email       = case when 'email' = any (v_clear) then null else email end,
+           party_kind  = case when ('customer_id' = any (v_clear) and lead_id is null) or ('lead_id' = any (v_clear) and customer_id is null)
+                              then 'unknown' else party_kind end
+     where id = p_profile;
+  end if;
+  if t.id is not null then
+    v_target := t.id;
+  else
+    insert into public.support_customer_profile (party_kind, customer_id, lead_id, email, phone_tail, phone_prefix, display_name)
+    values (v_kind, v_cust, v_lead, v_email, v_tail, case when v_tail is not null then public.fn_phone_prefix(p_phone) end,
+            case when v_cust is not null then (select c.full_name from public.customers c where c.id = v_cust)
+                 when v_lead is not null then (select l.company_name from public.leads l where l.id = v_lead) end)
+    returning id into v_target;
+  end if;
+  update public.support_case c
+     set customer_profile_id = v_target,
+         party_kind = case when v_cust is not null then 'customer' when v_lead is not null then 'supplier' else c.party_kind end,
+         party_id   = coalesce(v_cust::text, v_lead::text, case when v_tail is not null then '+' || regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g') end, v_email)
+   where c.case_id = any (v_cases);
+  update public.feedback set profile_id = v_target where case_id = any (v_cases);
+  -- the case summary file follows the case into its owner's Dropbox folder
+  perform public.fn_support_case_summary_backup_enqueue(x) from unnest(v_cases) x;
+  insert into public.agent_actions (agent, kind, status, title, detail, target_table, target_id, decided_at, decided_by)
+  values ('customer_support', 'support_profile_split', 'executed',
+          'Support profile ' || p_profile || ' split: ' || cardinality(v_cases) || ' case(s) moved to profile ' || v_target,
+          jsonb_build_object('source_profile', p_profile, 'target_profile', v_target, 'cases', to_jsonb(p_case_refs),
+                             'ratings_moved', v_feedback, 'cleared_on_source', to_jsonb(v_clear), 'reason', left(p_reason, 500)),
+          'support_customer_profile', p_profile::text, now(), left(p_reviewed_by, 120))
+  returning id into v_action;
+  return jsonb_build_object('ok', true, 'dry_run', false, 'profile', p_profile, 'target_profile', v_target,
+    'moved_cases', to_jsonb(p_case_refs), 'moved_ratings', v_feedback, 'cleared_on_source', to_jsonb(v_clear), 'action_id', v_action);
 end $function$
 
 
@@ -14422,7 +18843,9 @@ begin
          -- a person.
          and coalesce(m.to_email, '') !~* '^calendar\+'
          and not public.fn_is_machine_sender(m.from_email)
-         and not public.fn_is_demo_email(m.from_email);
+         and not public.fn_is_demo_email(m.from_email)
+         -- 16 Nov 2026 (H1): a mail the reading already closed as needing no answer is not waiting for one
+         and public.fn_inbound_email_reply_owed(m.id)->>'state' <> 'no_reply_needed';
       select percentile_cont(0.5) within group (order by extract(epoch from m.replied_at - m.created_at) / 60) into v_median
         from public.inbound_messages m
        where m.replied_at is not null and m.created_at > now() - interval '7 days'
@@ -14433,7 +18856,8 @@ begin
         from public.wa_messages w
        where w.created_at > now() - interval '30 days' and w.created_at < v_cut
          and coalesce(btrim(w.inbound), '') <> '' and (w.reply is null or not coalesce(w.sent, false))
-         and not (right(regexp_replace(coalesce(w.wa_from, ''), '[^0-9]', '', 'g'), 9) = any (v_founder));
+         and not (right(regexp_replace(coalesce(w.wa_from, ''), '[^0-9]', '', 'g'), 9) = any (v_founder))
+         and not public.fn_is_demo_phone(w.wa_from);   -- a reserved fixture number is never a customer waiting (16 Nov 2026)
       v_median := null;   -- the WhatsApp reply is written in the same row as the inbound: minutes are not recorded
     else
       select count(*), min(g.created_at), coalesce(jsonb_agg(g.id order by g.id), '[]'::jsonb)
@@ -14467,8 +18891,7 @@ begin
     v_out := v_out || jsonb_build_object(c, jsonb_build_object('over_sla', v_n, 'median_first_reply_minutes_7d', round(v_median)));
   end loop;
   return jsonb_build_object('ok', true, 'sla_hours', v_sla) || v_out;
-end
-$function$
+end $function$
 
 
 CREATE OR REPLACE FUNCTION public.fn_support_report_to_ceo(p_idempotency_key text, p_severity text, p_subject text, p_evidence jsonb, p_attempted jsonb, p_requested text, p_case_ref text DEFAULT NULL::text, p_task_ref text DEFAULT NULL::text, p_review_in interval DEFAULT '1 day'::interval, p_source_agent text DEFAULT 'customer_support'::text)

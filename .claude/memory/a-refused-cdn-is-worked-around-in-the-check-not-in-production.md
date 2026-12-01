@@ -25,4 +25,4 @@ change the allow-list, so two gate steps were moved off jsDelivr **without chang
 The pattern: before moving production to a new host to suit the gate, ask what production measured. Then make
 the check reach the same bytes or types another way.
 
-Related: [[ci-runs-locally-ubicloud-stopped]].
+Related: [[github-actions-is-on]].
