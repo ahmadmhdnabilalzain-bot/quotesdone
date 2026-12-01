@@ -20,9 +20,7 @@
 -- FALLBACKS stay inside the Claude family: Haiku -> Sonnet 5.5, Sonnet -> Opus 5.5, Opus -> Sonnet 5.5.
 --
 -- WHAT THIS DOES NOT CHANGE, AND WHY IT MATTERS:
---   * The independent-review rule (fn_ai_route_review_for): a reviewer must be a different vendor family from the author. With the authors on
---     Claude, an Anthropic reviewer is rejected as "same family", so the candidate list falls through to its last resorts (GPT-6 Luna Pro first).
---     Reviews therefore keep needing OpenRouter, or they are HELD (never run on the author's family). That is the rule working, not a defect.
+--   * The independent-review rule is CANCELLED by the founder (ledger 1755): section 6 below empties model_policy.reviews_class.
 --   * max_tokens and tier per class, and model_policy.effort (all high, scripts/sql/model_policy_states_the_effort_of_every_task_class.sql).
 --
 -- Haiku 5.5 PRICE: USD 0.10 in / 0.50 out per Mtok up to a 100K-token prompt, USD 0.50 / 2.50 beyond (Anthropic price table, 3 Nov 2026).
@@ -62,6 +60,10 @@ update public.model_policy
  where task_class in ('conversation_reply', 'customer_communication', 'customer_portal_assistant', 'supplier_communication', 'support_ai',
                       'visitor_chat', 'wa_inbound', 'status_reply', 'voice_draft', 'inquiry_qualification_conversation', 'quote_comparison');
 
+-- the two one-sentence chat classes cap at 300 tokens, and a route with Opus behind it must leave 4000 for thinking (the matrix probe),
+-- so their plan B is Haiku 5.5, not Opus
+update public.model_policy set model_fallback = 'anthropic/claude-haiku-5.5' where task_class in ('status_reply', 'voice_draft');
+
 -- 3. OPUS 5.5: the CEO's weekly plan to achieve the target
 update public.model_policy
    set model_primary = 'anthropic/claude-opus-5.5', model_fallback = 'anthropic/claude-sonnet-5.5',
@@ -85,6 +87,22 @@ update public.model_policy_by_identity
    set primary_model = 'anthropic/claude-haiku-5.5', fallback_model = 'anthropic/claude-sonnet-5.5',
        note = '1 Dec 2026, ledger 1748: the rest is Haiku 5.5, backed by Sonnet 5.5. Before: ' || coalesce(note, '')
  where primary_model = 'openai/gpt-6-luna-pro';
+
+-- 5b. THE WHATSAPP CONVERSATION CHAIN (model_fallback_chain): Luna Pro > Sonnet > code becomes Sonnet > Opus > code. Rung 2 moves first so
+-- that no two rungs hold the same model at any moment. The voice-note chain (Gemini) is untouched: voice is out of scope (ledger 1746).
+update public.model_fallback_chain set model = 'anthropic/claude-opus-5.5',
+       rationale = '1 Dec 2026, ledger 1748/1749: plan B of a chat is Opus 5.5. Before: ' || rationale
+ where purpose = 'whatsapp_conversation' and rung = 2;
+update public.model_fallback_chain set model = 'anthropic/claude-sonnet-5.5',
+       rationale = '1 Dec 2026, ledger 1748/1749: a chat a customer or supplier reads is Sonnet 5.5. Before: ' || rationale
+ where purpose = 'whatsapp_conversation' and rung = 1;
+
+-- 6. THE REVIEWER FUNCTION IS CANCELLED (founder ledger 1755, 1 Dec 2026: "cancel the reviewer function totally"). Every author is on Claude and
+-- OpenRouter is being cancelled, so no model of another vendor family exists. ai_gateway/handle.ts sets INDEPENDENT_REVIEW = false; this empties
+-- the 11 classes that declared they review another class, so trg_ai_cost_log_review_family stops tagging REVIEW_WITHOUT_COUNTERPART, the independence
+-- watch finds nothing, and the matrix probe's cross-family section has nothing to assert. The verification calls themselves still run on the class's
+-- own model. fn_ai_route_review_for and review_pool stay in the database, unused.
+update public.model_policy set reviews_class = '{}' where cardinality(coalesce(reviews_class, '{}')) > 0;
 
 -- AFTER APPLYING, this must read 11 / 1 / 67 (production 1 Dec 2026, 101 rows):
 --   select count(*) filter (where model_primary = 'anthropic/claude-sonnet-5.5') sonnet,

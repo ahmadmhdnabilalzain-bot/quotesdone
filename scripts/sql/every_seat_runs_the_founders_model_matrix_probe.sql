@@ -89,7 +89,7 @@ begin
     ('SE route_inquiry',               null,                          'route_inquiry',           null,               c_hk,   c_son),
     ('SE transcribe',                  null,                          'transcribe',              null,               c_gem,  null),
     ('SE portal assistant',            'customer_portal_assistant',   'site_assistant',          'sales_engineer',   c_son,   c_opus),
-    ('SE request-chat voice (1571)',   'voice_draft',                 'inquiry_intake',          'sales_engineer',   c_son,   c_opus),
+    ('SE request-chat voice (1571)',   'voice_draft',                 'inquiry_intake',          'sales_engineer',   c_son,   c_hk),
     ('SE reasoning',                   'sales_engineer_reasoning',    'sales_engineer',          'sales_engineer',   c_hk,   c_son),
     ('SE think plan',                  'routine_employee_reasoning',  'sales_engineer',          'sales_engineer',   c_hk,   c_son),
     ('SE think decide',                'internal_judgement',          'sales_engineer',          'sales_engineer',   c_hk,   c_son),
@@ -111,7 +111,7 @@ begin
     -- customer_support
     ('CS wa_inbound',                  null,                          'wa_inbound',              null,               c_son,   c_opus),
     ('every aiReply() reply (1571)',  'conversation_reply',          'wa_inbound',              'customer_support', c_son,   c_opus),
-    ('CS status reply (1571)',         'status_reply',                'wa_inbound',              'customer_support', c_son,   c_opus),
+    ('CS status reply (1571)',         'status_reply',                'wa_inbound',              'customer_support', c_son,   c_hk),
     ('CS widget visitor',              'visitor_chat',                'site_assistant',          'customer_support', c_son,   c_opus),
     ('CS email_triage',                null,                          'email_triage',            null,               c_hk,   c_son),
     ('CS directive parse',             'json_extraction',             'founder_directive',       null,               c_hk,   c_son),
@@ -312,8 +312,8 @@ begin
   for r in select task_class, model_primary, model_fallback from public.model_policy
             where active and tier <> 'none'
               and task_class not in ('marketing_geo_search', 'marketing_geo_online')
-              and (model_primary not in (c_gem, c_opus, c_lp, c_son, c_qw3)
-                   or coalesce(model_fallback, 'x') not in (c_lp, c_son, c_opus, c_qw3, 'x')) loop
+              and (model_primary not in (c_gem, c_opus, c_lp, c_son, c_qw3, c_hk)
+                   or coalesce(model_fallback, 'x') not in (c_lp, c_son, c_opus, c_qw3, c_hk, 'x')) loop
     bad := bad || to_jsonb(r.task_class || ' is off the matrix: ' || r.model_primary || '>' || coalesce(r.model_fallback, 'none'));
   end loop;
   -- ── 4. EVERY CLASS HAS A SEAT AND A ROUTE IN THE MATRIX (marketing, 29 Sep 2026) ─────────────────────
@@ -332,7 +332,7 @@ begin
       -- (1 Dec 2026, ledger 1748/1749) Sonnet 5.5 for every chat a customer, a supplier or a visitor reads and for the comparison report
       -- ('chat', 'simple', 'se_compare'); Opus 5.5 for the CEO's weekly plan only ('plan'); Haiku 5.5 for all the rest, backed by Sonnet 5.5.
       ('main', c_hk, c_son, 'medium', 1), ('chat', c_son, c_opus, 'medium', 1),
-      ('t1', c_hk, c_son, 'medium', 1), ('simple', c_son, c_opus, 'small', 300), ('review_qwen', c_hk, c_son, 'small', 4000), ('se_compare', c_son, c_opus, 'xlarge', 4000), ('review', c_hk, c_son, 'small', 4000),
+      ('t1', c_hk, c_son, 'medium', 1), ('simple', c_son, c_hk, 'small', 300), ('review_qwen', c_hk, c_son, 'small', 4000), ('se_compare', c_son, c_opus, 'xlarge', 4000), ('review', c_hk, c_son, 'small', 4000),
       ('ceo_hard', c_hk, c_son, 'xlarge', 4000), ('plan', c_opus, c_son, 'xlarge', 4000), ('hears', c_gem, null, 'medium', 1), ('measure', null, null, null, null),
       -- 'se_vision' = the drawing-photo count: Haiku sees now (ledger 1748), Sonnet backs, 600 out
       ('se_vision', c_hk, c_son, 'small', 1)),
@@ -371,7 +371,8 @@ begin
       ('ocr', 'shared', 'main'), ('ocr_cleanup', 'shared', 't1'), ('vision', 'shared', 'main'),
       ('procurement_reasoning', 'shared', 'main'), ('knowledge_ingestion', 'shared', 'main'), ('knowledge_research', 'shared', 'main'),
       ('memory_retrieval', 'shared', 't1'), ('summarization', 'shared', 't1'), ('translation', 'shared', 't1'),
-      ('translation_general', 'shared', 't1'), ('knowledge_validation', 'shared', 'review_qwen'))
+      ('translation_general', 'shared', 't1'), ('knowledge_validation', 'shared', 'review_qwen'),
+      ('case_summary', 'customer_support', 't1'))
     select p.task_class, p.model_primary, p.model_fallback, p.tier, p.max_tokens, m.seat, m.route, rt.p want_p, rt.f want_f,
            rt.t want_t, rt.min_tok
       from public.model_policy p
@@ -420,8 +421,8 @@ begin
   end if;
   if (select count(*) from public.model_policy_by_identity i
        where i.scope = 'current_agent'
-         and ((i.identity_key in ('sales_engineer', 'ceo') and (i.primary_model, i.fallback_model, i.escalation_model) = (c_lp, c_son, c_opus))
-           or (i.identity_key in ('marketing', 'accountant', 'it_engineer', 'customer_support') and (i.primary_model, i.fallback_model) = (c_lp, c_son)))) <> 6 then
+         and ((i.identity_key in ('sales_engineer', 'ceo') and (i.primary_model, i.fallback_model, i.escalation_model) = (c_hk, c_son, c_opus))
+           or (i.identity_key in ('marketing', 'accountant', 'it_engineer', 'customer_support') and (i.primary_model, i.fallback_model) = (c_hk, c_son)))) <> 6 then
     bad := bad || to_jsonb('a seat catch-all in model_policy_by_identity is off the matrix'::text);
   end if;
 
@@ -453,15 +454,15 @@ begin
   if n_gem > 0 then
     bad := bad || to_jsonb(n_gem || ' route(s) or routine(s) still name a 5.6 model or plain luna');
   end if;
-  -- the WhatsApp conversation chain is the 'chat' pair (ruling 1219): Sonnet, then Luna Pro, then code
+  -- the WhatsApp conversation chain is the 'chat' pair (ruling 1219; 1 Dec 2026, ledger 1748): Sonnet, then Opus, then code
   if (select string_agg(model, '>' order by rung) from public.model_fallback_chain where purpose = 'whatsapp_conversation' and active)
-     is distinct from c_lp || '>' || c_son || '>deterministic' then
+     is distinct from c_son || '>' || c_opus || '>deterministic' then
     bad := bad || to_jsonb('the WhatsApp conversation chain is ' || coalesce((select string_agg(model, '>' order by rung)
              from public.model_fallback_chain where purpose = 'whatsapp_conversation' and active), 'empty'));
   end if;
   -- the router itself: a class whose pair cannot do a capability is never handed an off-pair model, unless it must hear
   v := public.fn_ai_route('general_drafting', null, null, 'zz_probe_caps', false, array['vision'], null);
-  if v->>'model' is not null and v->>'model' not in (c_lp, c_son, c_qw3) then
+  if v->>'model' is not null and v->>'model' not in (c_lp, c_son, c_qw3, c_hk) then
     bad := bad || to_jsonb('a vision call on general_drafting left its pair for ' || (v->>'model'));
   end if;
 

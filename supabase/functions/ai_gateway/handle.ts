@@ -118,9 +118,15 @@ export async function handle(req: Request): Promise<Response> {
     // seat_deliberation_* class without counterpart_model is refused: independence cannot be proved.
     // (scripts/sql/a_seat_is_never_reviewed_by_a_model_of_its_own_family.sql)
     // One set of authors is one string everywhere (route, log tag, hold): trimmed, de-duplicated, sorted.
-    const counterpart = typeof body.counterpart_model === 'string' && body.counterpart_model.trim()
+    // INDEPENDENT REVIEW IS CANCELLED (founder, 1 Dec 2026, ledger 1755: "cancel the reviewer function totally"). Every author is on Claude and
+    // OpenRouter is being cancelled, so no model from another vendor family exists to review anything. With the switch false a request that
+    // names counterpart_model is routed like any other call (its class's own pair), nothing is refused for naming no author, and no hold is
+    // recorded. The verification calls themselves (identity_redaction_verify, drawing_boq_confirm, knowledge_validation ...) still run, on the
+    // class's own model. To restore the rule, set it true AND give the router a non-Claude reviewer again.
+    const INDEPENDENT_REVIEW = false as boolean;
+    const counterpart = INDEPENDENT_REVIEW && typeof body.counterpart_model === 'string' && body.counterpart_model.trim()
       ? [...new Set(body.counterpart_model.split(',').map((x) => x.trim()).filter(Boolean))].sort().join(',') || null : null;
-    if (!counterpart && /^seat_deliberation_/.test(String(body.task_class ?? ''))) {
+    if (INDEPENDENT_REVIEW && !counterpart && /^seat_deliberation_/.test(String(body.task_class ?? ''))) {
       return J({ ok: false, used_llm: false, outcome: 'review_needs_counterpart',
                  error: 'a seat_deliberation review must name counterpart_model, the model the author wrote on', cost_usd: 0 }, 400);
     }
@@ -154,7 +160,7 @@ export async function handle(req: Request): Promise<Response> {
     // independence cannot be proved, so it is refused before any model is chosen. With one, the route came from
     // fn_ai_route_review, and the counterpart is written into the log line the DB backstop reads
     // (trg_ai_cost_log_review_family). scripts/sql/every_review_class_is_judged_by_another_family_than_its_author.sql
-    if (!counterpart && route.task_class) {
+    if (INDEPENDENT_REVIEW && !counterpart && route.task_class) {
       const { data: rc } = await admin.from('model_policy').select('reviews_class').eq('task_class', route.task_class).maybeSingle();
       if (Array.isArray(rc?.reviews_class) && rc.reviews_class.length) {
         return J({ ok: false, used_llm: false, outcome: 'review_needs_counterpart',

@@ -1,6 +1,6 @@
 # Retired checks
 
-Seventy-four checks whose **subject was deleted**, kept for reading. Nothing runs them: the runner
+Seventy-eight checks whose **subject was deleted**, kept for reading. Nothing runs them: the runner
 (`scripts/checks/run.mjs`) only executes `*.test.mjs` / `*.test.ts`, no workflow names them, and no
 live file imports them. Moved here from `scripts/checks/` on 22 Sep 2026 (founder instruction 642) so
 that the folder of live gates holds only live gates; 3 more that had been retired in place since
@@ -96,3 +96,7 @@ The reason column is the file's own header, shortened.
 | `v3_runtime_behaviour.RETIRED.mjs` | RETIRED 8 September 2026 — its subject was removed from the company, not from the check. Subject: the v3 knowledge runtime for department agents and category specialists. |
 | `workflow_ownership_alignment.RETIRED.mjs` | RETIRED 8 September 2026 — its subject was deleted. Subject: the workflow system |
 | `zero_cost_evidence_window_covers_the_work.RETIRED.mjs` | RETIRED 9 September 2026 -- with its subject, not softened to green. its window covered phase_d_* and three phase_c freeze tables. All dropped 9 Sep 2026. |
+| `a_contested_decision_is_reviewed_by_the_seat_that_owns_it_on_another_model_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: a contested automated decision is reviewed by the seat that owns it, on a model of another family than the author. |
+| `a_seat_is_never_reviewed_by_a_model_of_its_own_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: the gateway routes a review through fn_ai_route_review_for and a seat is never reviewed by a model of its own vendor family. |
+| `every_review_has_a_reviewer_of_another_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: every reviewer pair holds a model outside the author's vendor family, so think() can cross-check every high-stakes answer. |
+| `no_review_class_can_route_to_its_authors_family.RETIRED.mjs` | RETIRED 1 December 2026 -- with its subject (founder ledger 1755, the reviewer function cancelled). Subject: no review class (model_policy.reviews_class) can route to its author's vendor family. |
