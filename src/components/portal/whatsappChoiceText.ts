@@ -86,6 +86,7 @@ const EN = {
   err_resend_too_soon: 'A code is on its way. Please wait a few seconds before asking for another.',
   err_code_expired: 'That code has expired. Please request a new one.',
   err_code_burned: 'Too many incorrect attempts. Please request a new code.',
+  err_verify_failed: 'We could not check that code. Please try again.',
   err_sms_unavailable: 'SMS is not configured. Please contact us.',
   err_sms_rate_limited: 'Too many SMS codes were requested for this number in the last hour. Please wait and request a new one.',
   err_sms_send_failed: 'Could not send the code. Please try again in a minute.',
@@ -153,6 +154,7 @@ const AR: Record<WaKey, string> = {
   err_resend_too_soon: 'الرمز في طريقه إليكم. يُرجى الانتظار بضع ثوانٍ قبل طلب رمز آخر.',
   err_code_expired: 'انتهت صلاحية هذا الرمز. يُرجى طلب رمز جديد.',
   err_code_burned: 'تكرّر إدخال رمز غير صحيح فلم يعد صالحًا. يُرجى طلب رمز جديد.',
+  err_verify_failed: 'تعذّر التحقق من الرمز. يُرجى المحاولة مرة أخرى.',
   err_sms_unavailable: 'خدمة الرسائل النصية غير مهيّأة حاليًا. يُرجى التواصل معنا.',
   err_sms_rate_limited: 'طُلب عدد كبير من رموز الرسائل النصية لهذا الرقم خلال الساعة الماضية. يُرجى الانتظار قليلًا ثم طلب رمز جديد.',
   err_sms_send_failed: 'تعذّر إرسال الرمز. يُرجى المحاولة بعد دقيقة.',
@@ -171,7 +173,9 @@ export const waText = (lang: WaLang, k: WaKey): string => (WA_TEXT[lang] || EN)[
 // Review 22 Sep 2026: PR #858 stabilised eleven more kyc codes (enter_name … unexpected_error) and
 // did not extend this list, so every one of them fell through to err_generic. They are here now, and
 // the last test in WhatsAppChoice.test.mjs re-reads kyc so the next addition cannot slip the same way.
-export const WA_ERROR_CODES = ['mobile_not_verified', 'bad_opt', 'bad_phone', 'rate_limited', 'wrong_code', 'whatsapp_unavailable', 'save_failed', 'send_failed', 'fixture_number', 'email_not_sent', 'enter_name', 'bad_mobile', 'email_suppressed', 'enter_code', 'too_many_attempts', 'code_expired', 'code_burned', 'sms_unavailable', 'sms_rate_limited', 'sms_send_failed', 'unexpected_error', 'resend_too_soon'] as const;
+// 1 Dec 2026: that test, run again after Actions came back on, found `verify_failed` (kyc answers it, 409, when the
+// email-code check could not complete and the person should simply try again) still missing; it is here now.
+export const WA_ERROR_CODES = ['mobile_not_verified', 'bad_opt', 'bad_phone', 'rate_limited', 'wrong_code', 'whatsapp_unavailable', 'save_failed', 'send_failed', 'fixture_number', 'email_not_sent', 'enter_name', 'bad_mobile', 'email_suppressed', 'enter_code', 'too_many_attempts', 'code_expired', 'code_burned', 'verify_failed', 'sms_unavailable', 'sms_rate_limited', 'sms_send_failed', 'unexpected_error', 'resend_too_soon'] as const;
 
 export function waErrorKey(j: any): WaKey {
   const c = j && (j.code || j.error);

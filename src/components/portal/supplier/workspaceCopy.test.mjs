@@ -19,7 +19,14 @@ test('English counts say one in the singular, and nothing is said about a lowest
   assert.equal(ws('en', 'hint_doc_expiring_t', { doc: 'ISO certification', days: 1 }), 'ISO certification expires in 1 day');
   assert.equal(ws('en', 'hint_lead_time_t', { days: 9 }), 'Average lead time 9 days');
   const none = ws('en', 'price_detail', { pct: '+3%', n: 4, lowest: 0 });
-  assert.equal(none, 'On average your quotes are +3% against the market average, across 4 competitive inquiries.');
+  // Rulings 1683/1686/1687 (19 Nov 2026, #2070): the price position is on closed requests only and in 5-point steps, and
+  // fn_supplier_stats sends times_lowest as null, because "lowest on k of them" lets a supplier re-send his own price and
+  // binary-search a rival's. The "lowest" sentence is gone from the copy for every count, so passing one changes nothing;
+  // the sentence now says the steps instead. The check keeps its two guards: the singular, and no word about a lowest price.
+  assert.equal(none, 'On average your quotes are +3% against the market average, across 4 competitive inquiries, in 5-point steps.');
   assert.doesNotMatch(none, /lowest/);
-  assert.equal(ws('en', 'price_detail', { pct: '−2%', n: 1, lowest: 1 }), 'On average your quotes are −2% against the market average, across 1 competitive inquiry. Yours was the lowest price on one of them.');
+  const one = ws('en', 'price_detail', { pct: '−2%', n: 1, lowest: 1 });
+  assert.equal(one, 'On average your quotes are −2% against the market average, across 1 competitive inquiry, in 5-point steps.');
+  assert.doesNotMatch(one, /lowest/);
+  assert.doesNotMatch(ws('ar', 'price_detail', { pct: '−2%', n: 1, lowest: 1 }), /الأدنى|أقل سعر/);
 });

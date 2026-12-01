@@ -79,7 +79,9 @@ const WRITERS = [
 ];
 
 test('the [locale] layout renders <html dir> from the locale', () => {
-  assert.match(read(join(SRC, 'app', '[locale]', 'layout.tsx')), /<html lang=\{locale\} dir=\{lang === 'ar' \? 'rtl' : 'ltr'\}>/);
+  // suppressHydrationWarning is allowed after dir: the first-visit cookie mark (COOKIE_ASK) sets html[data-qd-cookie] before React hydrates
+  // (layout.tsx, 12 Nov 2026), and it does not touch lang or dir. The direction still comes only from the locale.
+  assert.match(read(join(SRC, 'app', '[locale]', 'layout.tsx')), /<html lang=\{locale\} dir=\{lang === 'ar' \? 'rtl' : 'ltr'\}(?: suppressHydrationWarning)?>/);
 });
 
 test('the detector catches every form of a second writer', () => {
@@ -141,7 +143,10 @@ test('the customer portal starts from the URL, adopts the registered language, a
 
 test('sign-in returns the account language (login_otp, both verify paths)', () => {
   const s = read(join(ROOT, 'supabase', 'functions', 'login_otp', 'index.ts'));
-  assert.equal((s.match(/return J\(\{ ok: true, \.\.\.s, user_kind: kind, email, locale: await registeredLocale\(admin, \{ role: kind, email \}, body\.lang\) \}\);/g) || []).length, 2);
+  // Since the sign-in was sped up (the language lookup leaves in parallel with the session mint, verify_speed.test.ts) each path starts the
+  // lookup early (`const locale = registeredLocale(...)`) and awaits it in the answer; the answer still carries the registered language, twice.
+  assert.equal((s.match(/const locale = registeredLocale\(admin, \{ role: kind, email \}, body\.lang\);/g) || []).length, 2, 'both verify paths look the language up');
+  assert.equal((s.match(/return J\(\{ ok: true, \.\.\.s, user_kind: kind, email, locale: await locale \}\);/g) || []).length, 2, 'both verify paths answer with it');
 });
 
 test('each language switch carries the note, in both languages', () => {

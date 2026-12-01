@@ -85,6 +85,8 @@ const RULES: Rule[] = [
   R(/^(.+?) dynamic block variant\(s\) \(\*U\) were counted as the block they are drawn from\.$/, (m) => `احتُسبت الكتل الديناميكية المعدّلة ضمن الكتلة الأصلية التي رُسمت منها، وعددها ${m[1]}.`),
   R(/^(.+?) block insert\(s\) nested inside other blocks were counted once per placement of their parent\.$/, (m) => `احتُسبت الكتل الموضوعة داخل كتل أخرى مرة لكل موضع للكتلة الأم، وعددها ${m[1]}.`),
   R(/^(.+?) block insert\(s\) drawn as legend samples beside their descriptions were not counted\.$/, (m) => `لم تُحتسب رموز مفتاح الرسم المرسومة بجانب أوصافها، وعددها ${m[1]}.`),
+  // doc_read/cad.ts, #2083 (paper-space blocks are not work): the note the walk left without Arabic until 1 Dec 2026, so a customer on /ar read it in English.
+  R(/^(.+?) block insert\(s\) in paper space \(the layout: title block, north arrow, key plan\) were not counted\.$/, (m) => `لم تُحتسب الكتل الموضوعة في فضاء الورقة (ورقة التخطيط: إطار العنوان وسهم الشمال والمخطط المفتاحي)، وعددها ${m[1]}.`),
   R(/^The drawing has more than (.+?) entities; reading stopped there, so totals are partial\.$/, (m) => `يتضمن المخطط أكثر من ${m[1]} عنصر؛ وتوقفت القراءة عند هذا الحد، لذا المجاميع جزئية.`),
   R(/^Lengths are per layer as drawn; block contents are not exploded and viewport scales are not applied\.$/, () => 'الأطوال محسوبة لكل طبقة كما رُسمت؛ ولم تُفكَّك محتويات الكتل ولم تُطبَّق مقاييس نوافذ العرض.'),
   // _shared/doc_read/email.ts and ole.ts
@@ -103,7 +105,8 @@ const RULES: Rule[] = [
   R(/^The model has more than (.+?) instances; reading stopped there, so counts are partial\.$/, (m) => `يتضمن النموذج أكثر من ${m[1]} سجل؛ وتوقفت القراءة عند هذا الحد، لذا الأعداد جزئية.`),
   // _shared/doc_read/office.ts, text.ts, zip.ts
   R(/^a table of (.+?) rows stopped at (.+?)$/, (m) => `توقفت قراءة جدول من ${m[1]} صفًا عند الصف ${m[2]}`),
-  R(/^(.+?) sheets; only the first 20 were read$/, (m) => `عدد أوراق العمل ${m[1]}؛ قُرئت أول 20 منها فقط`),
+  // The limit is read from the note, not fixed: office.ts writes SHEET_LIMITS.maxSheets into it (1 Dec 2026: the rule named 20, so the day the limit moved the note had no Arabic).
+  R(/^(.+?) sheets; only the first (.+?) were read$/, (m) => `عدد أوراق العمل ${m[1]}؛ قُرئت أول ${m[2]} منها فقط`),
   R(/^text stopped at (.+?) characters; the rest of the file was not read$/, (m) => `توقفت قراءة النص عند ${m[1]} حرف، ولم يُقرأ باقي الملف`),
   R(/^table stopped at (.+?) rows$/, (m) => `توقفت قراءة الجدول عند ${m[1]} صفًا`),
   R(/^an RTF table stopped at (.+?) rows$/, (m) => `توقفت قراءة جدول RTF عند ${m[1]} صفًا`),
