@@ -59,7 +59,57 @@ export function insertedRows(sql, table) {
     }
     head.lastIndex = i;
   }
+  return [...rows, ...unnestRows(sql, table)].sort((a, b) => a.at - b.at);
+}
+
+// THE SECOND SHAPE (1 Dec 2026): one row per element of a literal array,
+//   insert into public.<table> (<cols>) select <item>, <item>, ... from unnest(array['a', 'b']) <alias> [on conflict ...];
+// as every_seat_reviews_itself_every_month.sql writes the six `<seat>.self_review` duties. An item made only of string
+// literals and the alias joined by || is evaluated for each element; any other item (an interval, a call) is null, as in
+// the VALUES form. Until this was read the six duties' cron jobs printed "not recorded in the repository".
+function unnestRows(sql, table) {
+  const rows = [];
+  const re = new RegExp(`insert\\s+into\\s+(?:public\\.)?${table}\\s*\\(([^)]*)\\)\\s*select\\s+([\\s\\S]*?)\\s+from\\s+unnest\\s*\\(\\s*array\\s*\\[([^\\]]*)\\]\\s*\\)\\s+(?:as\\s+)?([a-z_][a-z0-9_]*)`, 'gi');
+  for (const m of sql.matchAll(re)) {
+    const cols = m[1].split(',').map((c) => c.trim().toLowerCase());
+    const elems = [...m[3].matchAll(/'((?:[^']|'')*)'/g)].map((e) => e[1].replace(/''/g, "'"));
+    if (!elems.length || elems.length !== m[3].split(',').length) continue;   // an array that is not all literals
+    const items = splitTop(m[2]);
+    if (items.length !== cols.length) continue;
+    const alias = m[4].toLowerCase();
+    for (const el of elems) {
+      rows.push({ at: m.index, row: Object.fromEntries(cols.map((c, k) => [c, evalItem(items[k], alias, el)])) });
+    }
+  }
   return rows;
+}
+
+/** A select list split at top-level commas (not inside quotes or parentheses). */
+function splitTop(list) {
+  const out = []; let depth = 0, cur = '';
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "'") { const j = list.indexOf("'", i + 1); const end = j < 0 ? list.length : j; cur += list.slice(i, end + 1); i = end; while (list[i + 1] === "'") { const k = list.indexOf("'", i + 2); cur += list.slice(i + 1, (k < 0 ? list.length : k) + 1); i = k < 0 ? list.length : k; } continue; }
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** 'x' || alias || 'y' for one array element, or null when the item is anything else. */
+function evalItem(item, alias, el) {
+  const parts = item.split('||').map((x) => x.trim());
+  let v = '';
+  for (const p of parts) {
+    const lit = /^'((?:[^']|'')*)'$/s.exec(p);
+    if (lit) v += lit[1].replace(/''/g, "'");
+    else if (p.toLowerCase() === alias) v += el;
+    else return null;
+  }
+  return v;
 }
 
 /** One parenthesised tuple from `start`: its items as strings (string literals joined by ||) or null. */

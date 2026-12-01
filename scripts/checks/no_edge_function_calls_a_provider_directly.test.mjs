@@ -74,23 +74,18 @@ const REGISTER = {
   //
   // The ratchet turned the right way on 8 Sep: one entry, the door itself.
   //
-  // IT TURNED BACK ONE NOTCH ON 9 SEP 2026, deliberately and with the reason written down, which is
-  // the whole point of this register existing.
-  'resilience_ping': {
-    kind: 'METADATA',
-    why: 'reads the OpenRouter ACCOUNT METER, never a model. The founder asked the accountant to '
-       + 'track "open router daily expense with a breakdown of where it was used", and OpenRouter '
-       + 'refuses /api/v1/activity to a non-management key (403, measured 9 Sep 2026), so the '
-       + 'authoritative daily figure has to be read like a utility meter: /api/v1/credits carries a '
-       + 'monotonic total_usage, and two readings either side of a day differ by exactly what that '
-       + 'day cost. /api/v1/key is read beside it as corroboration. Both are in METADATA_PATHS. '
-       + 'It CANNOT go through _shared/llm.ts: that file is a client for ai_gateway, which exists to '
-       + 'route an INFERENCE request to a model — it has no notion of "what does this account owe", '
-       + 'and putting a billing read through an inference door would be a lie about what the call is. '
-       + 'Reading a balance spends nothing; the risk this register guards — a function quietly buying '
-       + 'inference outside the gateway — is not present, and a grep for the host would otherwise '
-       + 'flag it forever with no way to say so.',
-  },
+  // IT TURNED BACK ONE NOTCH ON 9 SEP 2026 (resilience_ping, METADATA: it read the OpenRouter account meter at
+  // /api/v1/credits and /api/v1/key so the accountant could book the daily OpenRouter spend) AND FORWARD AGAIN ON
+  // 1 DEC 2026, when the OpenRouter account was cancelled (founder ledger 1745, PR #2095 "remove OpenRouter from the
+  // code"): the meter step left resilience_ping/ticks/accountant.ts and the heartbeat, so resilience_ping reaches no
+  // provider host and its entry comes out, as this check demands of a bypass that no longer exists.
+  //
+  // THE DOOR ITSELF MOVED HOST THE SAME DAY. ai_gateway now POSTs api.anthropic.com/v1/messages from
+  // ai_gateway/anthropic_direct.ts, through a constant (ANTHROPIC_URL) passed to an injectable fetch
+  // ("(i.f ?? fetch)(ANTHROPIC_URL, ..."). The scan below only saw a URL LITERAL inside fetch(, so it reported the
+  // gateway as reaching no provider at all — a blind spot that would have hidden ANY function calling a provider
+  // through a named constant. The scan now resolves constants (see providerConstants / callsIn), so the gateway is seen
+  // again and stays the one registered door.
 };
 
 function walk(dir) {
@@ -106,14 +101,34 @@ function walk(dir) {
 // A HOST NAMED IN A COMMENT OR A MESSAGE BODY IS NOT A CALL. cost_snapshot puts
 // "Top up at https://openrouter.ai/credits" into an alert a human reads; designer's comment
 // explains why a grep for "openrouter" missed it. Counting those as bypasses would make the check
-// cry wolf, and a check nobody believes is worse than no check. Only a host inside a fetch() call
+// cry wolf, and a check nobody believes is worse than no check. Only a host that reaches a fetch() call
 // counts.
-function callsIn(src) {
+//
+// THREE SHAPES REACH fetch() (1 Dec 2026). A literal URL (fetch('https://host/...')); a NAMED CONSTANT holding the URL
+// (const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'; fetch(ANTHROPIC_URL, ...)), defined in any file of
+// the same function folder or in _shared/; and that constant inside a template (fetch(`${BASE}/v1/...`)). The callee may
+// be fetch itself or an injectable that falls back to it ("(i.f ?? fetch)(...)"), so a callee ending in "fetch)" counts.
+// Before 1 Dec only the first shape was seen, and the gateway's own Anthropic call was invisible to this check.
+const CONST_RE = /(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::\s*[\w<>[\]|]+\s*)?=\s*[`'"]([^`'"]+)[`'"]/g;
+export function providerConstants(src) {
+  const out = new Map();
+  for (const m of src.matchAll(CONST_RE)) if (HOSTS.some((h) => m[2].includes(h))) out.set(m[1], m[2]);
+  return out;
+}
+
+const CALLEE = String.raw`fetch\s*\)?\s*\(\s*`;
+export function callsIn(src, consts = new Map()) {
+  const urls = [];
+  for (const m of src.matchAll(new RegExp(CALLEE + '[`\'"]([^`\'"]+)[`\'"]', 'g'))) {
+    // a template's leading ${NAME} is resolved; any other literal is taken as written
+    const t = /^\$\{\s*([A-Za-z_$][\w$]*)\s*\}/.exec(m[1]);
+    urls.push(t && consts.has(t[1]) ? consts.get(t[1]) + m[1].slice(t[0].length) : m[1]);
+  }
+  for (const m of src.matchAll(new RegExp(CALLEE + '([A-Za-z_$][\\w$]*)\\s*[,)]', 'g'))) {
+    if (consts.has(m[1])) urls.push(consts.get(m[1]));
+  }
   const hits = [];
-  const re = /fetch\s*\(\s*[`'"]([^`'"]+)[`'"]/g;
-  let m;
-  while ((m = re.exec(src)) !== null) {
-    const url = m[1];
+  for (const url of urls) {
     const host = HOSTS.find(h => url.includes(h));
     if (!host) continue;
     const metadata = METADATA_PATHS.some(p => url.includes(p));
@@ -124,9 +139,19 @@ function callsIn(src) {
 
 test('no edge function reaches a paid provider except the gateway and the disclosed bypasses', () => {
   const found = new Map();   // function name -> Set of kinds
-  for (const file of walk(ROOT)) {
-    const fn = file.split(/[\\/]/)[2];      // supabase/functions/<name>/...
-    const hits = callsIn(readFileSync(file, 'utf8'));
+  const files = walk(ROOT);
+  const fnOf = (file) => file.split(/[\\/]/)[2];      // supabase/functions/<name>/...
+  // A URL constant is resolved within its own function folder, or from _shared/ (which any function may import).
+  const constsOf = new Map();
+  for (const file of files) {
+    const fn = fnOf(file);
+    if (!constsOf.has(fn)) constsOf.set(fn, new Map());
+    for (const [k, v] of providerConstants(readFileSync(file, 'utf8'))) constsOf.get(fn).set(k, v);
+  }
+  const shared = constsOf.get('_shared') || new Map();
+  for (const file of files) {
+    const fn = fnOf(file);
+    const hits = callsIn(readFileSync(file, 'utf8'), new Map([...shared, ...constsOf.get(fn)]));
     if (!hits.length) continue;
     if (!found.has(fn)) found.set(fn, new Set());
     for (const h of hits) found.get(fn).add(h.kind);
@@ -170,4 +195,18 @@ test('there is no disclosed inference bypass left — every paid call goes throu
   assert.deepEqual(inference, [],
     'the set of edge functions doing paid inference outside the gateway changed. That is an '
     + 'architectural change, not a refactor: say so out loud and record why.');
+});
+
+// BITES (1 Dec 2026): each shape that reaches fetch() is seen, and a host that only appears in prose is not.
+test('BITES: a provider URL reaches fetch as a literal, a constant, an injectable fetch and a template, and prose is ignored', () => {
+  const consts = providerConstants("export const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';\nconst BASE = 'https://api.openai.com';");
+  assert.deepEqual([...consts.keys()].sort(), ['ANTHROPIC_URL', 'BASE']);
+  const kinds = (src) => callsIn(src, consts).map((h) => h.host + ' ' + h.kind);
+  assert.deepEqual(kinds("await fetch('https://openrouter.ai/api/v1/chat/completions', {})"), ['openrouter.ai INFERENCE']);
+  assert.deepEqual(kinds('await fetch(ANTHROPIC_URL, { method: "POST" })'), ['api.anthropic.com INFERENCE']);
+  assert.deepEqual(kinds('r = await (i.f ?? fetch)(ANTHROPIC_URL, {'), ['api.anthropic.com INFERENCE']);
+  assert.deepEqual(kinds('await fetch(`${BASE}/v1/images/generations`, {})'), ['api.openai.com INFERENCE']);
+  assert.deepEqual(kinds("await fetch('https://openrouter.ai/api/v1/credits')"), ['openrouter.ai METADATA']);
+  assert.deepEqual(kinds("// see https://api.anthropic.com/v1/messages\nconst msg = 'Top up at https://openrouter.ai/credits';\nif (u.hostname === 'api.anthropic.com') {}"), []);
+  assert.deepEqual(kinds('await fetch(OTHER_URL, {})'), [], 'an unresolved name is not a provider call');
 });

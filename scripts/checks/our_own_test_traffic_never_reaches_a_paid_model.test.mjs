@@ -20,15 +20,24 @@ import { functionSource } from '../lib/function_sources.mjs';
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const read = (p) => readFileSync(join(REPO, p), 'utf8');
 
-// RULING 1260 (19 Oct 2026): "all tests need to be done with AI. from now on open router stays on". The fixture
+// RULING 1260 (19 Oct 2026): "all tests need to be done with AI. from now on open router stays on" (the provider is Anthropic
+// from 1 Dec 2026; the ruling stands for whichever provider is behind the gateway). The fixture
 // check lets a test run through INSIDE its tagged, open window and tags the costed row; untagged or outside its
 // window it is still refused before the provider key is read.
+// THE PROVIDER KEY IS ANTHROPIC'S FROM 1 DEC 2026 (ledger 1745, PR #2095: OpenRouter cancelled; ai_gateway/handle.ts reads
+// sec('anthropic_api_key') and calls api.anthropic.com through anthropic_direct.ts). The rule is unchanged: the fixture
+// refusal returns before ANY provider key is read. Until this was re-pointed the needle was sec('openrouter_api_key'), which
+// no longer exists, so indexOf gave -1 and the ordering assertion failed on a file that was still correct.
 test('ruling 1260: inside its window a test run is tagged and costed; outside it, it is refused', () => {
   const gw = functionSource('ai_gateway');
   const fx = gw.indexOf("admin.rpc('fn_ai_subject_is_fixture'");
-  const key = gw.indexOf("sec('openrouter_api_key')");
+  const refused = gw.indexOf("outcome: 'fixture_no_spend'");
+  const key = gw.indexOf("sec('anthropic_api_key')");
   const dry = gw.indexOf('if (dry) {');
+  assert.ok(key > 0, "ai_gateway no longer reads sec('anthropic_api_key'): the provider key moved, so re-point this check at whatever key the paid call now reads — never drop the ordering");
+  assert.doesNotMatch(gw, /sec\('openrouter_api_key'\)/, 'the cancelled OpenRouter key is read again: a second provider path the fixture ordering below does not cover');
   assert.ok(dry > 0 && dry < fx && fx < key, 'the fixture check must sit after the dry run and before the provider key is read');
+  assert.ok(refused > fx && refused < key, 'the no-cost fixture refusal must return before the provider key is read');
   assert.match(gw, /ownWorkByName\(fnName\)/, 'probes, rehearsals, smokes and evals must be recognised by name');
   assert.match(gw, /if \(ownWork && !inWindow\) \{/, 'untagged or out-of-window test traffic must still be refused');
   assert.match(gw, /outcome: 'fixture_no_spend'/);

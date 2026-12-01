@@ -51,14 +51,14 @@ export const AREAS = [
     title: 'Suppliers and registration',
     about: 'The supplier pool: leads, invitations, sign-up, licences, sanctions screening, documents, the catalogue, ratings.',
     prefix: /^(suppliers?|invite|leads?|signup|sales|sanctions|screening|licence|registered|reg|crm|opportunity|expiring|business_entity)(_|$)/,
-    rules: [/supplier|(^|_)leads?(_|$)|invite|invitation|signup|sign_up|registration|register|licen[cs]e|sanction|screening|onboard|catalog|vendor|disposable|agreement|yello|scrape|sourcing|acquisition|founding_rank/],
+    rules: [/supplier|(^|_)leads?(_|$)|invite|invitation|signup|sign_up|registration|register|licen[cs]e|sanction|screening|onboard|catalog|vendor|disposable|agreement|yello|scrape|sourcing|acquisition|founding_rank|prospect|growth_limit/],
   },
   {
     slug: 'customers-inquiries',
     title: 'Customers and inquiries',
     about: 'The customer side: accounts, the inquiry and its intake, specifications, drawings, complaints, support cases.',
     prefix: /^(customers?|inquiry|inquiries|complaint|cs|support|spec|boq|cad|doc|document)(_|$)/,
-    rules: [/customer|inquir|intake|(^|_)spec(_|s_|$)|boq|drawing|(^|_)cad(_|$)|(^|_)project|complaint|(^|_)cs(_|$)|support|csat|review_request|banned|stalled|concierge|site_visit|ticket|document|attachment|artifact|contact|feedback|field_definition|(^|_)scope_|procurement|(^|_)reviews$|questions|assistant_logs|docver|job_no/],
+    rules: [/customer|inquir|intake|(^|_)spec(_|s_|$)|boq|drawing|(^|_)cad(_|$)|(^|_)project|complaint|(^|_)cs(_|$)|support|csat|review_request|banned|stalled|concierge|site_visit|ticket|document|attachment|artifact|contact|feedback|field_definition|(^|_)scope_|procurement|(^|_)reviews$|questions|assistant_logs|docver|job_no|site_photo/],
   },
   {
     slug: 'accounting',
@@ -86,14 +86,14 @@ export const AREAS = [
     title: 'IT, operations and monitoring',
     about: 'The IT seat and the platform: backups, privacy (PDPL), security, resilience, the scheduler, schema, demo data, rehearsals, incidents.',
     prefix: /^(it|backup|dropbox|dbx|pdpl|security|resilience|os|demo|rehearsal|table|cron|mask|scrub|auth|internal|workflow|qd|rl|e2e)(_|$)|^(a0\d|z55|zzz)_/,
-    rules: [/(^|_)it(_|$)|backup|dropbox|(^|_)dbx|pdpl|security|resilien|(^|_)cron|schema|(^|_)tables?(_|$)|demo|rehearsal|e2e|smoke|alarm|health|kernel|(^|_)routine|version|(^|_)mask|scrub|audit|incident|finding|runner|heartbeat|workflow|vercel|rate_limit|login|(^|_)undo|retention|purge|unfinished|watch|game_day|identity|anonym|uptime|degraded|holiday|working_day|secret|credential|alert|(^|_)entity_|mfa|control_mode|ui_label|file_scan|file_is|deploy|continuity|critical_capability|integration_matrix|operating_system|owning_os|query_platform|phase1|red_episode|removed_trigger|qa_results|vt_results|edge_expectation|blocked_domains|jsonb|trim_at_word|remediation|(^|_)twin$|quarantine|(^|_)tests?(_|$)|test_matrix/],
+    rules: [/(^|_)it(_|$)|backup|dropbox|(^|_)dbx|pdpl|security|resilien|(^|_)cron|schema|(^|_)tables?(_|$)|demo|rehearsal|e2e|smoke|alarm|health|kernel|(^|_)routine|version|(^|_)mask|scrub|audit|incident|finding|runner|heartbeat|workflow|vercel|rate_limit|login|(^|_)undo|retention|purge|unfinished|watch|game_day|identity|anonym|uptime|degraded|holiday|working_day|secret|credential|alert|(^|_)entity_|mfa|control_mode|ui_label|file_scan|file_is|deploy|continuity|critical_capability|integration_matrix|operating_system|owning_os|query_platform|phase1|red_episode|removed_trigger|qa_results|vt_results|edge_expectation|blocked_domains|jsonb|trim_at_word|remediation|(^|_)twin$|quarantine|(^|_)tests?(_|$)|test_matrix|injection|one_time_code/],
   },
   {
     slug: 'seats-agents-duties',
     title: 'Seats, agents and duties',
     about: 'The six seats and how they work: the CEO\'s decisions, tasks, handoffs, duties, reasoning and judgement, the model gateway, the workspace readers.',
     prefix: /^(ceo|seat|org|agent|agents|founder|ws|reason|dept|department|ea|llm|ai|model|handoff|judgement|task|action|duty|employee|autonomy|goal|kpi|governance|high_stakes|reask|role|outcome|ops|decision|declog|prompt|step|scenario|p2c1)(_|$)/,
-    rules: [/seat|ceo|(^|_)org(_|$)|agent|department|founder|(^|_)ws(_|$)|reason|judgement|handoff|decision|declog|(^|_)tasks?(_|$)|action|dut(y|ies)|employee|autonomy|(^|_)ea(_|$)|goal|kpi|governance|llm|(^|_)ai(_|$)|(^|_)model|prompt|deliberation|authority|delegat|approval|improvement|experiment|challenge|(^|_)roles?(_|$)|originator|executor|execution|(^|_)hold|held|reask|policy|step_run|strategy|reputation|seniority|scenario|outcome|gateway|priority|training|report|(^|_)rules?(_|$)|(^|_)event|emit|review|(^|_)board_|(^|_)decide$|escalat|tool_call|paid_route|web_search|what_if|(^|_)eval_|gate_state|allocation|evolution|function_owner|(^|_)idea$|metric|resource_pool|simulations|skills_matrix|vision|route_party|marketplace_analytics|workstream|scorecard|(^|_)resource|(^|_)company(_|$)/],
+    rules: [/seat|ceo|(^|_)org(_|$)|agent|department|founder|(^|_)ws(_|$)|reason|judgement|handoff|decision|declog|(^|_)tasks?(_|$)|action|dut(y|ies)|employee|autonomy|(^|_)ea(_|$)|goal|kpi|governance|llm|(^|_)ai(_|$)|(^|_)model|prompt|deliberation|authority|delegat|approval|improvement|experiment|challenge|(^|_)roles?(_|$)|originator|executor|execution|(^|_)hold|held|reask|policy|step_run|strategy|reputation|seniority|scenario|outcome|gateway|priority|training|report|(^|_)rules?(_|$)|(^|_)event|emit|review|(^|_)board_|(^|_)decide$|escalat|tool_call|paid_route|web_search|what_if|(^|_)eval_|gate_state|allocation|evolution|function_owner|(^|_)idea$|metric|resource_pool|simulations|skills_matrix|vision|route_party|marketplace_analytics|workstream|scorecard|(^|_)resource|(^|_)company(_|$)|handover|^order_|engineer_session_request|^pool_|(^|_)pool_link|subject_link|unowned_work/],
   },
 ];
 
@@ -132,6 +132,9 @@ export const OVERRIDES = {
   site_error_ingest: 'it-ops-monitoring',       // the website's runtime errors
   transcribe: 'knowledge',                      // speech to text
   supplier_pay: 'quotes-reveal-payments',       // a supplier settles what it owes, by Stripe
+  // placed 1 Dec 2026, each from its canonical file's header
+  fn_aed_words: 'customers-inquiries',          // an amount as the customer reads it (a_customer_is_answered_from_his_whole_request_on_every_channel.sql)
+  fn_person_open_promises: 'customers-inquiries', // the promises open on a person's support cases (every_door_and_the_ceo_read_the_same_case.sql)
 };
 
 /** The area slug for a routine or table name, or null when nothing places it. */

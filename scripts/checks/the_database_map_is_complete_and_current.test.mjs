@@ -59,3 +59,15 @@ test('BITES: a stale page, a missing page and an extra page are each reported', 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// 1 Dec 2026: the six `<seat>.self_review` duties are inserted one per element of a literal array
+// (every_seat_reviews_itself_every_month.sql), and their cron jobs read "not recorded in the repository" until the replay
+// read that shape. Proved here on a synthetic statement, including an item it must leave null.
+test('BITES: an insert ... select ... from unnest(array[...]) is replayed one row per element', async () => {
+  const { insertedRows } = await import('../architecture/database_map.mjs');
+  const rows = insertedRows("insert into public.seat_duty (duty, owner_seat, every, routine)\nselect s || '.zq_probe', s, interval '1 day', 'fn_' || s || '_zq'\n  from unnest(array['ceo', 'it_engineer']) s\non conflict (duty) do nothing;", 'seat_duty').map((r) => r.row);
+  assert.deepEqual(rows, [
+    { duty: 'ceo.zq_probe', owner_seat: 'ceo', every: null, routine: 'fn_ceo_zq' },
+    { duty: 'it_engineer.zq_probe', owner_seat: 'it_engineer', every: null, routine: 'fn_it_engineer_zq' },
+  ]);
+});

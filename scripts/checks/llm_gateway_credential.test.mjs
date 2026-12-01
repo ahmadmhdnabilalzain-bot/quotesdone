@@ -21,6 +21,7 @@ import { readOneMigration } from './_migration_files.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { functionSource } from '../lib/function_sources.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FNDIR = join(root, 'supabase', 'functions');
@@ -101,12 +102,15 @@ test('the pre-9.5 shape cannot come back', () => {
 });
 
 test('every function that imports _shared/llm.ts has a credential minted for it', () => {
+  // A FUNCTION IS ITS FOLDER (scripts/lib/function_sources.mjs, 9 Nov 2026). Until 1 Dec 2026 both reads below took index.ts
+  // alone; it_engineer's seat exam then moved its two makeLlmRich calls into it_engineer/seat_exam_calls.ts (PR #2077,
+  // 19 Nov), index.ts kept only the import, and the guard reported it_engineer as unminted while every call it makes still
+  // names fn 'knowledge_exam' (minted; checked by the next test). Reading the whole runtime folder sees the calls where they
+  // are, and also sees an importer whose import sits in a module rather than in index.ts.
+  const src = (n) => { try { return functionSource(n); } catch { return ''; } };
   const importers = readdirSync(FNDIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name !== '_shared')
-    .filter((d) => {
-      try { return /_shared\/llm\.ts/.test(readFileSync(join(FNDIR, d.name, 'index.ts'), 'utf8')); }
-      catch { return false; }
-    })
+    .filter((d) => /_shared\/llm\.ts/.test(src(d.name)))
     .map((d) => d.name).sort();
   assert.ok(importers.length > 0, 'no function imports _shared/llm.ts - this guard is now testing nothing');
 
@@ -120,7 +124,7 @@ test('every function that imports _shared/llm.ts has a credential minted for it'
   // cred_fn_<x>, never one named after its directory (llm.ts gatewayCredential(def.fn)); the test below requires each
   // such <x> to be minted. it_engineer's seat exam calls only as fn 'knowledge_exam' (fn.knowledge_exam, live and active).
   const namesEveryCaller = (n) => {
-    const s = readFileSync(join(FNDIR, n, 'index.ts'), 'utf8');
+    const s = src(n);
     const calls = [...s.matchAll(/makeLlm(?:Rich)?\(([^;]*?)\)/g)];
     return calls.length > 0 && calls.every((c) => /\bfn:\s*'[a-z0-9_]+'/.test(c[1]));
   };

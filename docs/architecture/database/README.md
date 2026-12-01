@@ -11,17 +11,17 @@ override list in the areas file), so a routine is found by its subject even thou
 
 | area | routines | tables | views | cron jobs | edge functions |
 |---|---:|---:|---:|---:|---:|
-| [Quotes, reveal and payments](quotes-reveal-payments.md) | 78 | 35 | 1 | 0 | 11 |
-| [Matching](matching.md) | 40 | 14 | 1 | 1 | 1 |
-| [Messaging, outbox and WhatsApp](messaging.md) | 142 | 49 | 1 | 3 | 20 |
-| [Suppliers and registration](suppliers-registration.md) | 266 | 79 | 10 | 19 | 9 |
-| [Customers and inquiries](customers-inquiries.md) | 203 | 89 | 11 | 18 | 17 |
-| [Accounting](accounting.md) | 175 | 51 | 19 | 10 | 1 |
-| [Marketing](marketing.md) | 173 | 75 | 4 | 9 | 7 |
-| [Knowledge](knowledge.md) | 128 | 69 | 8 | 2 | 3 |
-| [IT, operations and monitoring](it-ops-monitoring.md) | 378 | 116 | 16 | 23 | 7 |
-| [Seats, agents and duties](seats-agents-duties.md) | 582 | 232 | 17 | 25 | 3 |
-| **total** | **2165** | **809** | **88** | **110** | **79** |
+| [Quotes, reveal and payments](quotes-reveal-payments.md) | 120 | 38 | 1 | 0 | 11 |
+| [Matching](matching.md) | 39 | 13 | 1 | 1 | 1 |
+| [Messaging, outbox and WhatsApp](messaging.md) | 162 | 49 | 1 | 4 | 20 |
+| [Suppliers and registration](suppliers-registration.md) | 361 | 100 | 10 | 25 | 9 |
+| [Customers and inquiries](customers-inquiries.md) | 242 | 88 | 11 | 21 | 17 |
+| [Accounting](accounting.md) | 217 | 56 | 19 | 25 | 1 |
+| [Marketing](marketing.md) | 177 | 77 | 4 | 13 | 7 |
+| [Knowledge](knowledge.md) | 125 | 64 | 8 | 2 | 3 |
+| [IT, operations and monitoring](it-ops-monitoring.md) | 390 | 119 | 17 | 30 | 7 |
+| [Seats, agents and duties](seats-agents-duties.md) | 789 | 248 | 20 | 42 | 3 |
+| **total** | **2622** | **852** | **92** | **163** | **79** |
 
 ## How to read a routine row
 
@@ -39,7 +39,7 @@ override list in the areas file), so a routine is found by its subject even thou
   rule. **name / category** are the job's `cron_registry` row.
 - A cron job is filed with the routine it runs.
 
-Counts measured from the mirror at generation. 973 further routine names have a canonical file but are not in
+Counts measured from the mirror at generation. 522 further routine names have a canonical file but are not in
 the mirror (dropped from production on purpose, recorded in `scripts/sql/DROPPED.txt`, or applied after the mirror was
 taken); they are not listed here.
 
