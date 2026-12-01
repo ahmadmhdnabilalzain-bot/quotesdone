@@ -1,12 +1,13 @@
 // THE EFFORT SENT TO THE PROVIDER IS THE EFFORT LOGGED (it_engineer, 12 Nov 2026; founder ledger 1642; final audit 2026-11-12
 // section 3, E7: "effort is recorded nowhere", and the diagnosis could not confirm the value reaches the provider request).
-// Loads ai_gateway/index.ts's own handler (_shared/twilio_free_harness.ts) with a stub where https://openrouter.ai is, and
+// Loads ai_gateway/index.ts's own handler (_shared/twilio_free_harness.ts) with a stub where https://api.anthropic.com is, and
 // reads the request the provider received and the fn_llm_log row the gateway wrote for it: no network, no paid call.
 //   - a call that names no effort: its class's (effort_policy.ts EFFORT_BY_CLASS) reaches the provider as reasoning.effort;
 //   - a caller's explicit effort on a conversation class reaches it unchanged ('low' on customer_communication);
 //   - a 'low' on a class that decides is raised before it is sent (ruling 1630);
 //   - every one is on ai_cost_log.model_selected_because as ' | effort sent: <value>', the failed attempt's row included.
 //   DENO_NO_PACKAGE_JSON=1 deno test --no-lock --node-modules-dir=auto -A supabase/functions/ai_gateway/the_effort_sent_to_the_provider_is_logged.test.ts
+import { anthropicAnswerOf, chatBodyOf } from './provider_stub.ts';
 import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 import { invoke, loadFunction, type Stub } from '../_shared/twilio_free_harness.ts';
 
@@ -38,11 +39,10 @@ const viaHarness = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const u = new URL(req.url);
-  if (u.hostname === 'openrouter.ai') {
-    if (u.pathname === '/api/v1/models') return J({ data: [] });
-    sent.push(JSON.parse(await req.clone().text()));
+  if (u.hostname === 'api.anthropic.com') {
+    sent.push(chatBodyOf(JSON.parse(await req.clone().text())));
     if (fail) return J({ error: { code: 400, message: 'ZZ DEMO bad request' } }, 400);
-    return J({ id: 'gen-zz', choices: [{ index: 0, message: { role: 'assistant', content: '{"answer":"ZZ DEMO ok"}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 10, cost: 0.0001 } });
+    return await anthropicAnswerOf(J({ id: 'gen-zz', choices: [{ index: 0, message: { role: 'assistant', content: '{"answer":"ZZ DEMO ok"}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 10, cost: 0.0001 } }));
   }
   return viaHarness(input, init);
 }) as typeof fetch;

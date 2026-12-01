@@ -15,7 +15,7 @@
 //      as the gateway's 55 s wall), and the portal turn it now serves took 58-150 s; one hit the 150 s edge wall as a 504.
 //   4. SAYS WHETHER OPENROUTER WAS DOWN (founder_instruction 1339, 27 Oct 2026, verbatim: "the engineer and customer support
 //      never replies without llm unless the server of open router is down"). `outage` is true ONLY when no call reached a
-//      model and every failure was a provider failure by openrouter_down.ts (network error, 5xx, timeout or deadline, an
+//      model and every failure was a provider failure by provider_down.ts (network error, 5xx, timeout or deadline, an
 //      open circuit or the founder's hold, no credential). A draft the checks refused, a 4xx or the rate limit is the model
 //      UP: its own passing sentences are kept (ai_reply.salvage, the same as aiReply), and when none pass the model is
 //      asked once more. Code adds no words. Measured before: this returned reply '' with no outage field both when every
@@ -24,7 +24,7 @@
 // prevented by: _shared/brief_answer.test.ts
 import { withImages } from './chat_images.ts';
 import { briefNumbers, figureSource, moneyFiguresNotInBrief, policyProblems, revealFeeIncomplete, splitBrief, takeSentences } from './company_brief.ts';
-import { isOpenRouterDown } from './openrouter_down.ts';
+import { isProviderDown } from './provider_down.ts';
 import { salvage } from './ai_reply.ts';
 
 export type Msg = { role: 'user' | 'assistant'; content: string };
@@ -52,7 +52,7 @@ export const MIN_CALL_MS = 8_000;
 /** What the streamed first call keeps back for the next rung: one minimum call plus slack, so the reserve is never a
  *  few milliseconds short of MIN_CALL_MS by the time the stream has been cut (measured in brief_answer.test.ts). */
 export const RESERVE_MS = MIN_CALL_MS + 2_000;
-/** outage: no call reached a model, and every failure was a provider failure (openrouter_down.ts). Only then may a caller
+/** outage: no call reached a model, and every failure was a provider failure (provider_down.ts). Only then may a caller
  *  show its own fixed line (founder_instruction 1339); with the model up and nothing sendable, the caller shows nothing. */
 /** problems: why the last draft was refused when no reply passed (the asynchronous re-ask names them; _shared/reask.ts). */
 export interface BriefAnswer { reply: string; model: string | null; attempts: string[]; rewrites: number; streamed: boolean; error?: string; outage?: boolean; dropped?: string[]; problems?: string[] }
@@ -211,7 +211,7 @@ export async function answerFromBrief(c: BriefCall, emit: (t: string) => void, f
   attempts.push('stream:' + (s.error ? 'failed ' + s.error : s.bad.length ? 'figures ' + s.bad.join(',') : 'ok'));
   if (!s.error && !s.bad.length) return { reply: s.text, model: s.model, attempts, rewrites, streamed: true, outage: false, dropped };
   // The gateway refused this sender's rate bucket: no other model is asked (that would spend past the limit); the caller
-  // shows its rate-limit notice. The rate limit is not an outage (openrouter_down.ts).
+  // shows its rate-limit notice. The rate limit is not an outage (provider_down.ts).
   if (s.error && /rate_limited/.test(s.error)) return { reply: '', model: null, attempts, rewrites, streamed: false, error: 'rate_limited', outage: false, dropped };
   // A whole answer's problems once the filtered sentences are out (5. above); an answer with nothing left is a problem of
   // its own. An answer that failed ONLY the caller's whole-answer shape (end()) is kept: if no rung does better, it is sent
@@ -286,8 +286,8 @@ export async function answerFromBrief(c: BriefCall, emit: (t: string) => void, f
     }
   }
   if (limited) return { reply: '', model: null, attempts, rewrites, streamed: false, error: 'rate_limited', outage: false, dropped };
-  const outage = !answered && failures.length > 0 && failures.every((x) => isOpenRouterDown(x.error, x.http));
+  const outage = !answered && failures.length > 0 && failures.every((x) => isProviderDown(x.error, x.http));
   return { reply: '', model: null, attempts, rewrites, streamed: false, outage, dropped,
     problems: lastBad.length ? lastBad : (lastDraft ? whole(lastDraft) : []),
-    error: outage ? 'openrouter_down' : 'no model produced an answer that passes the figure check' };
+    error: outage ? 'provider_down' : 'no model produced an answer that passes the figure check' };
 }

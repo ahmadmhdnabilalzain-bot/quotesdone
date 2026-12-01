@@ -1,7 +1,7 @@
 // THE LOAD-TEST STUB CAN NEVER ANSWER A REAL PERSON, AND NEVER CALLS THE PROVIDER (it_engineer, 11 Nov 2026, ruling 1622).
 // _shared/load_stub.ts answers a chat turn with a canned completion after a realistic delay, so 100 concurrent chats can
 // be measured for nothing. This file pins who gets it, against ai_gateway/index.ts's own handler
-// (_shared/twilio_free_harness.ts: env, Deno.serve and the database replaced; a stub where https://openrouter.ai is):
+// (_shared/twilio_free_harness.ts: env, Deno.serve and the database replaced; a stub where https://api.anthropic.com is):
 //   - the stub needs ALL of: a PROVEN run tag, its open window opened by 'load_test', models_allowed=false, and no
 //     subject or a fixture subject (pure table + the real handler);
 //   - a real subject, or a fixture check that fails, is REFUSED with no provider call;
@@ -10,6 +10,7 @@
 //   cd <repo> && DENO_NO_PACKAGE_JSON=1 deno test --no-lock --node-modules-dir=none \
 //     --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,RESEND_INBOUND_NO_SERVE --allow-net=127.0.0.1 \
 //     --allow-read=. supabase/functions/ai_gateway/load_stub.test.ts
+import { anthropicAnswerOf, chatBodyOf } from './provider_stub.ts';
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 import { invoke, loadFunction, type Stub } from '../_shared/twilio_free_harness.ts';
 import { CANNED_TEXT, CANNED_TEXT_AR, DEFAULT_DELAY_MS, delayRange, isOpenLoadWindow, loadStubVerdict, subjectVerdictOf, type LoadWindow } from '../_shared/load_stub.ts';
@@ -81,10 +82,9 @@ const viaHarness = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const u = new URL(req.url);
-  if (u.hostname === 'openrouter.ai') {
-    if (u.pathname === '/api/v1/models') return J({ data: [] });
-    providerCalls.push(JSON.parse(await req.clone().text()));
-    return J({ id: 'gen-zz', choices: [{ index: 0, message: { role: 'assistant', content: 'a provider answer' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 4, cost: 0.0001 } });
+  if (u.hostname === 'api.anthropic.com') {
+    providerCalls.push(chatBodyOf(JSON.parse(await req.clone().text())));
+    return await anthropicAnswerOf(J({ id: 'gen-zz', choices: [{ index: 0, message: { role: 'assistant', content: 'a provider answer' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 4, cost: 0.0001 } }));
   }
   return viaHarness(input, init);
 }) as typeof fetch;

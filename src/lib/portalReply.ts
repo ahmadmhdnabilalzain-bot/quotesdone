@@ -63,7 +63,7 @@ export async function readReply(r: Response, on: ReplyHandlers = {}): Promise<Re
 // is down"). The line is the panel's own text, so it is shown only when:
 //   - the answer never arrived (noVerdict: the connection dropped, a 504 page, a stream with no `done`, or a server error
 //     before the model was asked) and the stored answer was not found either; or
-//   - the server said OpenRouter was down: done.outage === true (supabase/functions/_shared/openrouter_down.ts).
+//   - the server said OpenRouter was down: done.outage === true (supabase/functions/_shared/provider_down.ts).
 // When the model was up (done.error 'no_answer' without outage: every draft refused, its passing sentences salvaged where
 // any passed, and the model asked once more), the panel shows no code-written text at all. Measured before: the panel
 // showed the saved line on every reply-less turn, the model-up case included.

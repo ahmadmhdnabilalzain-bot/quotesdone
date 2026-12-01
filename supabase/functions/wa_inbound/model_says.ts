@@ -112,7 +112,7 @@ export function ourNumberProblems(text: string): string[] {
     : [];
 }
 
-/** outage: no call reached a model (openrouter_down.ts) — the only case the held notice, a code-written line, may go out. */
+/** outage: no call reached a model (provider_down.ts) — the only case the held notice, a code-written line, may go out. */
 export interface Said { text: string; model: string | null; attempts: string[]; ms: number; escalate: boolean; outage: boolean; problems?: string[] }
 
 export const WA_RULES = 'Plain text for WhatsApp (no markdown), under about 90 words; put each phone number, email or link on its own line, exactly as given in the facts. '

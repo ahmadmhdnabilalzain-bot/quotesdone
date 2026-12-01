@@ -6,7 +6,7 @@
 // that handler, so what is asserted is what a customer-facing seat would actually do: no network, no paid call.
 //
 // For each fault three things are asserted. SAFE: no code-written reply is licensed while the model is up
-// (founder_instruction 1339: isOpenRouterDown / aiReply.outage), and nothing is cached or logged as a success that was
+// (founder_instruction 1339: isProviderDown / aiReply.outage), and nothing is cached or logged as a success that was
 // not one. VISIBLE: the rows the it_engineer seat reads are written (fn_record_llm_attempt -> llm_attempt and the
 // llm_route_health breaker, fn_llm_log -> ai_cost_log, observe -> agent_runs fn:ai_gateway). RECOVERY: the next call,
 // with the fault gone, is answered with no manual step and no restart.
@@ -17,9 +17,10 @@
 //   cd /home/user/quotesdone && DENO_NO_PACKAGE_JSON=1 deno test --no-lock --node-modules-dir=auto \
 //     --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,RESEND_INBOUND_NO_SERVE --allow-net=127.0.0.1 \
 //     --allow-read=/home/user/quotesdone supabase/functions/ai_gateway/drill_provider_faults.test.ts
+import { anthropicAnswerOf, chatBodyOf } from './provider_stub.ts';
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 import { invoke, loadFunction, type Stub } from '../_shared/twilio_free_harness.ts';
-import { isOpenRouterDown, modelOrOutage } from '../_shared/openrouter_down.ts';
+import { isProviderDown, modelOrOutage } from '../_shared/provider_down.ts';
 import { aiReply } from '../_shared/ai_reply.ts';
 import { defaultDeps } from '../_shared/think.ts';
 
@@ -27,7 +28,7 @@ const J = (o: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 // ---- the database the gateway sees -------------------------------------------------------------------------------
-const MODEL = 'anthropic/claude-sonnet-5.5', FALLBACK = 'google/gemini-3.8-flash';
+const MODEL = 'anthropic/claude-sonnet-5.5', FALLBACK = 'anthropic/claude-opus-5.5';
 const ROUTE = { model: MODEL, fallback: FALLBACK, tier: 'mid', task_class: 'conversation_reply', use_llm: true, max_tokens: 900, why: 'policy: conversation_reply', cache: false, cache_ttl_min: 0 };
 type DbCall = { path: string; rpc: string | null; method: string; body: Record<string, unknown> | null };
 const db = {
@@ -88,11 +89,10 @@ const viaHarness = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const u = new URL(req.url);
-  if (u.hostname === 'openrouter.ai') {
-    if (u.pathname === '/api/v1/models') return J({ data: [] });
-    const body = JSON.parse(await req.clone().text());
+  if (u.hostname === 'api.anthropic.com') {
+    const body = chatBodyOf(JSON.parse(await req.clone().text()));
     providerCalls.push({ model: String(body.model), body });
-    return await provider(body, init?.signal ?? req.signal, providerCalls.length);
+    return await anthropicAnswerOf(await provider(body, init?.signal ?? req.signal, providerCalls.length));
   }
   // _shared/llm.ts's hop: answered by the real handler, exactly as the edge runtime would.
   if (u.pathname === '/functions/v1/ai_gateway') {
@@ -157,12 +157,12 @@ for (const status of [500, 502, 503]) {
     const c = await llmRich();
     assertEquals(c.content, null);
     assertStringIncludes(String(c.error), 'gateway_http_502');
-    assert(isOpenRouterDown(c.error, c.http_status), String(c.error));
+    assert(isProviderDown(c.error, c.http_status), String(c.error));
   });
 }
 
 Deno.test('D1 connection refused: fetch throws on every rung; the reply is empty and licensed as an outage', async () => {
-  reset(() => { throw new TypeError('error sending request for url (https://openrouter.ai/api/v1/chat/completions): Connection refused (os error 111)'); });
+  reset(() => { throw new TypeError('error sending request for url (https://api.anthropic.com/v1/messages): Connection refused (os error 111)'); });
   const r = await direct();
   assertEquals([r.status, r.json?.error], [502, 'all_models_failed']);
   assertEquals(providerCalls.length, 2);
@@ -183,7 +183,7 @@ Deno.test('D1 every route open-circuit: no provider call, a HELD log row, outage
   assertStringIncludes(String(rpcs('fn_llm_log').at(-1)?.p_because), 'HELD');
   const c = await llmRich();
   assertEquals([c.error, c.http_status, c.used_llm], ['circuit_open', 503, false]);
-  assert(isOpenRouterDown(c.error, c.http_status));
+  assert(isProviderDown(c.error, c.http_status));
   const held = await reply();
   assertEquals([held.reply, held.outage], ['', true]);
   // recovery: open_until passes, the kernel gate answers allowed, and the very next call reaches the provider
@@ -214,7 +214,7 @@ Deno.test('D2 the provider hangs: the gateway gives up inside the caller\'s decl
   assert(ms < 9000, 'settled before the client\'s own abort at 9000 ms: ' + ms);
   assertEquals(providerCalls.length, 1, 'no second attempt starts with under 4 s of the wall left');
   assertStringIncludes(String(c.error), 'gateway_http_502');
-  assert(isOpenRouterDown(c.error, c.http_status));
+  assert(isProviderDown(c.error, c.http_status));
   assertStringIncludes(String(rpcs('fn_llm_log').at(-1)?.p_because), 'ALL MODELS FAILED');
 });
 
@@ -274,7 +274,7 @@ for (const [name, p] of EMPTY_SHAPES) {
     assert(rpcs('fn_record_llm_attempt').every((b) => (b.p as Record<string, unknown>).ok === false));
     const c = await llmRich();
     assertEquals(c.content, null);
-    assert(!isOpenRouterDown(c.error, c.http_status), 'the provider answered with nothing; the model is up: ' + c.error);
+    assert(!isProviderDown(c.error, c.http_status), 'the provider answered with nothing; the model is up: ' + c.error);
     const said = await reply();
     assertEquals([said.reply, said.outage], ['', false]);
     assertEquals(modelOrOutage(said, 'CODE-WRITTEN NOTICE'), '', 'ruling 1339: no code-written reply while the model is up');
@@ -284,7 +284,7 @@ for (const [name, p] of EMPTY_SHAPES) {
 Deno.test('format: one rung refused at the network and the other answering empty is still the model up', async () => {
   reset((_b, _s, n) => { if (n % 2 === 1) throw new TypeError('error sending request: connection reset'); return completion(''); });
   const c = await llmRich();
-  assert(!isOpenRouterDown(c.error, c.http_status), String(c.error));
+  assert(!isProviderDown(c.error, c.http_status), String(c.error));
 });
 
 Deno.test('format: content that is not JSON when JSON was asked is an answer: no outage, no code text', async () => {
@@ -338,7 +338,7 @@ Deno.test('D12 an old credential refused mid-flight fails that one call loudly, 
   db.onAuth = () => { db.cred = NEW; db.accepted = new Set([NEW]); };   // rotated AND retired between read and verify
   const c = await llmRich();
   assertEquals([c.error, c.http_status], ['gateway_forbidden', 403]);
-  assert(!isOpenRouterDown(c.error, c.http_status), 'a refused credential is ours to fix, not a licence for code text');
+  assert(!isProviderDown(c.error, c.http_status), 'a refused credential is ours to fix, not a licence for code text');
   assert(db.calls.some((x) => x.path === '/rest/v1/agent_runs' && (x.body as Record<string, unknown>)?.agent === 'llm_gateway_auth'),
     'llm.ts writes the gateway_forbidden agent_runs row the it_engineer watch reads');
   db.onAuth = () => {};

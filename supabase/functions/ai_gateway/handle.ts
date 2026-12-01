@@ -1,7 +1,6 @@
 // ai_gateway/handle.ts — the gateway's request handler, the ordered stages described in index.ts. Moved verbatim from index.ts (9 Nov 2026).
-import { cacheTokens, generationUsage, tapUsage } from './stream_usage.ts';
-import { sendWithTtlFallback, systemMessage, withHistoryBreakpoint } from './system_message.ts';
-import { withDataDeny } from './provider_privacy.ts';
+import { cacheTokens, tapUsage } from './stream_usage.ts';
+import { systemMessage, withHistoryBreakpoint } from './system_message.ts';
 import { requireInternal } from '../_shared/internal_auth.ts';
 import { paidProviderGate } from '../_shared/paid_gate.ts';
 import { annotate } from '../_shared/observe.ts';
@@ -17,7 +16,7 @@ import { dietOn, readDiet } from '../_shared/prompt_diet.ts';
 import { CACHE_MIN_CHARS, J, admin, embed, rpcSafe, sec, sha256, type Msg } from './shared.ts';
 import { selfReportedConfidence } from './confidence.ts';
 import type { Body } from './body.ts';
-import { inferCaps, loadSupportedParams, supportedParams } from './payload.ts';
+import { inferCaps } from './payload.ts';
 import { NotExpressible, callAnthropic, directOk, noProviderResponse } from './anthropic_direct.ts';
 
 export async function handle(req: Request): Promise<Response> {
@@ -397,23 +396,12 @@ export async function handle(req: Request): Promise<Response> {
     const ownWorkCall = !!e2eRunTag() || body.internal_duty === true;
 
     // ---- 7. THE CALL --------------------------------------------------------------------
-    const key = await sec('openrouter_api_key');   // optional since 1 Dec 2026: the founder is cancelling OpenRouter (ledger 1745)
-
-    // ANTHROPIC DIRECT (1 Dec 2026, ceo seat; anthropic_direct.ts). The founder's Claude Ultra plan carries USD 200 a month of
-    // Claude API credit and he asked for paid inference to use it. OFF unless app_secrets holds anthropic_api_key AND
-    // decision_policy 'anthropic_direct_enabled' is true, so a deploy of this code changes nothing by itself. When on, a
-    // Claude model is tried on Anthropic first and, on ANY failure (credit out, rate limit, 5xx, a request it cannot
-    // express), the SAME model goes to OpenRouter in the same attempt; the reason is written on the ledger row.
-    let directOn = false;
+    // THE PROVIDER IS ANTHROPIC (founder, 1 Dec 2026, ledger 1745: OpenRouter cancelled). Every model call goes to api.anthropic.com
+    // through anthropic_direct.ts, authenticated by app_secrets.anthropic_api_key. There is no second provider to fall back to: a refusal,
+    // a credit-out or a rate limit is a failed attempt with its reason on the ledger row, never a call somewhere else. No key at all is the
+    // one configuration that cannot answer anything, and it is said once, plainly, before any work.
     const anthropicKey = await sec('anthropic_api_key');
-    if (anthropicKey) {
-      try {
-        const { data: dp } = await admin.from('decision_policy').select('value').eq('key', 'anthropic_direct_enabled').maybeSingle();
-        directOn = dp?.value === true || dp?.value === 'true';
-      } catch (_e) { /* a missing policy row means off, never a failed call */ }
-    }
-    // NO PROVIDER AT ALL is the one configuration that cannot answer anything, and it is said once, plainly, before any work.
-    if (!key && !anthropicKey) return J({ ok: false, error: 'no provider key: app_secrets holds neither openrouter_api_key nor anthropic_api_key' }, 500);
+    if (!anthropicKey) return J({ ok: false, error: 'no provider key: app_secrets holds no anthropic_api_key' }, 500);
 
     // One row, so switching prompt caching off is a policy change and not a deploy. It exists
     // because the decision is arithmetic over a hit rate that can move: below a 22% same-prefix
@@ -666,7 +654,6 @@ export async function handle(req: Request): Promise<Response> {
     // attemptPlan bounds the whole ladder at MAX_PAID_CALLS_PER_REQUEST; failureKind decides from
     // the provider's status whether another attempt is worth money (_shared/spend_guards.ts).
     const plan = attemptPlan(ladder);
-    if (body.response_format != null) loadSupportedParams();
     let sentMaxTok = maxTok;   // what the provider was actually given (Claude adds thinking headroom)
     // THE EFFORT THE PROVIDER WAS SENT, ON EVERY ROW (it_engineer, 12 Nov 2026; final audit 2026-11-12 section 3, E7). The
     // 11 Nov audit had to infer each call's effort from output tokens and latency: nothing recorded it. It is the
@@ -710,59 +697,31 @@ export async function handle(req: Request): Promise<Response> {
         try {
           const payload: Record<string, unknown> = {
             model: m, max_tokens: maxTok, messages: outbound,
-            // ASK OPENROUTER WHAT IT ACTUALLY CHARGED (9 Sep 2026).
-            //
-            // Everything in ai_cost_log.cost_aed is DERIVED: fn_llm_log multiplies the token
-            // counts by public.model_rate, which is OUR price list, not OpenRouter's invoice. The
-            // two can differ - provider surcharges, BYOK routing, a mid-flight price change - and
-            // nothing recorded the difference, so the accountant had no way to tell a pricing
-            // drift from an unattributed call.
-            //
-            // `usage: { include: true }` makes OpenRouter return usage.cost on the completion
-            // itself, so the authoritative per-call figure arrives with the answer and costs no
-            // second round trip. GET /api/v1/generation?id= remains the fallback for a call whose
-            // cost has to be re-read later, which is why j.id is now kept below.
-            usage: { include: true },
           };
           // Per-model request shape (_shared/request_shape.ts): no sampling params on Claude, an
-          // explicit reasoning effort plus thinking headroom on Claude, and response_format only
-          // where OpenRouter lists it for this model.
+          // explicit reasoning effort plus thinking headroom on Claude. response_format is not forwarded (anthropic_direct.ts).
           Object.assign(payload, shapeRequest({
             model: m, maxTokens: maxTok, temperature: body.temperature ?? null,
             // EFFORT BY CONSEQUENCE (ruling 1630, _shared/effort_policy.ts): a call that names none gets its class's, and a
             // 'low' on a class that decides is raised. Before 11 Nov a call with no effort ran at the model's own default.
             effort: effortFor(route.task_class ?? body.task_class ?? null, body.effort ?? null), responseFormat: body.response_format ?? null,
-            supported: supportedParams(m),
           }));
           sentMaxTok = Number(payload.max_tokens);
           sentEffort = String((payload.reasoning as { effort?: string } | undefined)?.effort ?? 'none');
           if (wantStream) payload.stream = true;
-          if (body.plugins && body.plugins.length) payload.plugins = body.plugins;
           if (body.tools && body.tools.length) payload.tools = body.tools;
           if (body.tool_choice != null) payload.tool_choice = body.tool_choice;
-          // Refuse providers that collect or train on data (provider_privacy.ts).
-          withDataDeny(payload, m);
 
-          // THE 1-HOUR TIER IS ASKED FOR, NEVER REQUIRED (13 Oct 2026): if the route refuses the ttl field, the same
-          // request goes once more on the default 5-minute tier, breakpoints kept (system_message.ts).
           // ONE WALL (advisor review, 1 Dec 2026): an earlier draft gave the direct call 60% of the time left. A timeout armed that way stays
           // armed after the call returns and would cut a good streamed reply mid-stream, which is exactly the Sonnet chat path at high effort.
           // A slow Anthropic FAILURE is rarer than a slow SUCCESS, so the attempt's own wall is the only clock.
-          const direct = (directOn && directOk(m, caps, body.plugins))
-            ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
-          providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
-            : ' | Anthropic direct failed (' + direct.why + '), sent to OpenRouter';
-          // A REQUEST ANTHROPIC CANNOT BE ASKED (audio, a multi-turn tool loop ...) with nowhere else to send it is not a failure of THIS MODEL: it
-          // is thrown past recordAttempt so it can never count towards the model's breaker (advisor, 1 Dec 2026), and it is not retried.
-          if (!key && direct && !direct.ok && direct.refusal) { failStatus = 400; throw new NotExpressible(direct.why); }
-          const r = direct?.ok ? direct.res : !key ? noProviderResponse(m, direct) : await sendWithTtlFallback((msgs) => {
-            payload.messages = msgs;
-            return fetch('https://openrouter.ai/api/v1/chat/completions', {
-              method: 'POST',
-              headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload), signal: ac.signal,
-            });
-          }, outbound, cacheTtl);
+          // The 1-hour cache tier (cache_ttl '1h') is accepted by Anthropic directly: measured 1 Dec 2026, a Sonnet call wrote 3,303 tokens to it.
+          const direct = directOk(m, caps, body.plugins) ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
+          providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct' : ' | Anthropic direct failed (' + direct.why + ')';
+          // A REQUEST ANTHROPIC CANNOT BE ASKED (audio, a multi-turn tool loop ...) is not a failure of THIS MODEL: it is thrown past
+          // recordAttempt so it can never count towards the model's breaker (advisor, 1 Dec 2026), and it is not retried.
+          if (direct && !direct.ok && direct.refusal) { failStatus = 400; throw new NotExpressible(direct.why); }
+          const r = direct?.ok ? direct.res : noProviderResponse(m, direct);
 
           if (wantStream) {
             // Hand the stream straight back. The caller can abandon it, which stops generation
@@ -773,10 +732,8 @@ export async function handle(req: Request): Promise<Response> {
               // when the stream ends or is abandoned, with the tokens, cache reads/writes and OpenRouter's charge.
               const startedAt = attemptStartedAt;
               const tapped = tapUsage(r.body, async (s) => {
-                // no usage chunk (abandoned or cut short): OpenRouter's own record of the generation prices it
-                // An Anthropic stream has no OpenRouter generation record: asking for one only wastes up to 3 tries of 5 s. Its usage is
-                // the final chunk or unknown (an abandoned stream: unknown, never zero), as the row already says.
-                const u = s.usage ?? ((s.id && r.headers.get('x-qd-provider') !== 'anthropic') ? await generationUsage(s.id, key) : null);
+                // Its usage is the final chunk, or unknown when the stream was abandoned or cut short (unknown, never zero), as the row says.
+                const u = s.usage ?? null;
                 const { cachedIn: sIn, cacheWrite: sWr } = cacheTokens(u);
                 // Only a real stream error is a failure (it may trip the breaker). A stream that ended or was
                 // abandoned without its usage chunk delivered its words: ok, with the tokens unknown (null).
@@ -788,7 +745,7 @@ export async function handle(req: Request): Promise<Response> {
                   p_because: route.why + ' | streamed' + providerNote
                              + (useCache ? ' | prompt cache on (' + cacheBlock.length + ' stable chars): ' + sIn + ' tokens read from cache, ' + sWr + ' written' : '')
                              + (s.cancelled ? ' | abandoned by the caller' : '')
-                             + (u ? (s.usage ? '' : ' | NO USAGE CHUNK: priced from OpenRouter generation ' + s.id) : ' | NO USAGE CHUNK: tokens and cost unknown, not zero')
+                             + (u ? '' : ' | NO USAGE CHUNK: tokens and cost unknown, not zero')
                              + (s.finish === 'length' ? ' | TRUNCATED at the ' + sentMaxTok + '-token ceiling' : '')
                              + ' | effort sent: ' + sentEffort,
                   p_tier: route.tier ?? null, p_prompt_tokens: u?.prompt_tokens ?? null, p_output_tokens: u?.completion_tokens ?? null,

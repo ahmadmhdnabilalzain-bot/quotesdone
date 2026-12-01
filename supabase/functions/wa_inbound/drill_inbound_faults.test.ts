@@ -12,7 +12,7 @@
 //       wa_inbound_seen insert slow or 500, the history read failing.
 // For every fault it asserts the degraded behaviour is SAFE and VISIBLE: the message is answered or held with a reason
 // (a stored row, fn_reason_hold, the outage notice); no code-written text goes out while a model is UP (ruling 1339,
-// _shared/openrouter_down.ts modelOrOutage); nothing is sent twice (a Twilio redelivery, a re-ask after recovery); the
+// _shared/provider_down.ts modelOrOutage); nothing is sent twice (a Twilio redelivery, a re-ask after recovery); the
 // seat gets the record (fn_reason_hold for customer_support, agent_runs error, an it_engineer finding); recovery needs no
 // manual step (_shared/reask.ts delivers the real answer once when the model is back). Suppliers are answered in English.
 // What it does NOT prove: what the SQL routines (fn_reason_hold, fn_reask_due, fn_reask_record's 'sending' claim) do on
@@ -381,7 +381,7 @@ Deno.test('D2 model slow (every call runs out its allowance and is aborted): the
     const real0 = RealDate.now();
     const r = await inbound(w, A, 'ZZ DEMO When do I start receiving jobs?');
     const realMs = RealDate.now() - real0;
-    assertEquals(outgoing(w, A), [HELD_EN], 'one outage notice (a timeout is an outage, openrouter_down.ts)');
+    assertEquals(outgoing(w, A), [HELD_EN], 'one outage notice (a timeout is an outage, provider_down.ts)');
     assertEquals(holds(w).length, 1);
     assertEquals(holds(w)[0].args.p_reason, 'no_model_answer');
     assert(r.ms < EDGE_WALL_MS, 'the turn ended inside the 150 s edge wall on the turn\'s clock: ' + r.ms + ' ms');

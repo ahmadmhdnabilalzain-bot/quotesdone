@@ -8,7 +8,7 @@
 // (main reply, menu, file, price change, spec-offer turns), the supplier quote-review QR_HELD_NOTICE (and twice with no
 // model asked at all: a failed and a killed review), inquiry_intake's HELD_FOR_SPECS, its replyFromState / interview /
 // four-question / drawing / CAD / held-for-trade sentences, and the WhatsApp case confirmation and accepted-offer
-// confirmation sent as-is. _shared/openrouter_down.ts now decides "down"; AiReply.outage carries it.
+// confirmation sent as-is. _shared/provider_down.ts now decides "down"; AiReply.outage carries it.
 //
 // HOW THIS GUARDS FUTURE CODE. It reads the reply-path source (comments stripped, so prose describing a pattern never
 // trips it) and fails on:

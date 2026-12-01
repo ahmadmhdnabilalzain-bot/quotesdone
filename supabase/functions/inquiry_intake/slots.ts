@@ -27,7 +27,7 @@
 import { orderFields, questionText, modelText, optionsOf, parseAnswer, isUnknown, answersAnotherKind, tappedOption, type Lang, type SpecField, type UniversalKind } from './interview.ts';
 import { aiReply } from '../_shared/ai_reply.ts';
 import { surfaceEffort } from '../_shared/effort_policy.ts';
-import { isOpenRouterDown } from '../_shared/openrouter_down.ts';
+import { isProviderDown } from '../_shared/provider_down.ts';
 import type { ThinkDeps } from '../_shared/think.ts';
 import { requirementQuestions, isValidAnswer, NO_PREFERENCE, type Answers, type Ans } from '../_shared/intake_requirements.ts';
 import { FALLBACK as COMPANY } from '../_shared/doc_template.ts';
@@ -202,7 +202,7 @@ export async function heldReply(deps: ThinkDeps, checklist: SpecField[], exhaust
 /** problems: why the model's drafts were refused (by 'none'); a turn filed for the re-ask names them (_shared/reask.ts). */
 export interface IntakeVoice { text: string; outage: boolean; by: 'model' | 'outage_fallback' | 'none'; problems?: string[] }
 /** Whether an aiReply result says OpenRouter was down: its own `outage` flag where aiReply carries one, else read from
- *  its attempts — no attempt produced text and every failure is an outage (openrouter_down.ts). */
+ *  its attempts — no attempt produced text and every failure is an outage (provider_down.ts). */
 export function replyDown(r: { reply?: string | null; outage?: boolean; attempts?: string[] }): boolean {
   if (String(r.reply ?? '').trim()) return false;
   if (typeof r.outage === 'boolean') return r.outage;
@@ -212,7 +212,7 @@ export function replyDown(r: { reply?: string | null; outage?: boolean; attempts
     if (/^deadline/.test(x)) return true;
     const m = x.match(/^[\w-]+:failed\s*(.*)$/);
     // 'no answer': the call returned nothing at all (it threw, or the deadline stopped it) — never a model's answer
-    return !!m && !/^\[/.test(m[1]) && (m[1].trim() === 'no answer' || isOpenRouterDown(m[1]));
+    return !!m && !/^\[/.test(m[1]) && (m[1].trim() === 'no answer' || isProviderDown(m[1]));
   });
 }
 /** The request chat's voice class (model_policy voice_draft, ruling 1571): a code-decided sentence in the customer's words. */

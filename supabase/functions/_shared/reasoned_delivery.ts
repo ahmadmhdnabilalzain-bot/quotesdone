@@ -47,7 +47,7 @@ export interface DeliveryIO extends BooksIO, OutreachIO {
    *  ladder; rulings 1195/1196). null when no model answered — then nothing is sent. */
   writeReply(question: string, lang: 'en' | 'ar', o?: { channel?: string; note?: string; subject?: Record<string, unknown>;
     audience?: 'customer' | 'supplier' | 'visitor' | 'founder'; facts?: string; seat?: 'customer_support' | 'sales_engineer' }): Promise<string | null>;
-  /** writeReply with the model's state: outage is true only when no call reached a model (openrouter_down.ts), the one case
+  /** writeReply with the model's state: outage is true only when no call reached a model (provider_down.ts), the one case
    *  a code-written notice may go out (founder ruling 1339). Optional: an io without it never sends a code-written notice. */
   writeNotice?(question: string, lang: 'en' | 'ar', o?: { channel?: string; note?: string; subject?: Record<string, unknown>; facts?: string; must?: string[] }): Promise<{ reply: string; outage: boolean }>;
   /** A model-written, guarded reply posted into a supplier's quotation thread (never one that is submitted or closed). */

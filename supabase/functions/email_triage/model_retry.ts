@@ -15,12 +15,12 @@
 // The attempts are kept on the row (raw.model_retry), so the count survives the isolate and the selector skips a mail
 // whose next attempt is not due yet.
 //
-// WHAT IS TRANSIENT is the estate's one test of "the model call failed" (_shared/openrouter_down.ts isOpenRouterDown: a 5xx,
+// WHAT IS TRANSIENT is the estate's one test of "the model call failed" (_shared/provider_down.ts isProviderDown: a 5xx,
 // a timeout or deadline, a network error), MINUS a deliberate hold: an open circuit, the founder's or the model hold, no paid
 // AI, a credential refusal. A hold is a decision, not a blip, and keeps today's behaviour (held as unclear at once). An empty
-// completion is an answer (isOpenRouterDown says so) and is not retried either.
+// completion is an answer (isProviderDown says so) and is not retried either.
 // prevented by: email_triage/model_retry.test.ts
-import { isOpenRouterDown } from '../_shared/openrouter_down.ts';
+import { isProviderDown } from '../_shared/provider_down.ts';
 
 /** Readings in all (the first and three more). At 48 s a deadline, four cost about 3 min of model time over ~65 min. */
 export const MAX_MODEL_ATTEMPTS = 4;
@@ -35,7 +35,7 @@ const HOLD = /circuit_open|open-circuit|founder_hold|model_hold|no_paid_ai|crede
 export function isTransientModelError(error: unknown, http?: number | null): boolean {
   const e = String(error ?? '').trim();
   if (!e || HOLD.test(e)) return false;
-  return isOpenRouterDown(e, http);
+  return isProviderDown(e, http);
 }
 
 export type ModelRetry = { attempts: number; first_at: string; last_at: string; last_error: string; next_at: string | null; exhausted_at?: string; sla_due_at?: string };

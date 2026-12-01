@@ -15,7 +15,7 @@ import { stateServiceKeys as stateKeysInVocab } from '../_shared/profile_service
 import { defaultDeps } from '../_shared/think.ts';
 import { statedSpecs, tradeOf } from '../_shared/reasoned_decisions.ts';
 import { guardSupportReply } from '../_shared/support_reply_guard.ts';
-import { isOpenRouterDown } from '../_shared/openrouter_down.ts';
+import { isProviderDown } from '../_shared/provider_down.ts';
 import { TurnClock, placeUserTurn, storedReply, turnIdOf, within } from './turn_clock.ts';
 import { OPEN_STATUSES, newestOpenDraft, transcriptOf } from './resume.ts';
 import { CORS, J, admin, logRun, parseJson, sanitizeInput, sec, serviceVocabKept } from './shared.ts';
@@ -392,11 +392,11 @@ export async function handle(req: Request): Promise<Response> {
     const explainNow: string[] = out && llmParseOk && Array.isArray(out.explain_terms) ? out.explain_terms.map((x: unknown) => String(x ?? '').trim()).filter(Boolean).slice(0, 4) : [];
     const meaning = modelAnswer || explainTerms(explainNow, ar ? 'ar' : 'en');
     const phrasedNow = out && llmParseOk ? phrasedOf(out.plain_question, ar ? 'ar' : 'en') : null;
-    // OPENROUTER DOWN FOR THIS TURN (founder_instruction 1339, 27 Oct 2026): "the engineer and customer support never
+    // MODEL PROVIDER DOWN FOR THIS TURN (founder_instruction 1339, 27 Oct 2026): "the engineer and customer support never
     // replies without llm unless the server of open router is down". Only then may the customer read a code-written
     // draft (the interview's question, the state's sentence). A model that answered, even with JSON we could not parse,
     // is up: the draft is voiced by the model (slots.ts intakeVoice) before the reply leaves.
-    let llmDown = !llmCallOk && isOpenRouterDown(llmFail.v?.error, llmFail.v?.http);
+    let llmDown = !llmCallOk && isProviderDown(llmFail.v?.error, llmFail.v?.http);
     // The model's own sentence as it wrote it. A reply that is not exactly this was composed by code and is voiced.
     let modelWrote: string | null = out && llmParseOk && typeof out.assistant_message === 'string' ? out.assistant_message : null;
     // HOW HE HEARD OF US (W3_PEOPLE, 16 Nov 2026; CUSTOMER #11): the model's reading of his own words, kept once on his first
@@ -408,9 +408,9 @@ export async function handle(req: Request): Promise<Response> {
     // status='error', so the intake's real failures were buried under its normal operation.
     if (!llmCallOk && await modelHeld(admin)) {
       await logRun('ok', { llm_call_ok: 0, llm_parse_ok: 0, keyword_fallback_used: 1, model_held: 1 },
-        'The founder\'s OpenRouter hold is on (every llm_route_health route is open), so no model was called and this intake was run by the deterministic interview, which is the designed path under the hold.');
+        'The founder\'s model hold is on (every llm_route_health route is open), so no model was called and this intake was run by the deterministic interview, which is the designed path under the hold.');
     }
-    else if (!llmCallOk) { await logRun('error', { llm_call_ok: 0, llm_parse_ok: 0, keyword_fallback_used: 1 }, 'Intake LLM call failed for every model (or the OpenRouter key is missing), so this customer\'s brief was assembled by the crude keyword fallback instead of real comprehension — the RFQ may be mis-categorised, under-specified, or held at \'needs_info\' forever, and the customer will never learn why.'); }
+    else if (!llmCallOk) { await logRun('error', { llm_call_ok: 0, llm_parse_ok: 0, keyword_fallback_used: 1 }, 'Intake LLM call failed for every model (or the model credential is missing), so this customer\'s brief was assembled by the crude keyword fallback instead of real comprehension — the RFQ may be mis-categorised, under-specified, or held at \'needs_info\' forever, and the customer will never learn why.'); }
     else if (!llmParseOk) { await logRun('error', { llm_call_ok: 1, llm_parse_ok: 0, keyword_fallback_used: 1 }, 'Intake LLM replied with unparseable JSON, so this customer\'s brief fell back to keyword guessing rather than the model — the brief that suppliers eventually quote against is degraded and may name the wrong trade.'); }
 
     // HELD, NOT GUESSED (23 Sep 2026, founder_instruction 886-903). With no model reading, the trade used
@@ -439,7 +439,7 @@ export async function handle(req: Request): Promise<Response> {
         const heldDraft = ar
           ? 'شكرًا لكم. استلمنا طلبكم، ويراجعه الآن مهندس المبيعات لدينا لتحديد التخصص المناسب بدقة. سنكمل معكم هنا فور الانتهاء، ولا حاجة إلى إعادة كتابة أي شيء.'
           : 'Thank you — we have your request and our sales engineer is reviewing it now to identify exactly the right trade. We will continue with you here as soon as that is done; there is no need to type anything again.';
-        // the model says it (1339); the draft itself only when OpenRouter is down. A reply-writing call: replyDeadline.
+        // the model says it (1339); the draft itself only when the model provider is down. A reply-writing call: replyDeadline.
         const hv = llmDown ? { text: heldDraft, by: 'outage_fallback' as const }
           : await intakeVoice(defaultDeps(admin, 'inquiry_intake'), { draft: heldDraft, lang: ar ? 'ar' : 'en', message: text, conversation: turns, deadline: clock.replyDeadline() });
         const heldMsg = hv.text;
@@ -629,7 +629,7 @@ export async function handle(req: Request): Promise<Response> {
           { ask: heldNext ? { key: heldNext.key, text: heldNext.text, options: heldNext.options } : null, offerSettle: !settleOffered, answer: meaning })
         : { text: '', outage: false, by: 'none' as const };
       if (askAgain.length && !settleOffered) settleOfferNow = true;
-      // the model's held reply; the code list back means OpenRouter was down (1339); '' means the model is up but nothing
+      // the model's held reply; the code list back means the model provider was down (1339); '' means the model is up but nothing
       // it wrote passed, so it is asked again below (intakeVoice) with the hold as its draft
       if (hr.by === 'outage_fallback') llmDown = true; else if (hr.by === 'model') modelWrote = hr.text;
       out.assistant_message = hr.text || (askAgain.length ? heldDraftOf(checklist, askAgain, slotLang, settleOfferNow) : unknownHeldDraft(checklist, slotExhausted, slotLang));
@@ -771,7 +771,7 @@ export async function handle(req: Request): Promise<Response> {
       if (boqCheck) brief.boq_check = boqCheck;
       brief.category = category;
       // only an emirate on the closed list is stored (A1): the model's value when it is one, else the one held, else none.
-      // With no model reading this turn (OpenRouter down: the deterministic interview built the brief) its own is kept.
+      // With no model reading this turn (model provider down: the deterministic interview built the brief) its own is kept.
       if (!llmParseOk && isAlAin(brief.emirate)) alAin = true;   // the deterministic interview read "Al Ain" as the place
       brief.emirate = emirate ?? (llmParseOk ? '' : emirateOf(brief.emirate) ?? '');
       brief.al_ain = alAin && brief.emirate === 'Abu Dhabi';
@@ -868,7 +868,7 @@ export async function handle(req: Request): Promise<Response> {
     // drawing confirm question and the CAD ask appended to it, HELD_FOR_SPECS, or the deterministic interview — and is
     // written now by the model from that draft and the one question to ask (slots.ts intakeVoice). A reply-writing call
     // gets clock.replyDeadline() (turn_clock.ts: the clock never turns a reply into code text). The draft goes out only
-    // when OpenRouter is down.
+    // when the model provider is down.
     // THE CUSTOMER'S REGISTER (ledger 1572): the model's reading of their dialect, else the state's, else the code's markers.
     // The reply LANGUAGE stays the registered one (ruling 1008: the language selected when the inquiry was created).
     const DIALECTS = ['gulf', 'egyptian', 'levantine', 'msa', 'english', 'arabizi', 'mixed'];
@@ -915,7 +915,7 @@ export async function handle(req: Request): Promise<Response> {
     // THE REPLY GUARD RUNS ON THIS REPLY TOO (27 Oct 2026). The founder's rule (23 Sep) is that no reply names the licence
     // number or says "AI": the licence sentence is dropped and "AI" becomes "smart" (the model's own words, edited). A reply
     // carrying internal or prompt text is REFUSED and written again BY THE MODEL; the state's code text only when
-    // OpenRouter is down (1339).
+    // the model provider is down (1339).
     const guarded = guardSupportReply(String(out.assistant_message || ''), slotLang);
     if (guarded.violations.length) {
       if (guarded.text) out.assistant_message = guarded.text;
@@ -1001,7 +1001,7 @@ export async function handle(req: Request): Promise<Response> {
       // THE PHOTOS OF THIS MESSAGE (ruling 1200): how many were read and how many could not be (the reading itself stays internal)
       photos: photosIn.length ? { read: photoReads.filter((r) => r.status === 'read').length, unread: photoReads.filter((r) => r.status === 'failed').length } : null,
       ...(carry ? { carried: true, carried_turns: carry.turns.length } : {}), ...(stage !== 'normal' ? { stage } : {}),
-      reply_by: replyBy,   // who wrote assistant_message: the model, or the code draft because OpenRouter was down (1339)
+      reply_by: replyBy,   // who wrote assistant_message: the model, or the code draft because the model provider was down (1339)
       pending: reaskTid !== null, ...(reaskTid ? { reask_turn_id: reaskTid } : {}),   // filed for the re-ask: the portal waits for it
       ...heldReasonFor(status, email, slotExhausted),
       // Where the time went goes back only to our own harness (scripts/e2e/intake_turn_latency.mjs).

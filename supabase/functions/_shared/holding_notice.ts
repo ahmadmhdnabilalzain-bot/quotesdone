@@ -21,7 +21,7 @@
 //   - it never goes on email: mail is answered asynchronously, nobody watches a mail thread for typing (no mail function
 //     imports this module; holding_notice.test.ts reads them);
 //   - it promises nothing the system cannot keep ("shortly", never "within a minute").
-// prevented by: _shared/holding_notice.test.ts, scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs (R7)
+// prevented by: _shared/holding_notice.test.ts, scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs (R7)
 
 /** The reply is "taking long" when it is not ready this long after the person's (last) message (ruling 1636).
  *  15 s, was 9 s (final audit 12 Nov 2026, W2). Measured on production 11 Nov: at 9 s the line went before 29 of 29 typed

@@ -23,7 +23,7 @@ was unparseable, was wrapped in JSON, or was dropped sentence by sentence; a 4xx
 status notice, not a reply).
 
 **How it is built (PR "replies only through the model", 27 Oct 2026):**
-- `supabase/functions/_shared/openrouter_down.ts`: `isOpenRouterDown(error, http)` is the one test;
+- `supabase/functions/_shared/provider_down.ts`: `isProviderDown(error, http)` is the one test;
   `modelOrOutage(r, codeText)` is the one sanctioned door for a code fallback.
 - `aiReply` returns `outage` (true only when no call reached a model), keeps the model's own passing sentences when no
   whole draft passes (`salvage`), and takes `must` (a reference or job number the reply has to carry).
@@ -34,7 +34,7 @@ status notice, not a reply).
   and every sentence code composes (interview, replyFromState, the four questions' lead, drawing confirm, CAD ask,
   held-for-trade) are written by the model through `slots.ts intakeVoice` on `clock.replyDeadline()`; the draft only
   `if (llmDown)`.
-- The guards: `scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs` (WhatsApp, supplier
+- The guards: `scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs` (WhatsApp, supplier
   thread, shared writer) and `scripts/checks/the_intake_reply_is_the_models_unless_openrouter_is_down.test.mjs` (the
   intake, on #1646). Each fails on the pre-fix code and has known-bad controls.
 
