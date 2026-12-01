@@ -1,0 +1,9 @@
+PENDING, applied AT MERGE by the release operator (memory: apply-at-merge-never-before). Seat: it_engineer.
+
+Two registry rows: gl_settings and compliance_sources leave the frozen 'no_writer' exclusion and are exported every day,
+because files applied on 17 Nov 2026 gave each a writer (see the file's header). Data only: no routine, so no revoke or
+search_path; ends with one verdict row (PROBE OK).
+
+What moves it: this branch merges. Then, in one turn:
+  node scripts/apply_sql.mjs scripts/sql/the_founder_funding_setting_and_the_compliance_sources_are_in_the_daily_export.sql --apply
+  delete this note and append the .sql to the END of scripts/sql/MANIFEST.txt (Edit tool).

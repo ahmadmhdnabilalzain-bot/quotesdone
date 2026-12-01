@@ -112,8 +112,14 @@ test('every bucket the code names is registered', () => {
 // "enqueue" here is both bodies. Before that file is applied the mirror has only the first, which then
 // still holds the sweep; either way one of them must call it.
 test('every backed-up source has an enqueue rule the enqueue actually implements; every other source has a reason', () => {
-  const enqueue = fnBody('fn_enqueue_doc_backups')
+  const own = fnBody('fn_enqueue_doc_backups')
     + (SCHEMA.includes('FUNCTION public.fn_enqueue_doc_backups_backfill(') ? fnBody('fn_enqueue_doc_backups_backfill') : '');
+  // 13 Nov 2026 (ruling 1680): the SUPPLIERS block no longer names its columns; it files what public.fn_dbx_supplier_files()
+  // returns (one rule for every supplier file and where it goes). So a column is "read by the enqueue" when the enqueue reads it
+  // or a fn_dbx_*_files rule function the enqueue CALLS reads it; a rule function the enqueue stopped calling counts for nothing.
+  // Production, 1 Dec 2026: all 3 live leads.license_doc_path files are in doc_backups, status done.
+  const rules = [...new Set([...own.matchAll(/public\.(fn_dbx_[a-z0-9_]*_files)\s*\(/g)].map((m) => m[1]))];
+  const enqueue = own + rules.map((f) => fnBody(f)).join('\n');
   const swept = new Set(REG.filter((r) => r.kind === 'bucket' && r.backed_up && /STORAGE SWEEP/.test(r.rule || '')).map((r) => r.source));
   for (const r of REG) {
     if (r.backed_up) {

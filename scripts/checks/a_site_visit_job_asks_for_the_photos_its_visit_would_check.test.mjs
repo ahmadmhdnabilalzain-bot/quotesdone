@@ -118,8 +118,24 @@ test('item 1: the queue takes site_photo_check and keeps every value its check h
   const made = sql.match(/add constraint cad_read_jobs_why_check\s+check \(why = any \(array\[([^\]]+)\]/i);
   assert.ok(made, 'the file does not re-create cad_read_jobs_why_check');
   const now = [...made[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-  for (const v of held) assert.ok(now.includes(v), `the re-created check drops ${v}`);
   assert.ok(now.includes('site_photo_check'));
+  // Before it is applied (a pending note), what the check holds is the mirror's list. Once applied (a MANIFEST line, 15 Nov),
+  // a later file may re-create the check with a new value (17 Nov: pages_need_time, a_drawing_sheet_not_checked_in_time_...),
+  // so today's mirror is no longer what this file had to keep: what it had to keep is the list of the last file applied BEFORE
+  // it that re-created the check. Comparing a past file with today's mirror failed on 1 Dec although nothing was dropped.
+  const manifest = read('scripts/sql/MANIFEST.txt').split(/\r?\n/).map((l) => l.trim());
+  const at = manifest.indexOf(FILE2);
+  const listOf = (f) => { const m = code(read(f)).match(/add constraint cad_read_jobs_why_check\s+check \(why (?:= any \(array\[([^\]]+)\]|in \(([^)]+)\))/i); return m ? [...(m[1] ?? m[2]).matchAll(/'([a-z_]+)'/g)].map((x) => x[1]) : null; };
+  const recreations = (lines) => lines.filter((f) => /^scripts\/sql\/[^#\s]+\.sql$/.test(f) && existsSync(join(REPO, f))).map(listOf).filter(Boolean);
+  const before = at < 0 ? held : recreations(manifest.slice(0, at)).at(-1);
+  assert.ok(before && before.length >= 5, 'no earlier re-creation of cad_read_jobs_why_check was read');
+  for (const v of before) assert.ok(now.includes(v), `the re-created check drops ${v}`);
+  if (at >= 0) {
+    // and nothing applied after it dropped a value it made: every value of this file is still in the live check
+    for (const v of now) assert.ok(held.includes(v), `a later file dropped ${v} from the live check`);
+    const last = recreations(manifest.slice(at + 1)).at(-1) ?? now;
+    assert.deepEqual([...held].sort(), [...last].sort(), 'the mirror is not the last applied re-creation of cad_read_jobs_why_check');
+  }
   assert.match(read(PROBE2), /site_photo_check/);
   assert.match(read(PROBE2), /PROBE OK/);
   assert.equal(existsSync(join(REPO, 'scripts/sql/pending', FILE2.split('/').pop().replace(/\.sql$/, '.txt'))) !== read('scripts/sql/MANIFEST.txt').split('\n').includes(FILE2), true, 'exactly one of a pending note and a MANIFEST line');

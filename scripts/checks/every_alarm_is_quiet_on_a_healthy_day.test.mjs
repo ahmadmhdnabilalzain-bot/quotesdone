@@ -114,9 +114,29 @@ export const REGISTER = {
   // healthy instants is asserted by the production half of this file (with a token); offline only the registration is.
   // fn_it_registration_watch: a person stalled in registration, a licence read failed, terms accepted and unsigned; present
   // state of the people's rows, cut by when each row came to be.
+  // 1 Dec 2026 (first CI run after Actions came back on): its canonical body (the_it_engineer_repairs_a_registration_and_learns.sql
+  // and a_code_defect_goes_to_the_engineer_session.sql, both applied 17 Nov while Actions was off) acts on what it found -- it
+  // tells a rescued person and closes their support reports (fn_it_registration_rescued, fn_support_fault_fixed, which reach
+  // FOR UPDATE through fn_seat_handoff_complete -> the CEO refund and incident loops) and opens a code defect for the engineer
+  // session (fn_it_code_defect_open, FOR UPDATE on it). Those are follow-on actions, not the alarm: the findings it raises are
+  // its own fn_it_engineer_finding_upsert calls, which the replay still captures. Stubbed, they hold no live row and send
+  // nobody a "fixed" mail from a replay; stubbing can only make it quieter on the defect arm, never louder.
   fn_it_registration_watch: {
+    stub: { 'public.fn_it_registration_rescued': `'{}'::jsonb`, 'public.fn_support_fault_fixed': `'{}'::jsonb`, 'public.fn_it_code_defect_open': 'null' },
     replay: 'pg_temp.qd_replay_fn_it_registration_watch()',
     asOf: { leads: 'created_at', customers: 'created_at', support_fault_report: 'reported_at', email_verifications: 'created_at' },
+  },
+  // 1 Dec 2026: ruling 1743's hourly duty (no_task_exists_without_a_seat.sql, applied 19 Nov while Actions was off) raises
+  // unowned_work:<kind>:<name> for an active cron job, seat duty or pending agent action that names no live seat. Its decision
+  // is fn_unowned_work, replayed as of the instant with it (seat duties and actions that existed then). CEILING, stated:
+  // cron.job, writer_seat and org_role carry no time, so they are today's state at the old instant (the header's ceiling).
+  // Measured on production 1 Dec 2026: fn_unowned_work() returns 0 rows, so a healthy day is quiet. Its closing UPDATE of
+  // it_engineer_finding writes a shadow copy, as fn_seat_duties_tick's does, so it holds no live finding row.
+  fn_it_engineer_unowned_work: {
+    replay: 'pg_temp.qd_replay_fn_it_engineer_unowned_work()',
+    asOf: { seat_duty: 'created_at', agent_actions: 'created_at' },
+    callees: ['fn_unowned_work'],
+    shadow: ['it_engineer_finding'],
   },
   // fn_ceo_sanctions_review_tick: a screening hit not decided within 24 h of its first sight.
   fn_ceo_sanctions_review_tick: {
