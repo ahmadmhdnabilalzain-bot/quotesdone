@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
   anthropicModelId, anthropicStreamToOpenAI, callAnthropic, directOk, fromAnthropicResponse,
-  newStreamState, toAnthropicRequest, translateEvent, usageOf,
+  newStreamState, resetDirectPause, toAnthropicRequest, translateEvent, usageOf,
 } from './anthropic_direct.ts';
 
 Deno.test('model ids: OpenRouter ids map to Anthropic ids, aliases and other vendors do not', () => {
@@ -50,27 +50,32 @@ Deno.test('request: empty text is dropped, a data-url image becomes base64, an h
   ]);
 });
 
-Deno.test('request: tool calls and tool results, results grouped into ONE user message, tools renamed', () => {
+Deno.test('request: a FIRST turn that offers tools maps them and never forces one', () => {
   const r = toAnthropicRequest({
     model: 'anthropic/claude-opus-5.5', max_tokens: 100, tool_choice: 'required',
     tools: [{ type: 'function', function: { name: 'lookup', description: 'find it', parameters: { type: 'object', properties: { q: { type: 'string' } } } } }],
-    messages: [
-      { role: 'user', content: 'find two things' },
-      { role: 'assistant', content: null, tool_calls: [
-        { id: 't1', type: 'function', function: { name: 'lookup', arguments: '{"q":"a"}' } },
-        { id: 't2', type: 'function', function: { name: 'lookup', arguments: '{"q":"b"}' } } ] },
-      { role: 'tool', tool_call_id: 't1', content: 'A' },
-      { role: 'tool', tool_call_id: 't2', content: 'B' },
-      { role: 'user', content: 'thanks' },
-    ],
+    messages: [{ role: 'user', content: 'find two things' }],
   });
   assertEquals(r.tools, [{ name: 'lookup', description: 'find it', input_schema: { type: 'object', properties: { q: { type: 'string' } } } }]);
   assertEquals(r.tool_choice, { type: 'auto' });   // forced tool use is a 400 on the 5.5 generation
-  assertEquals(r.messages.length, 4);
-  assertEquals(r.messages[1].content.map((b: { type: string }) => b.type), ['tool_use', 'tool_use']);
-  assertEquals(r.messages[1].content[0].input, { q: 'a' });
-  assertEquals(r.messages[2].content.map((b: { tool_use_id: string }) => b.tool_use_id), ['t1', 't2']);
-  assertEquals(r.messages[3].role, 'user');
+});
+
+Deno.test('request: a multi-turn tool loop stays on OpenRouter (review finding: thinking blocks are not carried, unverified live)', () => {
+  const asst = { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'lookup', arguments: '{}' } }] };
+  for (const messages of [
+    [{ role: 'user', content: 'x' }, asst],
+    [{ role: 'user', content: 'x' }, { role: 'tool', tool_call_id: 't1', content: 'A' }],
+  ]) {
+    let threw = false;
+    try { toAnthropicRequest({ model: 'anthropic/claude-sonnet-5.5', max_tokens: 10, messages }); } catch (_e) { threw = true; }
+    assert(threw);
+  }
+});
+
+Deno.test('request: a constrained reply (response_format) is never sent unconstrained (review finding)', () => {
+  let threw = false;
+  try { toAnthropicRequest({ model: 'anthropic/claude-haiku-5.5', max_tokens: 10, response_format: { type: 'json_schema', json_schema: {} }, messages: [{ role: 'user', content: 'x' }] }); } catch (_e) { threw = true; }
+  assert(threw);
 });
 
 Deno.test('request: audio, an unknown part and a non-Claude model are refused, never half-sent', () => {
@@ -170,6 +175,7 @@ function fakeFetch(status: number, body: unknown, seen?: { req?: Request }): typ
 const PAYLOAD = { model: 'anthropic/claude-haiku-5.5', max_tokens: 100, messages: [{ role: 'user', content: 'hi' }] };
 
 Deno.test('call: success is translated, carries the provider header, and sends the key and version headers', async () => {
+  resetDirectPause();
   const seen: { req?: Request } = {};
   const out = await callAnthropic({ payload: PAYLOAD, key: 'sk-ant-test', signal: new AbortController().signal,
     f: fakeFetch(200, { id: 'm', stop_reason: 'end_turn', content: [{ type: 'text', text: 'yo' }], usage: { input_tokens: 3, output_tokens: 1 } }, seen) });
@@ -185,20 +191,91 @@ Deno.test('call: success is translated, carries the provider header, and sends t
 
 Deno.test('call: every failure is {ok:false} so the gateway can send the same model to OpenRouter', async () => {
   const sig = new AbortController().signal;
+  resetDirectPause();
   const credit = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig,
     f: fakeFetch(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }) });
   assert(!credit.ok && credit.status === 400 && credit.why.includes('credit balance is too low'));
   for (const st of [401, 402, 403, 429, 500, 529]) {
+    resetDirectPause();
     const o = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f: fakeFetch(st, 'x') });
     assert(!o.ok && o.status === st, 'status ' + st);
   }
+  resetDirectPause();
   const net = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f: (() => Promise.reject(new Error('socket hang up'))) as typeof fetch });
   assert(!net.ok && net.status === null && net.why.startsWith('network:'));
+  resetDirectPause();
   const audio = await callAnthropic({ payload: { ...PAYLOAD, messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: {} }] }] }, key: 'k', signal: sig, f: fakeFetch(200, {}) });
   assert(!audio.ok && audio.why.startsWith('not expressible'));
 });
 
+Deno.test('call: a 200 whose body is cut falls back instead of throwing (review finding: it used to bill twice)', async () => {
+  resetDirectPause();
+  const f = (() => Promise.resolve(new Response('{"id":"m","content":[{"type":"te', { status: 200 }))) as typeof fetch;
+  const o = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: new AbortController().signal, f });
+  assert(!o.ok && o.why.startsWith('body unreadable'), JSON.stringify(o));
+});
+
+Deno.test('call: a stream that opens with an error event falls back (review finding), and a good stream is replayed whole', async () => {
+  resetDirectPause();
+  const sse = (txt: string) => (() => Promise.resolve(new Response(txt, { status: 200 }))) as typeof fetch;
+  const bad = await callAnthropic({ payload: { ...PAYLOAD, stream: true }, key: 'k', signal: new AbortController().signal,
+    f: sse('event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n') });
+  assert(!bad.ok && bad.why.includes('Overloaded'), JSON.stringify(bad));
+  resetDirectPause();
+  const good = await callAnthropic({ payload: { ...PAYLOAD, stream: true }, key: 'k', signal: new AbortController().signal,
+    f: sse('event: message_start\ndata: {"type":"message_start","message":{"id":"m","usage":{"input_tokens":4}}}\n\n'
+      + 'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"fine"}}\n\n'
+      + 'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}\n\n'
+      + 'event: message_stop\ndata: {"type":"message_stop"}\n\n') });
+  assert(good.ok);
+  if (good.ok) {
+    const t = await good.res.text();
+    assert(t.includes('"content":"fine"') && t.includes('"prompt_tokens":4') && t.trim().endsWith('data: [DONE]'), t);
+  }
+});
+
+Deno.test('call: after a credit refusal the next calls are not even tried for a while, then they are (review finding: no repeated wasted round trip)', async () => {
+  resetDirectPause();
+  let calls = 0; let clock = 1_000_000;
+  const f = (() => { calls++; return Promise.resolve(new Response('{"error":{"message":"Your credit balance is too low to access the Anthropic API."}}', { status: 400 })); }) as typeof fetch;
+  const sig = new AbortController().signal; const now = () => clock;
+  const first = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f, now });
+  assert(!first.ok && calls === 1);
+  const second = await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f, now });
+  assert(!second.ok && calls === 1 && second.why.startsWith('paused'), 'not tried again: ' + calls);
+  clock += 5 * 60_000 + 1;
+  await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f, now });
+  assertEquals(calls, 2, 'tried again once the pause is over');
+  resetDirectPause();
+});
+
+Deno.test('call: a 400 about ONE payload does not pause the provider for everyone (advisor review)', async () => {
+  resetDirectPause();
+  let calls = 0;
+  const f = (() => { calls++; return Promise.resolve(new Response('{"error":{"message":"messages.0: bad"}}', { status: 400 })); }) as typeof fetch;
+  const sig = new AbortController().signal;
+  await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f });
+  await callAnthropic({ payload: PAYLOAD, key: 'k', signal: sig, f });
+  assertEquals(calls, 2, 'the second request was still tried');
+  resetDirectPause();
+});
+
+Deno.test('call: a streamed reply that keeps emitting is never cut by a share of the clock (advisor review)', async () => {
+  resetDirectPause();
+  const enc = new TextEncoder();
+  const frames = ['event: message_start\ndata: {"type":"message_start","message":{"id":"m","usage":{"input_tokens":3}}}\n\n',
+    ...Array.from({ length: 30 }, (_, i) => `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"w${i} "}}\n\n`),
+    'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":30}}\n\n',
+    'event: message_stop\ndata: {"type":"message_stop"}\n\n'];
+  let i = 0;
+  const slow = new ReadableStream<Uint8Array>({ async pull(c) { await new Promise((r) => setTimeout(r, 5)); if (i < frames.length) c.enqueue(enc.encode(frames[i++])); else c.close(); } });
+  const o = await callAnthropic({ payload: { ...PAYLOAD, stream: true }, key: 'k', signal: new AbortController().signal, f: (() => Promise.resolve(new Response(slow, { status: 200 }))) as typeof fetch });
+  assert(o.ok);
+  if (o.ok) { const t = await o.res.text(); assert(t.includes('w29') && t.trim().endsWith('data: [DONE]')); }
+});
+
 Deno.test('call: the wall\'s own abort is re-thrown, so a call out of time never starts a second one', async () => {
+  resetDirectPause();
   const ac = new AbortController(); ac.abort();
   await assertRejects(() => callAnthropic({ payload: PAYLOAD, key: 'k', signal: ac.signal, f: (() => Promise.reject(new DOMException('aborted', 'AbortError'))) as typeof fetch }));
 });

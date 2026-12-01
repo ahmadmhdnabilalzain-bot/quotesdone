@@ -21,12 +21,23 @@
 // The gateway applies EFFORT_BY_CLASS to every call that names no effort (ai_gateway/handle.ts), so a new call site cannot
 // fall back to a model's default by forgetting. scripts/sql/model_policy_states_the_effort_of_every_task_class.sql mirrors
 // the same map into the database; scripts/checks/the_effort_policy_is_one_map.test.mjs keeps the two equal.
+//
+// ALL EFFORT IS HIGH, WHATEVER THE MODEL (founder, 1 Dec 2026, ledger 1747: "all efforts need to be on High whatever is the model").
+// This supersedes the consequence split above (ruling 1630) and the clock rule (ledger 1642). Every class, every surface, every
+// conversation turn and every caller's own ask resolves to 'high'; a caller can no longer lower it. The old split is kept in the
+// comments and in `depthReason` as history and as the reason a turn was thought hard, not as a lever. The cost is real and was
+// measured before the ruling: a surface a person waits on was cut at high (intake spec reader 0 of 22 inside 21.5 s; WhatsApp
+// reading 3 of 8 over 20 s, 11-12 Nov 2026), and high spends more thinking tokens than medium. A request that is cut falls back
+// to the customer's recorded answers or the routine, as it did then. To undo: set ALL_EFFORT_HIGH to false and the maps below apply again.
 // prevented by: _shared/effort_policy.test.ts, scripts/checks/the_effort_policy_is_one_map.test.mjs
 
 import type { Effort } from './request_shape.ts';
 
 export type Consequence = 'decides' | 'conversation' | 'sorting';
 export type PolicyEffort = Extract<Effort, 'low' | 'medium' | 'high'>;
+
+/** Ledger 1747 (1 Dec 2026). One switch for the whole estate; false restores ruling 1630 and ledger 1642 exactly. */
+export const ALL_EFFORT_HIGH = true;
 
 /** A class nobody has classified yet is treated as one that decides: the deeper thinking is the safe side of a mistake. */
 export const UNKNOWN_CLASS_EFFORT: PolicyEffort = 'high';
@@ -66,8 +77,8 @@ const DECIDES = [
 /** Every task class and its effort. The one map; the SQL file and the gateway read the same values. */
 export const EFFORT_BY_CLASS: Readonly<Record<string, PolicyEffort>> = Object.freeze({
   ...Object.fromEntries(DECIDES.map((c) => [c, 'high' as const])),
-  ...Object.fromEntries(CONVERSATION.map((c) => [c, 'medium' as const])),
-  ...Object.fromEntries(SORTING.map((c) => [c, 'medium' as const])),
+  ...Object.fromEntries(CONVERSATION.map((c) => [c, (ALL_EFFORT_HIGH ? 'high' : 'medium') as PolicyEffort])),
+  ...Object.fromEntries(SORTING.map((c) => [c, (ALL_EFFORT_HIGH ? 'high' : 'medium') as PolicyEffort])),
 });
 export const CONSEQUENCE_OF_CLASS: Readonly<Record<string, Consequence>> = Object.freeze({
   ...Object.fromEntries(DECIDES.map((c) => [c, 'decides' as const])),
@@ -144,6 +155,7 @@ export function classEffort(taskClass: string | null | undefined): PolicyEffort 
 export function surfaceEffort(surface: string): PolicyEffort {
   const s = SURFACES[surface];
   if (!s) return UNKNOWN_CLASS_EFFORT;
+  if (ALL_EFFORT_HIGH) return 'high';   // ledger 1747: the clock's measured effort is kept on the surface as history only
   if (s.clock) return s.clock.effort;
   if (s.consequence === 'decides') return 'high';
   if (s.consequence === 'sorting' && s.provenLow) return 'low';
@@ -153,6 +165,7 @@ export function surfaceEffort(surface: string): PolicyEffort {
 /** What the gateway sends. A caller's explicit effort stands, except that a 'low' on a class that decides is raised: a
  *  decision is never made at low effort, whoever asks (ruling 1630). No effort named: the class's. */
 export function effortFor(taskClass: string | null | undefined, callerEffort?: string | null): PolicyEffort {
+  if (ALL_EFFORT_HIGH) return 'high';   // ledger 1747: whatever the class, whatever the caller asked, whatever the model
   const own = classEffort(taskClass);
   if (!valid(callerEffort)) return own;
   if (callerEffort === 'low' && CONSEQUENCE_OF_CLASS[String(taskClass ?? '')] === 'decides') return own;
@@ -186,5 +199,6 @@ export function depthReason(message: string, o: { priorProblems?: readonly strin
 
 /** A conversation turn's effort: medium, or high when it is not straightforward. */
 export function conversationEffort(message: string, o: { priorProblems?: readonly string[] | null; flagged?: boolean } = {}): PolicyEffort {
+  if (ALL_EFFORT_HIGH) return 'high';   // ledger 1747
   return depthReason(message, o) ? 'high' : 'medium';
 }

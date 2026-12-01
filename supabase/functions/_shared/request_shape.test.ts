@@ -1,18 +1,18 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { shapeRequest, THINKING_HEADROOM } from './request_shape.ts';
+import { HIGH_EFFORT_HEADROOM, shapeRequest, THINKING_HEADROOM } from './request_shape.ts';
 
 const RF = { type: 'json_object' };
 
 Deno.test('Opus 5.5 never receives temperature, gets effort and thinking headroom', () => {
   const p = shapeRequest({ model: 'anthropic/claude-opus-5.5', maxTokens: 2000, temperature: 0.2 });
   assertEquals(p.temperature, undefined);
-  assertEquals(p.reasoning, { effort: 'medium' });
-  assertEquals(p.max_tokens, 2000 + THINKING_HEADROOM);
+  assertEquals(p.reasoning, { effort: 'high' });
+  assertEquals(p.max_tokens, 2000 + HIGH_EFFORT_HEADROOM);   // no effort named is high now (ledger 1747), and high thinks longer
 });
 
-Deno.test('a caller effort is honoured, an invalid one falls back to medium', () => {
+Deno.test('a caller effort is honoured, an invalid one falls back to high (ledger 1747)', () => {
   assertEquals(shapeRequest({ model: 'anthropic/claude-opus-5.5', maxTokens: 1, effort: 'high' }).reasoning, { effort: 'high' });
-  assertEquals(shapeRequest({ model: 'anthropic/claude-opus-5.5', maxTokens: 1, effort: 'none' }).reasoning, { effort: 'medium' });
+  assertEquals(shapeRequest({ model: 'anthropic/claude-opus-5.5', maxTokens: 1, effort: 'none' }).reasoning, { effort: 'high' });
 });
 
 Deno.test('non-Claude routes keep temperature and their own max_tokens, no reasoning field', () => {

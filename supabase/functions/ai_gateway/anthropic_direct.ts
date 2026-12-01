@@ -77,45 +77,34 @@ function blocksOf(content: unknown): Json[] {
   return out;
 }
 
-function parseArgs(a: unknown): unknown {
-  if (a && typeof a === 'object') return a;
-  try { return JSON.parse(String(a || '{}')); } catch (_e) { return {}; }
-}
-
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** The OpenRouter-shaped payload the gateway built -> a Messages API request body. Throws Unsupported. */
 export function toAnthropicRequest(payload: Json): Json {
   const model = anthropicModelId(String(payload.model));
   if (!model) throw new Unsupported('not an Anthropic model id: ' + String(payload.model));
+  // A caller that asked for a constrained JSON reply must not get an unconstrained one: OpenRouter honours it, so it goes there.
+  if (payload.response_format != null) throw new Unsupported('response_format is not forwarded');
   const system: Json[] = [];
   const messages: Json[] = [];
-  let toolResults: Json[] = [];
-  const flush = () => { if (toolResults.length) { messages.push({ role: 'user', content: toolResults }); toolResults = []; } };
 
   for (const m of (payload.messages ?? []) as Json[]) {
     const role = String(m?.role ?? '');
     if (role === 'system') { system.push(...blocksOf(m.content)); continue; }
-    if (role === 'tool') {
-      // every tool_result of one assistant turn travels in ONE user message
-      const inner = blocksOf(m.content);
-      toolResults.push({ type: 'tool_result', tool_use_id: String(m.tool_call_id ?? ''),
-        content: inner.length ? inner : [{ type: 'text', text: '(empty result)' }] });
-      continue;
-    }
-    flush();
+    // A MULTI-TURN TOOL LOOP STAYS ON OPENROUTER (independent review, 1 Dec 2026). Claude thinks by default on every current model, and a
+    // conversation that replays an assistant tool_use turn needs that turn's thinking block back; the gateway's history does not carry
+    // it, so Anthropic may answer 400 ("expected a thinking block before tool_use"). Unverified against the live API, so refused here until
+    // a live check shows otherwise. A FIRST turn that merely offers tools is fine.
+    if (role === 'tool') throw new Unsupported('tool result in history (multi-turn tool loop)');
     if (role === 'assistant') {
+      if (Array.isArray(m.tool_calls) && m.tool_calls.length) throw new Unsupported('assistant tool call in history (multi-turn tool loop)');
       const blocks = blocksOf(m.content);
-      for (const tc of (m.tool_calls ?? []) as Json[]) {
-        blocks.push({ type: 'tool_use', id: String(tc.id ?? ''), name: String(tc.function?.name ?? ''), input: parseArgs(tc.function?.arguments) });
-      }
       if (blocks.length) messages.push({ role: 'assistant', content: blocks });
     } else if (role === 'user') {
       const blocks = blocksOf(m.content);
       if (blocks.length) messages.push({ role: 'user', content: blocks });
     } else throw new Unsupported('message role ' + role);
   }
-  flush();
 
   const req: Json = { model, max_tokens: Number(payload.max_tokens), messages };
   if (system.length) req.system = system;
@@ -133,8 +122,7 @@ export function toAnthropicRequest(payload: Json): Json {
   const eff = String(payload.reasoning?.effort ?? '');
   if (EFFORTS.includes(eff)) req.output_config = { effort: eff };
   if (payload.stream === true) req.stream = true;
-  // No temperature (rejected on these models), no response_format (callers keep their own parser), no OpenRouter
-  // fields (provider, usage, plugins): none of them exists here.
+  // No temperature (rejected on these models) and no OpenRouter fields (provider, usage, plugins): none of them exists here.
   return req;
 }
 
@@ -246,15 +234,61 @@ export function anthropicStreamToOpenAI(body: ReadableStream<Uint8Array>): Reada
   });
 }
 
+/** Reads until the first complete SSE event, returns the error text when that event is an `error`, and hands back a stream that
+ *  replays the bytes already read. */
+export async function peekFirstEvent(body: ReadableStream<Uint8Array>, wall: AbortSignal): Promise<{ error: string | null; body: ReadableStream<Uint8Array> }> {
+  const reader = body.getReader(); const dec = new TextDecoder();
+  const held: Uint8Array[] = []; let text = ''; let error: string | null = null;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      held.push(value); text += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      const k = text.indexOf('\n\n');
+      if (k < 0) continue;
+      const data = text.slice(0, k).split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+      try { const ev = JSON.parse(data); if (ev?.type === 'error') error = String(ev.error?.message ?? ev.error?.type ?? 'error').slice(0, 150); } catch (_e) { /* not json: pass it on */ }
+      break;
+    }
+  } catch (e) { if (wall.aborted) throw e; error = 'read failed: ' + String((e as Error)?.message || e).slice(0, 100); }
+  if (error) { try { await reader.cancel(); } catch (_e) { /* closing */ } }
+  const replay = new ReadableStream<Uint8Array>({
+    start(c) { for (const b of held) c.enqueue(b); },
+    async pull(c) { try { const { done, value } = await reader.read(); if (done) c.close(); else c.enqueue(value); } catch (e) { c.error(e); } },
+    async cancel(reason) { try { await reader.cancel(reason); } catch (_e) { /* closing */ } },
+  });
+  return { error, body: replay };
+}
+
 // ---- the call ------------------------------------------------------------------------------------------------------
 
 export type DirectOut = { ok: true; res: Response } | { ok: false; why: string; status: number | null };
 
-export interface DirectIn { payload: Json; key: string; signal: AbortSignal; f?: typeof fetch }
+// A REFUSAL IS REMEMBERED, SO THE NEXT CALLS DO NOT PAY A ROUND TRIP TO LEARN IT AGAIN (independent review, 1 Dec 2026). Credit out is the
+// expected failure and lasts until the next monthly credit; a deterministic 400 would otherwise repeat on every request. Per isolate, in
+// memory, never stored: a new worker simply tries once.
+let pausedUntil = 0;
+export const resetDirectPause = () => { pausedUntil = 0; };
+// ACCOUNT-LEVEL REFUSALS ONLY (advisor review, 1 Dec 2026). A 400 about ONE payload must not switch Anthropic off for every caller,
+// so only credit/auth (5 minutes) and rate/overload (30 s) pause the provider; anything else is tried again on the next request.
+const pauseFor = (status: number | null, why: string): number =>
+  (status === 401 || status === 402 || status === 403 || /credit balance/i.test(why)) ? 5 * 60_000
+  : (status === 429 || status === 529) ? 30_000 : 0;
+
+export interface DirectIn {
+  payload: Json; key: string;
+  signal: AbortSignal;   // this call's own: the gateway gives it a share of the time left, so a slow failure leaves the fallback some
+  wall?: AbortSignal;    // the gateway's wall for the whole attempt; defaults to `signal`
+  f?: typeof fetch; now?: () => number;
+}
 
 /** One Messages API call. {ok:false} for ANY refusal or failure, so the gateway can send the same model to OpenRouter.
  *  The wall's own abort is re-thrown: a call that ran out of the caller's time must not start a second one. */
 export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
+  const wall = i.wall ?? i.signal;
+  const now = i.now ?? Date.now;
+  if (now() < pausedUntil) return { ok: false, why: 'paused after a recent refusal, not tried', status: null };
+  const fail = (why: string, status: number | null): DirectOut => { const p = pauseFor(status, why); if (p) pausedUntil = now() + p; return { ok: false, why, status }; };
   let body: Json;
   try { body = toAnthropicRequest(i.payload); }
   catch (e) { if (e instanceof Unsupported) return { ok: false, why: 'not expressible: ' + e.message, status: null }; throw e; }
@@ -265,18 +299,26 @@ export async function callAnthropic(i: DirectIn): Promise<DirectOut> {
       headers: { 'x-api-key': i.key, 'anthropic-version': ANTHROPIC_VERSION, 'content-type': 'application/json' },
     });
   } catch (e) {
-    if (i.signal.aborted) throw e;
-    return { ok: false, why: 'network: ' + String((e as Error)?.message || e).slice(0, 150), status: null };
+    if (wall.aborted) throw e;   // the attempt's own wall: no second call may start
+    return fail('network: ' + String((e as Error)?.message || e).slice(0, 150), null);
   }
   if (!r.ok) {
     const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
-    return { ok: false, why: 'HTTP ' + r.status + ': ' + t, status: r.status };
+    return fail('HTTP ' + r.status + ': ' + t, r.status);
   }
   const headers = { 'x-qd-provider': 'anthropic' };
   if (body.stream === true && r.body) {
-    return { ok: true, res: new Response(anthropicStreamToOpenAI(r.body), { status: 200, headers: { ...headers, 'content-type': 'text/event-stream' } }) };
+    // A 200 can still open with an error event (overloaded). Read to the first event before promising a stream, so that case falls back too.
+    const peek = await peekFirstEvent(r.body, wall);
+    if (peek.error) return fail('stream opened with an error: ' + peek.error, null);
+    return { ok: true, res: new Response(anthropicStreamToOpenAI(peek.body), { status: 200, headers: { ...headers, 'content-type': 'text/event-stream' } }) };
   }
-  const j = await r.json();   // an abort here surfaces as the gateway's own wall error, as for OpenRouter
+  let j: Json;
+  try { j = await r.json(); }
+  catch (e) {
+    if (wall.aborted) throw e;   // a body cut by the attempt's own wall surfaces as the gateway's wall error, as for OpenRouter
+    return fail('body unreadable: ' + String((e as Error)?.message || e).slice(0, 120), null);
+  }
   return { ok: true, res: new Response(JSON.stringify(fromAnthropicResponse(j)), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) };
 }
 

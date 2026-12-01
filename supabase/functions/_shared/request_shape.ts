@@ -49,7 +49,8 @@ export function shapeRequest(s: ShapeIn): Record<string, unknown> {
   const claude = isClaude(s.model);
   if (s.temperature != null && !claude) out.temperature = s.temperature;
   if (claude) {
-    const effort = (EFFORTS as readonly string[]).includes(String(s.effort)) ? String(s.effort) : 'medium';
+    // A Claude request names its effort explicitly; none named is 'high' (founder ledger 1747, 1 Dec 2026: all effort is high).
+    const effort = (EFFORTS as readonly string[]).includes(String(s.effort)) ? String(s.effort) : 'high';
     out.reasoning = { effort };
     out.max_tokens = s.maxTokens + headroomFor(effort);
   } else if (s.supported ? s.supported.has('reasoning') : REASONING_ID.test(s.model)) {

@@ -678,6 +678,7 @@ export async function handle(req: Request): Promise<Response> {
         const msLeft = deadlineAt - Date.now();
         if (msLeft < 4000) { deadlineHit = true; break; }
         const attemptStartedAt = Date.now();   // per-attempt clock, for the reliability ledger
+        providerNote = '';   // a note belongs to ONE attempt: an exception before the call must not carry the last attempt's
         const ac = new AbortController();
         // Vision and audio payloads are large and slow; 25s is right for chat and far too tight
         // for a three-page scanned licence. Give the modality paths room rather than logging a
@@ -737,6 +738,9 @@ export async function handle(req: Request): Promise<Response> {
 
           // THE 1-HOUR TIER IS ASKED FOR, NEVER REQUIRED (13 Oct 2026): if the route refuses the ttl field, the same
           // request goes once more on the default 5-minute tier, breakpoints kept (system_message.ts).
+          // ONE WALL (advisor review, 1 Dec 2026): an earlier draft gave the direct call 60% of the time left. A timeout armed that way stays
+          // armed after the call returns and would cut a good streamed reply mid-stream, which is exactly the Sonnet chat path at high effort.
+          // A slow Anthropic FAILURE is rarer than a slow SUCCESS, so the attempt's own wall is the only clock.
           const direct = (directOn && directOk(m, caps, body.plugins))
             ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
           providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
@@ -760,7 +764,9 @@ export async function handle(req: Request): Promise<Response> {
               const startedAt = attemptStartedAt;
               const tapped = tapUsage(r.body, async (s) => {
                 // no usage chunk (abandoned or cut short): OpenRouter's own record of the generation prices it
-                const u = s.usage ?? (s.id ? await generationUsage(s.id, key) : null);
+                // An Anthropic stream has no OpenRouter generation record: asking for one only wastes up to 3 tries of 5 s. Its usage is
+                // the final chunk or unknown (an abandoned stream: unknown, never zero), as the row already says.
+                const u = s.usage ?? ((s.id && r.headers.get('x-qd-provider') !== 'anthropic') ? await generationUsage(s.id, key) : null);
                 const { cachedIn: sIn, cacheWrite: sWr } = cacheTokens(u);
                 // Only a real stream error is a failure (it may trip the breaker). A stream that ended or was
                 // abandoned without its usage chunk delivered its words: ok, with the tokens unknown (null).
