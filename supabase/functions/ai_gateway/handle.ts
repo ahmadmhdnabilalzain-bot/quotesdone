@@ -71,7 +71,7 @@ export async function handle(req: Request): Promise<Response> {
 
     // ---- 2. (LEVEL 0 removed 16 Nov 2026) ------------------------------------------------
     // The canned-FAQ answer with no model (try_faq) had no caller since 12 Oct 2026 and contradicted rulings 781 and
-    // 1339 (the model writes every reply). scripts/checks/replies_are_written_by_the_model_unless_openrouter_is_down.test.mjs.
+    // 1339 (the model writes every reply). scripts/checks/replies_are_written_by_the_model_unless_the_provider_is_down.test.mjs.
 
     // ---- MESSAGES ------------------------------------------------------------------------
     // Two shapes, one path. `messages` is the full OpenAI array and wins when present - that is
