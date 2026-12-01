@@ -18,6 +18,7 @@ import { CACHE_MIN_CHARS, J, admin, embed, rpcSafe, sec, sha256, type Msg } from
 import { selfReportedConfidence } from './confidence.ts';
 import type { Body } from './body.ts';
 import { inferCaps, loadSupportedParams, supportedParams } from './payload.ts';
+import { callAnthropic, directOk } from './anthropic_direct.ts';
 
 export async function handle(req: Request): Promise<Response> {
   const t0 = Date.now();
@@ -393,6 +394,20 @@ export async function handle(req: Request): Promise<Response> {
     const key = await sec('openrouter_api_key');
     if (!key) return J({ ok: false, error: 'openrouter_api_key missing' }, 500);
 
+    // ANTHROPIC DIRECT (1 Dec 2026, ceo seat; anthropic_direct.ts). The founder's Claude Ultra plan carries USD 200 a month of
+    // Claude API credit and he asked for paid inference to use it. OFF unless app_secrets holds anthropic_api_key AND
+    // decision_policy 'anthropic_direct_enabled' is true, so a deploy of this code changes nothing by itself. When on, a
+    // Claude model is tried on Anthropic first and, on ANY failure (credit out, rate limit, 5xx, a request it cannot
+    // express), the SAME model goes to OpenRouter in the same attempt; the reason is written on the ledger row.
+    let directOn = false;
+    const anthropicKey = await sec('anthropic_api_key');
+    if (anthropicKey) {
+      try {
+        const { data: dp } = await admin.from('decision_policy').select('value').eq('key', 'anthropic_direct_enabled').maybeSingle();
+        directOn = dp?.value === true || dp?.value === 'true';
+      } catch (_e) { /* a missing policy row means off, never a failed call */ }
+    }
+
     // One row, so switching prompt caching off is a policy change and not a deploy. It exists
     // because the decision is arithmetic over a hit rate that can move: below a 22% same-prefix
     // hit rate the 1.25x write premium costs more than the 10x read discount saves.
@@ -652,6 +667,7 @@ export async function handle(req: Request): Promise<Response> {
     // and rides on ai_cost_log.model_selected_because as ' | effort sent: <value>' (no new column).
     // prevented by: ai_gateway/the_effort_sent_to_the_provider_is_logged.test.ts
     let sentEffort = 'none';
+    let providerNote = '';   // which provider answered, and why Anthropic direct was skipped when it was (anthropic_direct.ts)
     let pi = 0;
     let emptyPaid = false, anyEmptyPaid = false;
     attempts: while (pi >= 0 && pi < plan.length) {
@@ -721,7 +737,11 @@ export async function handle(req: Request): Promise<Response> {
 
           // THE 1-HOUR TIER IS ASKED FOR, NEVER REQUIRED (13 Oct 2026): if the route refuses the ttl field, the same
           // request goes once more on the default 5-minute tier, breakpoints kept (system_message.ts).
-          const r = await sendWithTtlFallback((msgs) => {
+          const direct = (directOn && directOk(m, caps, body.plugins))
+            ? await callAnthropic({ payload, key: anthropicKey, signal: ac.signal }) : null;
+          providerNote = !direct ? '' : direct.ok ? ' | provider: Anthropic direct'
+            : ' | Anthropic direct failed (' + direct.why + '), sent to OpenRouter';
+          const r = direct?.ok ? direct.res : await sendWithTtlFallback((msgs) => {
             payload.messages = msgs;
             return fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -749,7 +769,7 @@ export async function handle(req: Request): Promise<Response> {
                 await llmLog({
                   p_fn: fnName, p_dept: body.dept ?? null, p_agent: body.agent ?? null,
                   p_task_class: route.task_class ?? null, p_model: m,
-                  p_because: route.why + ' | streamed'
+                  p_because: route.why + ' | streamed' + providerNote
                              + (useCache ? ' | prompt cache on (' + cacheBlock.length + ' stable chars): ' + sIn + ' tokens read from cache, ' + sWr + ' written' : '')
                              + (s.cancelled ? ' | abandoned by the caller' : '')
                              + (u ? (s.usage ? '' : ' | NO USAGE CHUNK: priced from OpenRouter generation ' + s.id) : ' | NO USAGE CHUNK: tokens and cost unknown, not zero')
@@ -863,7 +883,7 @@ export async function handle(req: Request): Promise<Response> {
     await llmLog({
       p_fn: fnName, p_dept: body.dept ?? null, p_agent: body.agent ?? null,
       p_task_class: route.task_class ?? null, p_model: used,
-      p_because: route.why + (used !== model ? ' [fell back from ' + model + ']' : '') + ' | effort sent: ' + sentEffort
+      p_because: route.why + (used !== model ? ' [fell back from ' + model + ']' : '') + ' | effort sent: ' + sentEffort + providerNote
                  + (caps.length ? ' | caps: ' + caps.join('+') : '')
                  + (useCache ? ' | prompt cache on (' + cacheBlock.length + ' stable chars): '
                                + cachedIn + ' tokens read from cache, ' + cacheWrite + ' written' : '')
