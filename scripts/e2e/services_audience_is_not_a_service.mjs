@@ -91,7 +91,7 @@ for (const [n, c] of CASES.entries()) {
   await page.goto(`http://tab.local/page?lang=${c.lang}`);
   await page.locator('textarea').first().fill(c.text);
   await page.getByRole('button', { name: c.lang === 'ar' ? /إعادة صياغة خدماتي/ : /Rewrite my services/ }).click();
-  await page.waitForFunction(() => /Sales engineer|مهندس المبيعات/.test(document.body.innerText) && /Services we recognised|Kept in your own words|خدمات تعرّفنا|محفوظة بكلماتكم/.test(document.body.innerText), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Sales engineer|مهندس المبيعات/.test(document.body.innerText) && /Services we recognised|Kept in your own words|In your own words|خدمات تعرّفنا|محفوظة بكلماتكم|بكلماتكم/.test(document.body.innerText), null, { timeout: 15000 });
   const shown = await page.evaluate(() => document.body.innerText);   // innerText leaves out the textarea, so the typed sentence is not in it
   await page.screenshot({ path: path.join(OUT, `services_audience_${EXPECT}_${n}_${c.lang}.png`), fullPage: true });
   writeFileSync(path.join(OUT, `shown_${EXPECT}_${n}.txt`), shown);
