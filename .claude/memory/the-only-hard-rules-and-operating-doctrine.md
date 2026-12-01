@@ -73,7 +73,7 @@ LLM / OpenRouter DOCTRINE (supersedes the looser "90% no-LLM"):
   improvement are deterministic. The ~5% internal LLM is ONLY for the genuinely-external or generative work:
   (a) **marketing/analytics agents reading ONLINE data** — Meta/campaign insights + metrics, comparing
   performance, deciding what to change; (b) **content creators GENERATING content** — social posts,
-  animated videos, images (to be wired to OpenArt AI, maybe OpenAI, once the code is done).
+  animated videos, images (no image or video provider is wired; the founder stopped using the one he had, 1 Dec 2026).
 - **OpenRouter/model is otherwise a thin EXTERNAL-EDGE adapter only**: confirming a law/reg actually changed
   online, and talking to external platforms (Meta, Stripe) to check/confirm state.
 - **Chat surfaces** (website home, customer portal, supplier portal) may use the model, minimally.
