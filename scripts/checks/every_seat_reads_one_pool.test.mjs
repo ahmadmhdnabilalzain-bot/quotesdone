@@ -172,7 +172,10 @@ test('3. one mechanism, and the busy-table locks last', () => {
   const body = sqlText.slice(sqlText.indexOf('create or replace function public.fn_event_dispatch('), sqlText.indexOf('revoke execute on function public.fn_event_dispatch('));
   for (const gone of ['org_tasks', 'os_department', 'org_agents', "'assigned'"]) assert.ok(!body.includes(gone), `fn_event_dispatch still names ${gone}`);
   assert.match(body, /public\.fn_seat_handoff\(/);
-  assert.match(read('scripts/sql/DROPPED.txt'), /^trg_company_event_dispatch\(\) :: /m);
+  // The register is keyed by routine NAME (canonical_routine_manifest.mjs): a "name()" key never matches, and the trigger
+  // function read as NOT PRESENT on production for as long as it was written that way (1 Dec 2026).
+  assert.match(read('scripts/sql/DROPPED.txt'), /^trg_company_event_dispatch :: /m);
+  assert.doesNotMatch(read('scripts/sql/DROPPED.txt'), /^trg_company_event_dispatch\(\) :: /m, 'a routine in DROPPED.txt is named without parentheses');
   assert.match(sqlText, /set local lock_timeout = '1500ms';/);
   // Review of 13 Nov evening, item 6: no DROP TRIGGER on a busy table in this file (ACCESS EXCLUSIVE, first apply and every
   // re-run); CREATE OR REPLACE TRIGGER (SHARE ROW EXCLUSIVE) after every definition, company_event's last; the department
