@@ -166,3 +166,15 @@ insert into public.org_reporting_edge (child_role_id, parent_role_id, establishe
 select s, 'ceo', 'local stand-in', 'the seat reports to the CEO, as on production'
   from unnest(array['customer_support','sales_engineer','accountant','it_engineer','marketing']) s
  where not exists (select 1 from public.org_reporting_edge e where e.child_role_id = s);
+
+-- THE REFERENCE ROWS THE SEAT-CLOCK REHEARSAL READS (1 Dec 2026, it_engineer): the four clock settings of public.decision_policy and the one conversation kind
+-- 'complaint.due' of public.seat_handoff_kind, with production's values of that day. The apply files insert them; the mirror carries no rows. Only these
+-- are seeded because only these are read by scripts/sql/complaints_quotes_reveals_and_support_replies_each_run_on_a_clock_probe.sql.
+insert into public.decision_policy (key, value) values
+  ('complaint_seat_warning_working_days', '2'), ('rfq_short_sweep_hours_before_deadline', '8'), ('reveal_outcome_check_days', '7'), ('support_first_reply_sla_hours', '24')
+on conflict (key) do nothing;
+insert into public.seat_handoff_kind (type, from_seat, to_seat, meaning, handler, reply_within, originator_closes, owner_file)
+select 'complaint.due', 'customer_support', 'customer_support',
+  'A complaint ticket is within complaint_seat_warning_working_days of its due date (Complaints Policy: acknowledge in 2, respond in 10 working days). Open until the final response is given; past the due date the CEO also gets a report.',
+  'fn_complaint_due_waits_for_the_response', null, false, 'scripts/sql/complaints_quotes_reveals_and_support_replies_each_run_on_a_clock.sql'
+ where not exists (select 1 from public.seat_handoff_kind where type = 'complaint.due');
