@@ -107,7 +107,10 @@ export function PriceGuide({ slug }: { slug?: string }) {
             <ul className="divide-y divide-(--line) overflow-hidden rounded-[14px] border border-(--line2)">
               {res.bands.map((b) => (
                 <li key={b.item + b.low} className="flex flex-col gap-1 bg-navy-deep/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <span dir="ltr" className="text-start text-[13.5px] text-paper/90 rtl:text-end">{b.item}</span>
+                  {/* The item label is the English text the evidence is filed under, on the Arabic page too (the_same_question_in_arabic_gets_the_same_answer.sql:
+                      "no translation of the item names", a mistranslated priced line is worse). It is said to be English, so a screen reader pronounces it
+                      as English and the crawl (scripts/e2e/site_crawl.mjs) does not read it as untranslated Arabic copy. */}
+                  <span dir="ltr" lang={/[\u0600-\u06FF]/.test(b.item) ? undefined : 'en'} className="text-start text-[13.5px] text-paper/90 rtl:text-end">{b.item}</span>
                   <span className="tabular shrink-0 font-mono text-[14px] font-semibold text-white">
                     <span dir="ltr">{money(b)}</span>
                     {b.unit && <span className="ms-1.5 font-sans text-[12px] font-normal text-muted">{t('per', { unit: units[b.unit] || b.unit })}</span>}

@@ -13,6 +13,7 @@ const COM = 'https://quotesdone.com';
 const AE = 'https://quotesdone.ae';
 const VIEWS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const LCP_MAX_MS = 4000;
+const TAP_GUARD_MS = 400; // src/components/CookieConsent.tsx: taps over the notice's band are swallowed this long after "Got it"
 const SKIP = /^\/(api|_next|_vercel|u)(\/|$)|\.(pdf|png|jpe?g|svg|ico|xml|txt|webp|zip)$/i;
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -161,17 +162,34 @@ async function faqAndWidget(browser, origin, path, view) {
     return a !== (await state()) || 'FAQ row did not toggle';
   });
   await step('chat widget opens and closes (nothing sent)', async () => {
-    // the consent bar (z-60 from sm up) sits over the launcher (z-50) until a choice is made; "essential" only writes localStorage
-    // (12 Nov 2026: the notice is [data-qd-cookie-notice], role=region, since the cookie-notice fix; it was role=dialog)
+    // Why the first version failed on every page, both views, on the first GitHub run (1 Dec 2026; reproduced locally, 4 of 4):
+    //  1. DESKTOP: "Got it" starts a TAP GUARD (CookieConsent.tsx TAP_GUARD_MS = 400): for 400 ms a tap inside the band the bar
+    //     covered is swallowed. The launcher sits in that band, and the old step clicked it the instant after "Got it", so the click
+    //     was eaten and the dialog never came. So: wait for the notice to go, then out-wait the guard.
+    //  2. MOBILE (below 640 px): the launcher is hidden until the first scroll past 240 px (ChatWidget.tsx `shown`), so the old
+    //     `button[aria-label]:visible .last()` clicked "Menu". So: scroll first and find the launcher by its real label.
+    //  3. A click before hydration does nothing either, so the click is repeated while the launcher still says "Ask" (it flips to
+    //     "Close" the moment the dialog is open, so a click never toggles it shut again), for at most 15 s. A widget that is broken
+    //     still fails: the dialog must be visible by then and must close again.
     const consent = page.locator('[data-qd-cookie-notice] button').first();
-    if (await consent.isVisible().catch(() => false)) await consent.click();
-    const launcher = page.locator('button[aria-label]:visible').last();
-    await launcher.waitFor({ state: 'visible', timeout: 8000 });
-    await launcher.click({ timeout: 5000 });
-    const dlg = page.locator('div[role=dialog][aria-label]:not([aria-live])').first();
-    await dlg.waitFor({ state: 'visible', timeout: 5000 });
-    await dlg.locator('button').first().click(); await page.waitForTimeout(300);
-    return !(await dlg.isVisible()) || 'did not close';
+    if (await consent.isVisible().catch(() => false)) {
+      await consent.click();
+      await page.locator('[data-qd-cookie-notice]').waitFor({ state: 'detached', timeout: 5000 });
+      await page.waitForTimeout(TAP_GUARD_MS + 250);
+    }
+    if (VIEWS[view].width < 640) await page.evaluate(() => window.scrollTo(0, 600));
+    const launcher = page.getByRole('button', { name: /^(Ask QuotesDone|اسأل QuotesDone)$/ });
+    await launcher.waitFor({ state: 'visible', timeout: 15000 });
+    const dlg = page.getByRole('dialog', { name: /QuotesDone/ });
+    const deadline = Date.now() + 15000;
+    while (!(await dlg.isVisible())) {
+      if (Date.now() > deadline) return 'the assistant did not open within 15 s of clicking "Ask QuotesDone"';
+      if (await launcher.isVisible()) await launcher.click({ timeout: 5000 });
+      await dlg.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+    }
+    await dlg.getByRole('button', { name: /^(Close|إغلاق)$/ }).click({ timeout: 5000 });
+    await dlg.waitFor({ state: 'hidden', timeout: 5000 });
+    return true;
   });
   await ctx.close(); return out;
 }
@@ -199,7 +217,7 @@ async function redirectMatrix() {
 }
 
 // ---- main ------------------------------------------------------------------------------------
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.QD_CRAWL_CHROMIUM ? { executablePath: process.env.QD_CRAWL_CHROMIUM } : {}); // QD_CRAWL_CHROMIUM: a local browser when the Playwright one is not installed
 const sm = await sitemapPaths();
 const linked = await linkedPaths(browser, ['/', '/ar']);
 let paths = [...new Set([...sm, ...linked, '/', '/ar'])].filter((p) => !SKIP.test(p)).sort();
