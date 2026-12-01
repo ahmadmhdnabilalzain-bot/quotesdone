@@ -117,9 +117,10 @@ const MATRIX = CASES.length ? CASES.map((c, i) => ({ lang: 'en', vp: VPS[i % VPS
 const esc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // --fresh (27 Oct 2026, it_engineer, founder: "is the browser test for the supplier register journey done?"): a
-// supplier who was NOT invited, from the public /supplier page through the sign-up form, "Register your company"
-// with its trade, the registration form (emirates, licence, company profile, catalogue, mobile, WhatsApp, terms),
-// Submit, the Services tab (the sales engineer's rewrite, confirmed) and the Inquiries received tab. Each of the
+// supplier who was NOT invited, from the public /supplier page through the sign-up form to the registration form that opens on its own
+// (nothing to type: mobile, WhatsApp, the Supplier Agreement accepted at its own step, licence, company profile, catalogue; 1 Dec 2026, after ruling
+// 1672 took the company name, the trade and the emirates off it), Submit, the Services tab (the reading of his documents, "where you work", confirmed)
+// and the Inquiries received tab. Each of the
 // founder's seven steps is timed and written to --summary <file>. The invited legs are unchanged.
 const FRESH = argv.includes('--fresh');
 const SUMMARY = val('--summary', '');
@@ -215,45 +216,43 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
   const wsNav = () => p.getByRole('navigation').filter({ has: p.getByRole('button', { name: /^(Inquiries received|الاستفسارات الواردة)$/ }) }).first();
   const errs = []; p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));
   try {
-    // STEP 3. Company details and trade, then the emirates: every UAE supplier covers the whole country.
+    // STEP 3. THE REGISTRATION FORM OPENS ON ITS OWN, WITH NOTHING TO TYPE FIRST (ruling 1672, 12 Nov 2026; src/components/portal/supplier/core/Onboarding.tsx
+    // NewCompany). The company name and the trade are read from the trade licence and the company profile, so the form no longer asks for them; the supplier's
+    // row is created the moment he arrives (supplier_api create_company, company_name ''), already claimed by his verified address; and the emirates are not
+    // on this form either: "Where you work" is one list, set on the Services step that follows Submit (ProfileForm, B1 of the 12 Nov walk; STEP 6 below). The
+    // step used to type a company name, pick a trade and tick "All emirates" on this form, which no longer has any of the three (measured 1 Dec 2026: the form
+    // read "Set up your supplier account" with Contact & owner, Supplier Agreement, Trade licence and Company profile; the job failed with lead undefined).
     const t3 = Date.now();
+    // THE FIXTURE MOBILE, WITHOUT LEAVING THE FORM. A +971 50 000 00xx number is refused before any SMS, so it is recorded verified in the database, as
+    // fixtures.makeDemoSupplier does. The registration form reads that state once, when it mounts (kyc state), so the form's first kyc state request is HELD
+    // — never answered by the test — until the row says verified, then sent to the real server unchanged.
+    let release; const phoneReady = new Promise((r) => { release = r; });
+    await p.route('**/functions/v1/kyc**', async (route) => { if (/"action"\s*:\s*"state"/.test(route.request().postData() || '')) await phoneReady; await route.continue(); });
     await p.goto(`${SITE}${pre}/portal`, { waitUntil: 'domcontentloaded' });
-    const reg = await M.getByText(/^(Register your company|تسجيل الشركة)$/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+    const reg = await M.getByRole('heading', { name: /^(Contact & owner|Set up your supplier account)$/ }).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
     await shot(p, m, 'step3_register_company');
-    let lead = null, sms = { json: null, text: 'not sent' };
-    if (reg) {
-      await M.getByRole('textbox', { name: /Company name|اسم الشركة/ }).first().fill(company);
-      await M.locator('select').first().selectOption('aluminium');
-      await shot(p, m, 'step3_company_and_trade_filled');
-      // THE FIXTURE MOBILE, WITHOUT LEAVING THE FORM. A +971 50 000 00xx number is refused before any SMS, so it is
-      // recorded verified in the database, as fixtures.makeDemoSupplier does. The registration form reads that state
-      // once, when it mounts (kyc state), and a reload sends a supplier whose company exists to the workspace instead
-      // of this form (measured 27 Oct, pre-fix run). So the form's first kyc state request is HELD — never answered by
-      // the test — until the row says verified, then sent to the real server unchanged.
-      let release; const phoneReady = new Promise((r) => { release = r; });
-      await p.route('**/functions/v1/kyc**', async (route) => { if (/"action"\s*:\s*"state"/.test(route.request().postData() || '')) await phoneReady; await route.continue(); });
-      await M.getByRole('button', { name: /^(Create company|إنشاء الشركة)$/ }).click();
-      lead = await waitFor(async () => (await read(`select id, sector, company_name from public.leads where lower(claimed_by)=lower('${email}') order by id desc limit 1`))[0] || null, { timeoutMs: 30000 }).catch(() => null);
-      // Scope the new row to this run at once, so teardown reaches it whatever happens next.
-      if (lead) {
-        run.ids.leads.add(String(lead.id)); await write(`update public.leads set tags = array(select distinct unnest(coalesce(tags,'{}') || ARRAY['qd_demo','qd_run:${run.tag}'])) where id=${lead.id}`, 'tag the run\'s new lead');
-        sms = await call('kyc', s.access_token, { action: 'send_sms', phone: fixtureMobile });
-        await write(`update public.leads set phone='${fixtureMobile}', owner_phone_verified=true where id=${lead.id}`, 'fixture mobile verified');
-        await call('kyc', s.access_token, { action: 'whatsapp_choose', user_kind: 'supplier', email, opt: 'same' });
-      }
-      release();
-      await M.getByText(/Emirates you serve|الإمارات التي تخدمونها/).first().waitFor({ timeout: 30000 }).catch(() => {});
-      await p.unroute('**/functions/v1/kyc**');
+    // Nothing is asked that the licence and the profile answer.
+    const asksName = await M.getByRole('textbox', { name: /Company name|اسم الشركة/ }).count();
+    const asksTrade = await M.locator('select').count();
+    const asksEmirates = await M.locator('fieldset').filter({ hasText: /Emirates you serve|الإمارات التي تخدمونها/ }).count();
+    // The row was created when the form first opened (STEP 2), claimed by the address the code proved.
+    const lead = await waitFor(async () => (await read(`select id, company_name, claimed, owner_email_verified ev from public.leads where lower(claimed_by)=lower('${email}') order by id desc limit 1`))[0] || null, { timeoutMs: 30000 }).catch(() => null);
+    let sms = { json: null, text: 'not sent' };
+    // Scope the new row to this run at once, so teardown reaches it whatever happens next.
+    if (lead) {
+      run.ids.leads.add(String(lead.id)); await write(`update public.leads set tags = array(select distinct unnest(coalesce(tags,'{}') || ARRAY['qd_demo','qd_run:${run.tag}'])) where id=${lead.id}`, 'tag the run\'s new lead');
+      sms = await call('kyc', s.access_token, { action: 'send_sms', phone: fixtureMobile });
+      await write(`update public.leads set phone='${fixtureMobile}', owner_phone_verified=true where id=${lead.id}`, 'fixture mobile verified');
+      await call('kyc', s.access_token, { action: 'whatsapp_choose', user_kind: 'supplier', email, opt: 'same' });
     }
-    const legend = await M.locator('fieldset legend').filter({ hasText: /Emirates you serve|الإمارات/ }).first().innerText().catch(() => '');
-    const allBox = M.getByRole('checkbox', { name: /^(All emirates|كل الإمارات)$/ });
-    const hasAll = await allBox.isVisible().catch(() => false);
-    if (hasAll) await allBox.check();
-    const ticked = await M.locator('fieldset').filter({ hasText: /Emirates you serve|الإمارات/ }).locator('input[type=checkbox]:checked').count();
-    await shot(p, m, 'step3_emirates_all_uae');
-    const optional = /Optional|اختياري/.test(legend) && !/Required|مطلوب/.test(legend);
-    jstep(m, 3, 'company details + trade; emirates optional with "All emirates" (no restriction)', reg && !!lead && lead.sector === 'aluminium' && hasAll && ticked === 8 && optional, Date.now() - t3,
-      `lead ${lead?.id} sector=${lead?.sector}; legend "${legend.replace(/\s+/g, ' ')}"; "All emirates" ${hasAll ? 'present' : 'MISSING'}; ${ticked}/8 boxes ticked${errs.length ? '; page errors: ' + errs.join(' | ') : ''}`);
+    release();
+    await M.getByText(/^(Mobile verified|تم التحقق من الجوال)$/).first().waitFor({ timeout: 30000 }).catch(() => {});
+    await p.unroute('**/functions/v1/kyc**');
+    const allBoxes = await M.getByRole('checkbox', { name: /^(All emirates|كل الإمارات)$/ }).count();
+    await shot(p, m, 'step3_form_with_nothing_to_type');
+    jstep(m, 3, 'the registration form opens with nothing to type: no company name, no trade, no emirates (read from the licence and profile; emirates are set on Services)',
+      reg && !!lead && !String(lead.company_name || '').trim() && lead.ev === true && asksName === 0 && asksTrade === 0 && asksEmirates === 0 && allBoxes === 0, Date.now() - t3,
+      `form opened ${reg}; lead ${lead?.id} company_name "${lead?.company_name ?? ''}" (empty until the licence names it) e-mail verified ${lead?.ev}; asks company name ${asksName}, trade select ${asksTrade}, emirates ${asksEmirates}${errs.length ? '; page errors: ' + errs.join(' | ') : ''}`);
     if (!lead) return;
 
     // The licence (required), then the fixture mobile: refused before any SMS, then recorded verified.
@@ -261,6 +260,16 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
     writeFileSync(lic, demoTradeLicence({ company, licenceNo: `ZZDEMO-${run.tag}-${n}`.toUpperCase(), activity: 'Aluminium and Glass Works' }));
     writeFileSync(prof, demoPdf([['COMPANY PROFILE (ZZ DEMO FIXTURE - NOT A REAL COMPANY)', 14], [company, 12], ['Aluminium windows, doors, curtain walls and glass facades across the UAE.', 11]]));
     writeFileSync(cat, demoPdf([['PRODUCT CATALOGUE (ZZ DEMO FIXTURE - NOT A REAL COMPANY)', 14], [company, 12], ['Sliding windows, casement windows, aluminium doors, shopfronts, skylights.', 11]]));
+    // THE AGREEMENT IS ACCEPTED AT ITS OWN STEP, right after the mobile (ruling 1672): the full name of the person accepting, the box, "Accept the agreement"
+    // (supplier_api accept_terms records the time, IP, device, version and text hash and issues the certificate). Submit needs it; the old "Contact name" box
+    // and the terms box beside Submit are gone from registration.
+    const tAcc = Date.now();
+    await M.getByTestId('accepter-name').fill('ZZ DEMO Signatory');
+    await M.getByTestId('accept-terms').getByRole('checkbox').check();
+    await M.getByTestId('accept-agreement').click();
+    const accepted = await M.getByTestId('agreement-accepted').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+    await shot(p, m, 'step3b_agreement_accepted');
+    step(m, 'the Supplier Agreement is accepted at its own step (full name, box, "Accept the agreement")', accepted, `${Date.now() - tAcc} ms`);
     const tLic = Date.now();
     // Timed by its own request: the PDF is rendered to page images IN THE BROWSER first (fileToImages), then
     // process_docs is sent. reqMs - 0 is the client's part, resMs - reqMs the server's.
@@ -275,13 +284,11 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
     const licRow = await waitFor(async () => { const x = (await read(`select license_doc_path from public.leads where id=${lead.id}`))[0]; return x?.license_doc_path ? x : null; }, { timeoutMs: 60000 }).catch(() => null);
     const licMs = Date.now() - tLic; p.off('request', onReq); p.off('response', onRes);
     const mobileOk = await M.getByText(/Mobile verified|تم التحقق من الجوال/).first().isVisible().catch(() => false);
-    await M.getByRole('textbox', { name: /Contact name|جهة الاتصال/ }).first().fill('ZZ DEMO Contact');
 
     // STEP 4 + 5. Company profile and catalogue picked on the form; Submit uploads both straight to storage
     // (supplier_api upload_url + the signed PUT that #1642 repaired) and must END, not hang on "Submitting…".
     await M.locator('input[type=file]').nth(1).setInputFiles(prof);
     await M.locator('input[type=file]').nth(2).setInputFiles(cat);
-    await M.getByRole('checkbox', { name: /I accept the QuotesDone|أوافق/ }).check();
     await shot(p, m, 'step4_profile_and_catalogue_picked');
     const t4 = Date.now();
     await M.getByRole('button', { name: /^(Submit for approval|إرسال للموافقة)/ }).click();
@@ -308,17 +315,20 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
         accepted_terms_sha256 is not null sha, service_emirates, contact_name from public.leads where id=${lead.id}`))[0];
       if (((r.approval_status === 'approved' || (gateLive && r.licence_gate_reason === 'services_unconfirmed')) && r.signed_terms_path) || Date.now() - t5 > 90000) break; await new Promise((x) => setTimeout(x, 3000)); }
     if (r?.signed_terms_path) run.ids.storage.push('signed-terms/' + r.signed_terms_path);
-    const allUae = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'].every((e) => JSON.stringify(r.service_emirates || []).includes(e));
+    // WHERE HE WORKS IS NOT SET AT REGISTRATION (ruling 1672, B1 of the 12 Nov walk): the form never sends the emirates, so the column is empty after
+    // Submit (no restriction: the matcher reads an empty list as the whole country) until the Services step sets it. Until 1 Dec 2026 this asserted all
+    // seven emirates stored at Submit, from the form's old "All emirates" box.
+    const noRestriction = !(r.service_emirates || []).length;
     if (gateLive) {
       step(m, 'ledger 1469: every mandatory field stored and the certificate signed, but NOT approved: held for services_unconfirmed',
-        r.approval_status === 'pending' && r.licence_gate_reason === 'services_unconfirmed' && !!r.signed_terms_path && r.pv && r.ev && r.ip && r.sha && allUae, JSON.stringify(r));
+        r.approval_status === 'pending' && r.licence_gate_reason === 'services_unconfirmed' && !!r.signed_terms_path && r.pv && r.ev && r.ip && r.sha && noRestriction, JSON.stringify(r));
       await p.reload({ waitUntil: 'domcontentloaded' }); await wsNav().waitFor({ timeout: 30000 });
-      const told = await p.getByText(/you have not yet confirmed what your company does/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      const told = await p.getByText(/One step left: confirm your services/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
       await shot(p, m, 'step5b_held_and_told_why');
       step(m, 'ledger 1469: the held supplier is told on screen, in English, what is left and why', told);
     } else {
-      step(m, 'ruling 1230 (services gate not applied yet): registration completes 100% — approved, signed certificate, mobile + e-mail verified, acceptance hashed, all 7 emirates',
-        r.approval_status === 'approved' && !!r.signed_terms_path && !r.licence_gate_reason && r.pv && r.ev && r.ip && r.sha && allUae, `${JSON.stringify(r)}; approved ${Date.now() - t5} ms after Submit returned`);
+      step(m, 'ruling 1230 (services gate not applied yet): registration completes 100% — approved, signed certificate, mobile + e-mail verified, acceptance hashed, no emirate restriction (set on Services)',
+        r.approval_status === 'approved' && !!r.signed_terms_path && !r.licence_gate_reason && r.pv && r.ev && r.ip && r.sha && noRestriction, `${JSON.stringify(r)}; approved ${Date.now() - t5} ms after Submit returned`);
       console.log('NOT RUN until the gate is applied: held for services_unconfirmed, told on screen, approved only after the supplier confirms');
     }
 
@@ -327,17 +337,41 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
     await p.reload({ waitUntil: 'domcontentloaded' }); const nav = wsNav(); await nav.waitFor({ timeout: 30000 });
     const setupBtn = await p.getByRole('button', { name: /set up my page/i }).or(p.getByRole('link', { name: /set up my page/i })).count();
     await nav.getByRole('button', { name: /^(Services|الخدمات)$/ }).click();
-    const ta = M.locator('textarea').first(); await ta.waitFor({ timeout: 30000 });
-    await ta.fill('We supply and install aluminium sliding and casement windows, aluminium doors, shopfronts and glass curtain walls for villas and offices.');
-    await M.getByRole('button', { name: /^(Rewrite my services|إعادة صياغة خدماتي)$/ }).click();
-    await M.getByRole('button', { name: /Our sales engineer is reading it|يقرأ مهندس المبيعات/ }).waitFor({ state: 'detached', timeout: 150000 }).catch(() => {});
-    await shot(p, m, 'step6_sales_engineer_rewrite');
-    // ledger 1469: the Services tab says why confirming matters and shows what was read from the company profile.
-    const verifyNote = await M.getByTestId('verify-needed').isVisible().catch(() => false);
-    const profileBox = await M.getByTestId('profile-summary').innerText().catch(() => '');
-    step(m, 'ledger 1469: the Services tab tells the supplier that confirming is how it is verified, and shows the profile summary section', verifyNote && /Summary of your company profile/.test(profileBox), `profile section: ${profileBox.replace(/\s+/g, ' ').slice(0, 220)}`);
-    const roleBoxes = M.locator('fieldset').filter({ hasText: /role|دور/i }).locator('input[type=checkbox]');
-    if ((await roleBoxes.count()) && !(await roleBoxes.locator(':checked').count().catch(() => 0))) await roleBoxes.first().check().catch(() => {});
+    // THE SERVICES STEP IS A GUIDED READING (12 Nov 2026; ServicesTab.tsx): "Here is what we understood your company does" (read from the licence, the profile
+    // and the catalogue the walk just uploaded; "Yes, we do all of these"), the questions it still has, then the check screen with "Where you work", "Your role"
+    // and "Confirm my services". It no longer has a box to describe the services in and a "Rewrite my services" button, which this step used to drive.
+    const confirmBtn = M.getByTestId('confirm');
+    await M.getByTestId('proposed-services').or(confirmBtn).first().waitFor({ timeout: 150000 });
+    const understood = await M.getByTestId('proposed-services').isVisible().catch(() => false);
+    const understoodText = understood ? (await M.getByTestId('proposed-services').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200) : '';
+    await shot(p, m, 'step6_sales_engineer_reading');
+    for (let i = 0; i < 12 && !(await confirmBtn.isVisible().catch(() => false)); i++) {
+      const all = M.getByRole('button', { name: /^Yes, we do all of these$/ });
+      const nextBtn = M.getByRole('button', { name: /^Next$/ }).last();
+      if (await all.isVisible().catch(() => false)) await all.click();
+      else if (await M.getByRole('radio').or(M.getByRole('checkbox')).first().isVisible().catch(() => false) && !(await nextBtn.isEnabled().catch(() => false))) { await M.getByRole('radio').or(M.getByRole('checkbox')).first().click().catch(() => {}); }
+      else if (await nextBtn.isVisible().catch(() => false)) await nextBtn.click();
+      await p.waitForTimeout(700);
+    }
+    await confirmBtn.waitFor({ timeout: 30000 }).catch(() => {});
+    // "Where you work" is set here, in one place (ProfileForm B1): empty means "Not set: all of the UAE"; the supplier ticks "All emirates", the walk's
+    // every-UAE-supplier case (STEP 3 used to do this on the registration form).
+    const whereLine = (await M.locator('h3').filter({ hasText: /^Where you work$/ }).locator('xpath=../..').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    await M.locator('h3').filter({ hasText: /^Where you work$/ }).locator('xpath=..').getByRole('button', { name: /^Change$/ }).click().catch(() => {});
+    const allBox = M.getByRole('checkbox', { name: /^(All emirates|كل الإمارات)$/ });
+    const hasAll = await allBox.isVisible().catch(() => false);
+    if (hasAll) await allBox.check();
+    const ticked = await M.locator('fieldset').filter({ hasText: /Emirates you serve|Where you work|الإمارات/ }).locator('input[type=checkbox]:checked').count();
+    await shot(p, m, 'step6_emirates_all_uae');
+    const optional = /Not set: all of the UAE/.test(whereLine);
+    step(m, 'Services: "Where you work" starts as all of the UAE (optional) and "All emirates" ticks every emirate', hasAll && ticked === 8 && optional, `line "${whereLine.slice(0, 80)}"; "All emirates" ${hasAll ? 'present' : 'MISSING'}; ${ticked}/8 boxes ticked`);
+    await M.locator('h3').filter({ hasText: /^Where you work$/ }).locator('xpath=..').getByRole('button', { name: /^Done$/ }).click().catch(() => {});
+    // His role is read from the company profile; if it was not (role_ask: "Not chosen yet"), he chooses what his company does, as a supplier would.
+    if (!(await confirmBtn.isEnabled().catch(() => false))) {
+      await M.getByTestId('role-section').getByRole('button', { name: /^Choose$/ }).click().catch(() => {});
+      const rb = M.getByTestId('role-section').locator('input[type=checkbox]');
+      if ((await rb.count()) && !(await rb.locator(':checked').count().catch(() => 0))) await rb.first().check().catch(() => {});
+    }
     const confirm = M.getByRole('button', { name: /^(Confirm my services|Update my services|تأكيد خدماتي|تحديث خدماتي)$/ });
     const canConfirm = await confirm.isEnabled().catch(() => false);
     // The server's own answer to the confirm is kept, so a refusal is named by its code, not only by the screen.
@@ -364,11 +398,14 @@ async function freshLeg({ run, browser, m, n, lang, vp, email, company }) {
     ]).catch((e) => 'no answer: ' + String(e.message).slice(0, 80)) : Promise.resolve('not pressed');
     if (canConfirm) await confirm.click();
     const savedAns = await saveAns + (cdp ? ` | network: ${JSON.stringify([...net.reqs.values()])}` : '');
-    const savedNote = await M.getByText(/^Saved\. Your services are confirmed|^تم الحفظ/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+    const savedNote = await M.getByTestId('confirm-done').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);   // "Done. Requests for these will reach you."
     await shot(p, m, 'step6_services_confirmed');
     const capn = (await read(`select count(*)::int n from public.supplier_capability_confirmation where supplier_id=${lead.id}`))[0].n;
-    jstep(m, 6, 'page set up: services rewritten by the sales engineer and confirmed', canConfirm && savedNote && capn > 0, Date.now() - t6,
-      `"Set up my page" control on screen: ${setupBtn ? 'yes' : 'NO — no such control exists in the portal; the Services tab confirm is the step that publishes what the supplier offers'}; confirm enabled ${canConfirm}; saved note ${savedNote}; server ${savedAns}; capability confirmations ${capn}`);
+    // The emirates ticked on the check screen are saved by the same confirm (coverage_emirates) onto the row the matcher reads.
+    const cov = (await read(`select service_emirates from public.leads where id=${lead.id}`))[0]?.service_emirates;
+    const allUaeSaved = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'].every((e) => JSON.stringify(cov || []).includes(e));
+    jstep(m, 6, 'services read from the documents, all of the UAE ticked, and confirmed', understood && canConfirm && savedNote && capn > 0 && allUaeSaved, Date.now() - t6,
+      `"Here is what we understood" screen ${understood ? 'shown: ' + understoodText : 'NOT shown'}; "Set up my page" control on screen: ${setupBtn ? 'yes' : 'no — the Services confirm is the step that publishes what the supplier offers'}; confirm enabled ${canConfirm}; confirmed note ${savedNote}; server ${savedAns}; capability confirmations ${capn}; service_emirates ${JSON.stringify(cov)}`);
 
     if (gateLive) {
       let a2; const t6b = Date.now();
