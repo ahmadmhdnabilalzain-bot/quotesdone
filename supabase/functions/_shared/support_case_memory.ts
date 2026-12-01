@@ -443,5 +443,11 @@ export async function summariseExchange(deps: ThinkDeps, o: {
   } catch (e) { return { ok: false, reason: String((e as Error)?.message ?? e).slice(0, 200) }; }
 }
 
-/** The last CASE_TURNS turns of the conversation, for a reply that has the case summary. */
-export const caseTurns = (conversation: readonly Turn[]) => conversation.slice(-CASE_TURNS);
+/** THE REPLY READS THE WHOLE CONVERSATION, UP TO THE ESTATE'S CAP (founder, 1 Dec 2026: memory must carry on over a long chat "the same way I chat
+ *  with you here"). Ruling 1635 (11 Nov) cut a reply that had a case summary to its last CASE_TURNS turns to save tokens; that left turns 1 to
+ *  n-6 known only through a model-written summary. The summary still rides in the cached system prompt (it carries the matter across
+ *  conversations), and the turns ride as real messages beside it. Prompt caching is what makes this cheap: a second Sonnet call on a 3,498-token
+ *  prefix read 3,483 of them from cache (1 Dec 2026). The cap is MESSAGE_CAP (inquiry_state.ts), the same 100 every other door reads. CASE_TURNS
+ *  stays the SUMMARISER's window: the summary is written from the exchange and the few turns before it. */
+export const REPLY_TURNS = 100;
+export const caseTurns = (conversation: readonly Turn[]) => conversation.slice(-REPLY_TURNS);

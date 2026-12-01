@@ -29,11 +29,11 @@ Deno.test('the decision: no open case opens a new one, a named case number conti
   assertEquals(namedCase('QD-C9999', [windows]), null, 'a number that is not theirs is not followed');
 });
 
-Deno.test('the decision is given ONLY the open cases (number, title, summary), at medium effort, and an unknown answer is never followed', async () => {
+Deno.test('the decision is given ONLY the open cases (number, title, summary), at high effort (ledger 1747, was medium under ruling 1635), and an unknown answer is never followed', async () => {
   const a = deps({ answer: 'continue:QD-C1002' });
   assertEquals(await chooseCase(a.d, { message: 'can you resend it?', cases: [windows, invoice], audience: 'customer' }), { choice: 'continue', case_ref: 'QD-C1002', by: 'model' });
   const call = a.calls.find((c) => c.o)!;
-  assertEquals(call.o!.effort, 'medium');
+  assertEquals(call.o!.effort, 'high');   // ledger 1747: all effort is high; support.case_match was medium under ruling 1635
   assert(call.system!.includes('QD-C1001') && call.system!.includes('a copy of the reveal invoice'));
   const b = deps({ answer: 'continue:QD-C7777' });
   assertEquals((await chooseCase(b.d, { message: 'x', cases: [windows], audience: 'customer' })).choice, 'continue', 'unknown: the newest open case, as fn_support_touch did');
@@ -137,7 +137,7 @@ Deno.test('a promise the customer claimed is never recorded as ours; one our rep
   assertEquals(checked?.promised.map((p) => [p.what, p.by]), [['send the comparison report', 'Thursday'], ['reply here by 5 pm today', '5 pm today']]);
 });
 
-Deno.test('the reply works from the case: its summary inside the cached system prompt, and only the last turns of the chat', async () => {
+Deno.test('the reply works from the case: its summary inside the cached system prompt, AND the whole chat (up to the cap), as the founder asked on 1 Dec 2026', async () => {
   const conversation = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'seat' as const : 'customer' as const, text: 'turn ' + i }));
   const seen: { system: string; o: Record<string, unknown> }[] = [];
   const d = {
@@ -147,7 +147,7 @@ Deno.test('the reply works from the case: its summary inside the cached system p
   await aiReply(d, { seat: 'customer_support', channel: 'WhatsApp', audience: 'customer', lang: 'en', message: 'any news?', conversation,
     caseMemory: { ref: 'QD-C1001', summaryText: windows.summary_text! } } as never);
   assert(seen[0].system.includes(caseBlock({ ref: 'QD-C1001', summaryText: windows.summary_text! })), 'the case block is in the system prompt');
-  assertEquals((seen[0].o.history as unknown[]).length, CASE_TURNS, 'the last turns only, not all 20');
+  assertEquals((seen[0].o.history as unknown[]).length, 20, 'all 20 turns ride beside the summary, not just the last few');
   seen.length = 0;
   await aiReply(d, { seat: 'customer_support', channel: 'WhatsApp', audience: 'customer', lang: 'en', message: 'any news?', conversation } as never);
   assertEquals((seen[0].o.history as unknown[]).length, 20, 'no case summary: the whole conversation, as before');

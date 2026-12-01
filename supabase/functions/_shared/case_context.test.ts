@@ -2,7 +2,7 @@
 // Each test fails if the behaviour it names is removed from _shared/case_context.ts.
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { CASE_READ_MS, hasIdentity, loadCaseContext, recordCaseExchange } from './case_context.ts';
-import { CASE_TURNS, type OpenCase } from './support_case_memory.ts';
+import { type OpenCase } from './support_case_memory.ts';
 import type { LlmReply, ThinkDeps } from './think.ts';
 
 const windows: OpenCase = { case_ref: 'QD-C1001', title: 'Windows quote', summary_text: 'ASKED: a quote for 14 aluminium windows\nWE PROMISED:\n- send the quotes as they arrive', summary_version: 3 };
@@ -50,7 +50,7 @@ Deno.test('the widget (signed-in customer): the person is resolved by id and e-m
   assertEquals(a.rpcs().map((c) => c.fn).sort(), ['fn_escalation_case_facts', 'fn_support_open_cases'], 'two reads side by side before the reply, no route, no model');
   assertEquals(k.memory?.ref, 'QD-C1001');
   assert(k.withCase && k.sys.startsWith('SYS\n\nTHIS CASE (QD-C1001)') && k.sys.includes('send the quotes as they arrive'), 'the summary rides in sys');
-  assertEquals(k.past, history.slice(-CASE_TURNS), 'only the last turns, verbatim');
+  assertEquals(k.past, history.slice(-100), 'the whole conversation up to the 100-message cap, verbatim, beside the summary');
   assertEquals(k.reply.caseMemory?.ref, 'QD-C1001');
   assertEquals(k.context.case?.case_ref, 'QD-C1001');
   await recordCaseExchange(a.d, k, { theirMessage: 'any news on QD-C1001?', ourReply: 'Two quotes are in.' });

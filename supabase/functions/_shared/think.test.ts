@@ -468,7 +468,7 @@ Deno.test('one WhatsApp call reads intent, person and menu; an unknown id comes 
   assertEquals(calls.length, 1);                               // no planner, one call for all three
   // corrected 12 Nov 2026 (ledger 1642): it decides, and it runs inside the WhatsApp reply's 20 s clock, so it asks the highest
   // effort measured inside that clock, medium (effort_policy.ts SURFACES clock; high ran past it 3 of 8 times)
-  assertEquals(calls[0].o.effort, 'medium');
+  assertEquals(calls[0].o.effort, 'high');   // ledger 1747: was medium at its clock (high ran past it 3 of 8 times, 12 Nov 2026)
   assert(calls[0].system.includes('"needs_a_person"') && calls[0].system.includes('"menu_meaning"'));
   assert(calls[0].system.includes('is NEVER this'));           // off_topic carries its precise meaning, not the bare label
 });

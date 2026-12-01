@@ -2548,3 +2548,4 @@ scripts/sql/the_founder_has_a_tracked_link_for_each_supplier_he_knows.sql
 # 23 Nov 2026 09:49 UTC (ceo): applied after #2085 (ledger 1705); PROBE OK. Its probe runs locally only (it calls fn_ceo_directive_run).
 scripts/sql/a_seat_kpi_behind_its_target_becomes_a_ceo_decision_and_an_order.sql
 scripts/sql/the_matrix_is_sonnet_for_chats_opus_for_the_weekly_plan_and_haiku_for_the_rest.sql
+scripts/sql/the_openrouter_watchers_are_stopped_because_the_account_is_cancelled.sql

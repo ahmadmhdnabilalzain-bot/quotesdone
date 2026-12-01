@@ -107,7 +107,7 @@ export async function loadCaseContext<T>(deps: ThinkDeps, o: CaseRead<T>): Promi
   return {
     memory, seat: o.seat, withCase, standing,
     sys: withStanding(sys + (sys ? '\n\n' : '') + caseBlock(memory), standing),
-    past: (o.past ?? []).slice(-CASE_TURNS),
+    past: (o.past ?? []).slice(-MESSAGE_CAP),   // the whole conversation up to the cap, beside the summary (support_case_memory.ts REPLY_TURNS)
     reply: { caseMemory: memory },
     context: { case: { case_ref: memory.ref, summary: memory.summaryText } },
     after,
