@@ -578,7 +578,9 @@ Deno.test('763/4 the reply is honest about timing, and the alert is actionable',
 
 Deno.test('763/5 wa_inbound asks the FAQ with the gte-small embedding, never text alone', async () => {
   const src = functionSource('wa_inbound');
-  assert(src.includes("new (globalThis as any).Supabase.ai.Session('gte-small')"));
+  // 1 Dec 2026 (ledger 1756): the gte-small session lives in _shared/gte_embed.ts, the one door the inference host cuts over at; wa_inbound
+  // asks it and builds no model session of its own.
+  assert(src.includes('embedLineText(text)') && !src.includes('Supabase.ai.Session'), 'wa_inbound builds its own model session, or no longer asks the shared embedder');
   assertMatch(src, /rpc\('fn_faq_answer', \{\s*p_text: q, p_min_rank: 0\.15, p_embedding: await embedQuestion\(q\), p_min_similarity: FAQ_MIN_SIMILARITY/);
   assert(!/rpc\('fn_faq_answer', \{ p_text: [^}]*\}\)/.test(src), 'a text-only FAQ call is back');
 });
