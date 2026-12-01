@@ -116,3 +116,11 @@ Deno.test('what they said is shown back in their language; a supplier is always 
   assert(heardReceipt('أبغى مظلة', 'supplier').startsWith('I heard: "أبغى مظلة"'));
   assert(heardReceipt('I need a quote', 'visitor').includes('type the correction'));
 });
+
+Deno.test('whisper.cpp silence markers are silence, and a long timeout is allowed for a CPU host', async () => {
+  for (const t of ['[BLANK_AUDIO]', ' [BLANK_AUDIO]', '[silence]', '[MUSIC]']) assert(isStockLine(t), t);
+  assert(!isStockLine('I need a [BLANK_AUDIO] quote'), 'a marker inside real words is not silence');
+  const c = await sttConfig(async (k) => (k === 'voice_transcription_timeout_ms' ? '150000' : ''));
+  assertEquals(c.timeoutMs, 150_000);
+});
+

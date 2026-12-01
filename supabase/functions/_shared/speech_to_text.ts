@@ -83,7 +83,7 @@ export async function sttConfig(sec: (k: string) => Promise<string | null | unde
   return {
     provider, maxSeconds: num(ms, STT_DEFAULTS.maxSeconds, 5, 600), maxBytes: STT_DEFAULTS.maxBytes,
     dailyCap: num(dc, STT_DEFAULTS.dailyCap, 0, 100_000), perSenderDaily: num(ps, STT_DEFAULTS.perSenderDaily, 0, 1000),
-    timeoutMs: num(to, STT_DEFAULTS.timeoutMs, 3000, 60_000),
+    timeoutMs: num(to, STT_DEFAULTS.timeoutMs, 3000, 180_000),   // 180 s: whisper large-v3-turbo on CPU takes ~131 s for a two-minute note (docs/runbooks/inference-host.md)
     hfModel: /^[\w.-]+\/[\w.-]+$/.test(model || '') ? model! : STT_DEFAULTS.hfModel,
     hostModel: /^[\w./:-]{1,120}$/.test(hostModel || '') ? hostModel! : STT_DEFAULTS.hostModel,
   };
@@ -120,7 +120,7 @@ export function audioSeconds(b: Uint8Array): number | null {
 
 // WHISPER WRITES WORDS INTO SILENCE. On silence, noise or music it is known to return stock subtitle lines ("Thank you for
 // watching", the Arabic "please subscribe" lines, a lone "you"). A transcript that is only such a line is no speech.
-const STOCK_LINES = [/^(thank(s| you)( so much)?( for watching)?[.!]*|you[.!]*|bye[.!]*|\.+|music|\[music\]|\(music\))$/i,
+const STOCK_LINES = [/^(thank(s| you)( so much)?( for watching)?[.!]*|you[.!]*|bye[.!]*|\.+|music|\[music\]|\(music\)|\[blank_audio\]|\[silence\]|\[inaudible\])$/i,
   /^(شكرا|شكرًا|شكراً)( لكم)?( (على |علي )?(للمشاهدة|المشاهدة))?[.!]*$/, /^(اشتركوا|اشترك) (في|فى) القناة[.!]*$/, /^ترجمة نانسي قنقر$/];
 export function isStockLine(text: string): boolean {
   const t = text.trim().replace(/\s+/g, ' ');

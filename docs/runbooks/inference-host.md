@@ -15,8 +15,8 @@ One small HTTPS service, outside the edge runtime, now serves both.
 
 | Piece | What | Licence (read from the project's own LICENSE file) | Where in the repo |
 |---|---|---|---|
-| Embeddings | `Supabase/gte-small` (space `gte`) and `Quotesdone/multilingual-e5-small-ar-en` at the pinned revision (space `ml`), through transformers.js on onnxruntime-node | see the licence table below | `services/inference/embed_server.mjs`, `Dockerfile` |
-| Speech to text | an OpenAI-compatible `POST /v1/audio/transcriptions` server running Whisper | see the licence table below | filled in below |
+| Embeddings | `Supabase/gte-small` (space `gte`, fp32) and `Quotesdone/multilingual-e5-small-ar-en` at the pinned revision (space `ml`, q8), through transformers.js on onnxruntime-node | transformers.js Apache-2.0; gte-small MIT; multilingual-e5-small MIT (its card) | `services/inference/embed_server.mjs`, `Dockerfile` |
+| Speech to text | whisper.cpp `whisper-server` (pinned commit) with `ggml-large-v3-turbo-q5_0` and the Silero VAD, behind nginx that checks the bearer token | whisper.cpp MIT; Whisper large-v3-turbo MIT; Silero VAD MIT (each read from the repo's LICENSE file or model card, 1 Dec 2026) | `services/inference/speech/` |
 
 ## How the edge reaches it
 
@@ -54,6 +54,35 @@ host directly (one hop, no `embed_ml` in between) and a host that does not answe
    receives both vectors from the next `embed_ml` tick.
 5. After a clean day delete the built-in path (`gte_embed.ts` `builtIn`, the in-process transformers.js import in `ml_embed.ts`).
 
-## What is not measured
+## Measured on 1 Dec 2026 (and what that means)
 
-Filled in with the measurements.
+### Embeddings: do the stored vectors still match?
+Node transformers.js against 278 stored gte rows and 572 stored ml rows (read-only, from production).
+
+| Space | Result | Consequence |
+|---|---|---|
+| gte, fp32, explicit 512-token cut | cosine 1.00000 on 276 of 278 rows (the other two are company_faq rows edited after their vector was made) | no re-embed |
+| gte, the library's own cut | 36 rows at 0.990-0.999: it cuts a text over 512 tokens as [CLS] + 511 tokens, Supabase cut [CLS] + 510 + [SEP] | `embed_server.mjs` cuts explicitly |
+| gte, q8 | mean 0.9978, min 0.9874, not one row at 1.000 | never use q8 for gte |
+| ml, q8 | mean 0.9975, min 0.9928, not one row at 1.000; the same text embedded alone or in a batch differs by the same amount (0.997), so it is the model's own noise, not the host | no re-embed; 64 of 64 stored vectors found their own recomputed vector as nearest neighbour (0.9976 against 0.888 for the best other row) |
+
+Not measured: `kb_chunks.embedding_gte` and `llm_cache.embedding_gte` (their text builder was not found), the edge runtime's own ml vector for the same single text (it cannot run here), and Gulf-Arabic recall.
+Warm cost per text on 4 vCPU: gte fp32 78 ms median (35 ms short, 194 ms at 1,000+ characters), ml q8 46 ms; peak memory 431 MB (gte) and 448 MB (ml); a batch of 16 ml texts reached 1.3 GB, so size the host at 2 GB or more. Cold start with the model on disk: 0.7 s.
+
+### Speech: the only model whose Arabic is usable is the slow one
+Real Arabic speech (Google FLEURS `ar_eg`, 12 clips, 141 s, Egyptian dialect, CC-BY; not Gulf), each clip sent as 16 kbit/s ogg/opus:
+
+| Model | Word error | Time for the 12 clips (4 vCPU) |
+|---|---|---|
+| base | 49.6% | 19 s |
+| small | 30.7% | 59-70 s |
+| large-v3-turbo q5_0 | 8.2% (7.0% with VAD and `-sns`) | 278 s |
+
+A 120 s note took 131 s on turbo (4 vCPU), about 20-25 s for any note up to 30 s. **The caller's old 25 s timeout cannot be met on a CPU host with the accurate model.** The configuration allows up to 180 s now (`voice_transcription_timeout_ms`), and WhatsApp work already runs behind the request (`waitUntil`), so a note up to 30 s is heard in about 25 s and a two-minute note in about two minutes. A GPU host would make it near real time; no GPU was measured.
+Requests: the server needs `--convert` (ffmpeg) to take ogg/opus, webm and m4a (without it only WAV); start it with `-l auto` (its default language is English, and Arabic sent with no language came back as an English YouTube phrase); one request runs at a time. Corrupt input is HTTP 500 with `FFmpeg conversion failed.`, never retried by the caller. Silence and noise with the VAD give empty text; without it the model invents words, so the VAD stays on and the caller also treats `[BLANK_AUDIO]` as silence.
+
+### Not measured
+Gulf-dialect WhatsApp audio (collect 20-30 real notes with human transcripts before relying on it), a GPU, more than 4 vCPU, concurrent load, the Docker image build (no Docker daemon in the session: the pieces were tested separately), and the Apache-2.0 notice duties if the small or large-v3 weights are ever used instead of turbo (turbo is MIT).
+
+## The decision this needs from the founder
+One host, paid by him, running two containers (`services/inference/Dockerfile` for embeddings, `services/inference/speech/Dockerfile` for Whisper). Embeddings alone need about 2 GB and any 2 vCPU. Voice with the accurate model needs 4-8 vCPU and is slow, or a GPU. The cheapest honest start: embeddings first (they carry the 7 Dec deadline), voice on the same box with the long timeout, then measure real notes.
