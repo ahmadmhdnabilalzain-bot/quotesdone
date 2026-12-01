@@ -1,6 +1,6 @@
 ---
 name: ci-runs-locally-ubicloud-stopped
-description: "IN FORCE AGAIN 10 Nov 2026 (ledger 1564): GitHub Actions budget spent, every workflow manual-only, the Claude session runs the gate, applies and deploys. History: founder 26 Oct 2026 (ledger 1279): Ubicloud is stopped; no paid CI, GitHub Actions included, until the bugs are cleared; the Claude session runs the checks and actions itself. Supersedes ci-runs-on-ubicloud (ledger 1135)."
+description: "SUPERSEDED 1 Dec 2026 (ledger 1758: GitHub Actions is ON, nothing manual, GitHub-hosted runners only, the Claude cloud routines retired). HISTORY: 10 Nov 2026 (ledger 1564): GitHub Actions budget spent, every workflow manual-only, the Claude session runs the gate, applies and deploys. Before that: founder 26 Oct 2026 (ledger 1279): Ubicloud is stopped; no paid CI, GitHub Actions included, until the bugs are cleared; the Claude session runs the checks and actions itself. Supersedes ci-runs-on-ubicloud (ledger 1135)."
 metadata:
   type: feedback
   modified: 2026-10-26

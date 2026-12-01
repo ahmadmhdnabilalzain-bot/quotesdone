@@ -10,12 +10,10 @@ name: Daily mystery shopper (ZZ DEMO)
 # Uses the repository secret SUPABASE_ACCESS_TOKEN, as nightly-journey.yml does. If it is missing the job skips with a
 # notice and the heartbeat duty reports the silence itself.
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
-    # - cron: '30 4 * * *'   # 08:30 Dubai, clear of the 02:00 nightly journey
+  schedule:
+    - cron: '30 4 * * *'   # 08:30 Dubai, clear of the 02:00 nightly journey
   workflow_dispatch: {}
 
 concurrency:

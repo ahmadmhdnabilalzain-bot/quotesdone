@@ -1,7 +1,7 @@
-// THE SCHEDULES MOVED OFF GITHUB STAY ON PG_CRON, AND NO WORKFLOW STARTS ITSELF (it_engineer, 26 Oct 2026).
-// Founder, 26 Oct 2026: Ubicloud stopped, no paid CI (GitHub-hosted minutes included) until the bugs clear.
-// Fails if: a workflow regains an automatic trigger without the founder note being removed with it (a run would
-// queue on a stopped runner or bill minutes), a workflow loses workflow_dispatch (it could not be run by hand), the
+// THE SCHEDULES MOVED OFF GITHUB STAY ON PG_CRON, AND EVERY AUTOMATIC WORKFLOW STARTS ITSELF (it_engineer, 26 Oct 2026; reversed 1 Dec 2026, ledger 1758).
+// Founder, 26 Oct 2026: Ubicloud stopped; 1 Dec 2026 (ledger 1758): GitHub Actions on, GitHub-hosted runners only.
+// Fails if: a workflow loses its founder note, an automatic workflow has no automatic trigger, a workflow loses
+// workflow_dispatch (it could not be run by hand), the
 // pg_cron file stops scheduling the two moved jobs, or production lacks them once the file is applied.
 //   node --test scripts/checks/the_schedules_moved_off_github_stay_on_pg_cron.test.mjs
 import { test } from 'node:test';
@@ -10,11 +10,15 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
-// 10 Nov 2026 (ledger 1564, superseding 1410): the founder's GitHub Actions budget is spent; no workflow may start itself.
-// The note is now REQUIRED on every workflow, not only honoured where present: a new workflow file that arrives with a
-// push or pull_request trigger fails here. The Claude session runs the gate, the applies and the deploys
-// (docs/runbooks/release-without-ci.md). Lift it only by the founder's word: change this line and the notes together.
-const NOTE = '# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys';
+// 1 Dec 2026 (ledger 1758, superseding 1564 and 1757): "github actions ... nothing should be manual". GitHub Actions is ON. Every workflow
+// carries the note below directly above `on:`, and every workflow that is not on-demand by design has an automatic trigger: a
+// schedule, a push, a pull request, a workflow_run, a check_suite or a status. Before ledger 1564 these were all automatic; the
+// session-run stand-ins (Claude cloud routines, the release by hand) are retired with this change. The ON_DEMAND set below is the
+// workflows that never had an automatic trigger because a person (or the release train) starts them on purpose.
+const NOTE = '# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)';
+const ON_DEMAND = new Set(['apply-sql.yml', 'conversation-continuity.yml', 'conversation-quality.yml', 'document-reading-qualification.yml',
+  'supplier-document-walk.yml', 'wa-exchange-real.yml']);
+const AUTOMATIC = ['schedule', 'push', 'pull_request', 'workflow_run', 'check_suite', 'status'];
 const FILE = 'scripts/sql/the_github_schedules_that_can_move_run_on_pg_cron_while_actions_are_off.sql';
 const JOBS = ['dropbox_backup_second_scheduler', 'kb_embed_daily'];
 // 3 Nov 2026: kb_embed_daily was replaced in production by 'kb_embed' every 10 minutes (pg_net keeps answers 6 hours, so a
@@ -31,14 +35,15 @@ const onBlock = (src) => {
   return { before: lines[at - 1], keys: out.map((l) => l.match(/^ {2}([a-z_]+):/)?.[1]).filter(Boolean) };
 };
 
-test('every workflow starts only by hand: the founder note (ledger 1564) stands above its triggers', () => {
+test('GitHub Actions is on: the founder note (ledger 1758) stands above every on:, and nothing automatic is left manual-only', () => {
   const files = readdirSync(WF).filter((f) => f.endsWith('.yml'));
   assert.ok(files.length > 0);
   for (const f of files) {
     const { before, keys } = onBlock(readFileSync(join(WF, f), 'utf8'));
     assert.ok(keys.includes('workflow_dispatch'), `${f}: no workflow_dispatch, so nobody can run it by hand`);
-    assert.equal(before, NOTE, `${f}: the founder's note (ledger 1564) is not directly above on:`);
-    assert.deepEqual(keys, ['workflow_dispatch'], `${f}: an automatic trigger is live while GitHub Actions is off (ledger 1564)`);
+    assert.equal(before, NOTE, `${f}: the founder's note (ledger 1758) is not directly above on:`);
+    if (ON_DEMAND.has(f)) assert.deepEqual(keys.filter((k) => AUTOMATIC.includes(k)), [], `${f}: on-demand by design, yet it starts itself`);
+    else assert.ok(keys.some((k) => AUTOMATIC.includes(k)), `${f}: manual-only while GitHub Actions is on (ledger 1758); give it its trigger or list it as on-demand`);
   }
 });
 

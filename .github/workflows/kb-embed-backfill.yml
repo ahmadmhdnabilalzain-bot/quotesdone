@@ -24,14 +24,12 @@
 
 name: kb embedding backfill
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
+  schedule:
     # 02:20 UTC = 06:20 Dubai, before the working day, so the embedder is not competing with
     # customer traffic on the same edge functions.
-    # - cron: '20 2 * * *'
+    - cron: '20 2 * * *'
   workflow_dispatch:
     inputs:
       minutes:

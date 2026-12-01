@@ -16,12 +16,11 @@ name: CAD read worker
 # page. With it off (schedules live on pg_cron since 26 Oct) that case is NOT seen: a dispatch answered 204 whose run
 # never starts, with no page polling, raises nothing until someone reads cad_read_jobs.
 
-# founder 26 Oct (ledger 1279) switched every automatic trigger off; founder 28 Oct (ledger 1410): "activate github actions",
-# on GitHub-hosted runners. push / pull_request / workflow_run are back; schedules stay on pg_cron (moved 26 Oct, no double run).
-# founder 10 Nov (ledger 1564): GitHub Actions off, its budget is spent; a Claude session runs checks, applies and deploys
+# founder 1 Dec (ledger 1758): GitHub Actions is ON; no workflow is manual-only unless it is on-demand by design (see the check)
 on:
-  # schedule:
-    # - cron: '17 */6 * * *'
+  schedule:
+    # HOURLY since 17 Nov 2026 (PR #2042): the worker also finishes drawing pages a customer's request could not verify in time
+    - cron: '18 * * * *'
   workflow_dispatch: {}
 
 concurrency:

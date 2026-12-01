@@ -64,12 +64,12 @@ test('IT-C15: the workflow audit catches each rule on a planted workflow and pas
     '    steps:', '      - uses: actions/checkout@v4', '      - run: echo ${{ secrets.TOKEN }}'].join('\n'));
   assert.deepEqual(bad.map((v) => v.rule).sort(), ['runner', 'secret_in_log', 'unpinned_action', 'write_all']);
   const good = auditWorkflow('good.yml', ['on: push', 'permissions:', '  contents: read', 'jobs:', '  a:',
-    "    runs-on: ${{ vars.RUNNER || 'ubicloud-standard-2' }}", '    steps:',
+    "    runs-on: ubuntu-latest", '    steps:',
     '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', '      - uses: ./local-action'].join('\n'));
   assert.deepEqual(good, []);
-  // the slowest CI jobs run on ubicloud-standard-8 since #1293; a bare Ubicloud label without vars.RUNNER is still caught
+  // ledger 1758 (1 Dec 2026): GitHub-hosted only. Ubicloud (bare or behind vars.RUNNER), Namespace and any other runner are all caught
   assert.deepEqual(auditWorkflow('sizes.yml', ['permissions:', '  contents: read', 'jobs:', '  a:', "    runs-on: ${{ vars.RUNNER || 'ubicloud-standard-8' }}",
-    '  b:', '    runs-on: ubicloud-standard-2'].join('\n')).map((v) => [v.rule, v.lines]), [['runner', [7]]]);
+    '  b:', '    runs-on: ubicloud-standard-2', '  c:', '    runs-on: namespace-profile-default'].join('\n')).map((v) => [v.rule, v.lines]), [['runner', [5, 7, 9]]]);
 
   // ledger 1410: ubuntu-latest is the house runner now and must not be reported
   assert.deepEqual(auditWorkflow('house.yml', ['permissions:', '  contents: read', 'jobs:', '  a:', '    runs-on: ubuntu-latest'].join('\n')), []);

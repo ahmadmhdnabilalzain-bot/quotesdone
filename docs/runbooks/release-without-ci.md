@@ -2,7 +2,14 @@
 
 Seat: it_engineer. Written 26 Oct 2026; scheduled jobs moved to Claude cloud routines 27 Oct 2026.
 
-**IN FORCE AGAIN from 10 Nov 2026 (founder_instruction 1564).** The founder's GitHub Actions budget (USD 200) is
+**SUPERSEDED 1 Dec 2026 (founder_instruction 1758): "github actions for me. so nothing should be manual. and anything including a service like
+namespace or such stuff which was handling actions should be replaced with github actions".** GitHub Actions is ON: every workflow that
+was automatic before 26 Oct has its trigger back, all jobs run on GitHub's own `ubuntu-latest`, and the Claude cloud routines that stood in
+for Actions (daily jobs, weekly jobs, the hourly CAD worker) are disabled so nothing runs twice. Paid-model jobs keep the cadence of rulings
+1595 and 1619 (journey and seat exam weekly). The text below is what a session did while Actions was off; read it for what to do when a run
+is missing or Actions is out of minutes, not as the current rule.
+
+**HISTORY: IN FORCE from 10 Nov 2026 to 1 Dec 2026 (founder_instruction 1564).** The founder's GitHub Actions budget (USD 200) is
 spent: *"find a way to solve all these issues without GitHub ... Use the Claude processor itself."* Every workflow
 is manual-only again, under `# founder 10 Nov (ledger 1564): ...` above its `on:`, and
 `scripts/checks/the_schedules_moved_off_github_stay_on_pg_cron.test.mjs` requires that on every workflow. Everything
