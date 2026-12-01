@@ -32,6 +32,7 @@ jobs:
         timeout-minutes: 8
       # the rolled-back probes below run on a local Postgres 16 built from the schema mirror, never on production (docs/runbooks/local-database.md)
       - run: |
+          bash scripts/ci/install_postgres16.sh
           node scripts/db/local_pg16.mjs start
           echo "QD_LOCAL_DB_URL=$(node scripts/db/local_pg16.mjs url)" >> "$GITHUB_ENV"
         timeout-minutes: 10

@@ -84,10 +84,11 @@ jobs:
       # No npm install: every check here uses fetch and node:fs only.
       # THE LOCAL DATABASE THE REHEARSALS RUN ON (it_engineer, 1 Dec 2026). Since 13 Nov a rolled-back rehearsal runs on a local Postgres 16
       # built from the schema mirror, never on production (docs/runbooks/local-database.md; rehearsals on production held live requests).
-      # The runner ships Postgres 16; no Docker, no extension, no row data, nothing in it can reach a person. The workflow was last run
+      # The Ubuntu 26.04 runner has no Postgres 16, so scripts/ci/install_postgres16.sh adds it; no Docker, no extension, no row data, nothing in it can reach a person. The workflow was last run
       # before that rule, so it never started one.
       - name: Start the local database for rehearsals
         run: |
+          bash scripts/ci/install_postgres16.sh
           node scripts/db/local_pg16.mjs start
           echo "QD_LOCAL_DB_URL=$(node scripts/db/local_pg16.mjs url)" >> "$GITHUB_ENV"
       - name: A forwarded receipt is booked or owned by finance, never waiting on the founder
