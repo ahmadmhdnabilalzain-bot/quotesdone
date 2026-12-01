@@ -28,7 +28,7 @@ Chat memory carries up to 100 turns (`REPLY_TURNS`); caching measured 97-99% on 
 - The key reached the database as `ultra-api-key` and was renamed to `anthropic_api_key`. After a founder pastes a secret, read back the key
   name and length (never the value) before building on it.
 - Live proof with no secret shown: `select net.http_post(... '__secret' from app_secrets key cred_fn_site_assistant ...)`, then read `net._http_response`.
-- The check `every_model_class_is_on_the_founders_matrix` cannot reach a verdict on the local build (other held files need tables the local schema lacks).
+- The check `every_model_class_is_on_the_founders_matrix` does reach a verdict locally once the seed script copies `llm_failure_class` and the test skips pending notes that start "A PROBE" (fixed 1 Dec on the Actions branch; 14 pass).
 - Anthropic `input_tokens` EXCLUDES cached tokens; our ledger's `prompt_tokens` includes them. Haiku 5.5 costs USD 0.10/0.50 per Mtok up to a 100K prompt
   and 5x beyond; `model_rate` has one price per model, so a longer prompt is under-priced in the ledger.
 
