@@ -36,5 +36,5 @@ jobs:
           git config user.email "286641016+ahmadmhdnabilalzain-bot@users.noreply.github.com"
           git commit -m "it_engineer: regenerate the schema mirror from production"
           # the branch may have moved while this job ran (a push right behind the one that started it was rejected on 1 Dec 2026)
-          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
