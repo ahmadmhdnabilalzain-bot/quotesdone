@@ -68,6 +68,8 @@ jobs:
   # 9 SEP 2026 — the component registry itself is gone, dropped with Phases A-D. Both the mirror
   # and the production check that replaced it are retired; there is no component registry left to
   # own anything.
+  # EVERY STEP RUNS EVEN IF AN EARLIER ONE FAILED (`!cancelled()`, 1 Dec 2026): a job stops at its first red step by default, which hid every step
+  # after it, so each fix revealed the next one run later. The job still fails when any step fails; one run now lists all of them.
   parity:
     name: the database is running what this repository says
     runs-on: ubuntu-latest
