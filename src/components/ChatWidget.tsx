@@ -184,9 +184,9 @@ export function ChatWidget() {
     maxWidth: '86%', padding: '9px 12px', borderRadius: 12, fontSize: 14, lineHeight: 1.55,
     whiteSpace: 'pre-wrap' as const, unicodeBidi: 'plaintext' as any, textAlign: 'start' as any, wordBreak: 'break-word' as const,
     alignSelf: role === 'user' ? 'flex-end' : 'flex-start',
-    background: role === 'user' ? 'linear-gradient(135deg,#f4f6f8,#c5ccd4)' : 'rgba(255,255,255,.06)',
-    color: role === 'user' ? '#10151c' : '#EAF4F2',
-    border: role === 'user' ? '0' : '1px solid rgba(255,255,255,.10)'
+    background: role === 'user' ? '#10151c' : '#ffffff',
+    color: role === 'user' ? '#f4f6f8' : '#10151c',
+    border: role === 'user' ? '0' : '1px solid rgba(16,21,28,.12)'
   });
 
   return (
@@ -195,16 +195,16 @@ export function ChatWidget() {
         <div role="dialog" aria-label={t.title}
           style={{ width: 'min(370px, calc(100vw - 36px))', height: 'min(520px, calc(100vh - 120px))',
             display: 'flex', flexDirection: 'column', marginBottom: 12, overflow: 'hidden',
-            background: 'rgba(5,18,26,.98)', border: '1px solid rgba(255,255,255,.14)', borderRadius: 16,
-            boxShadow: '0 30px 70px -30px rgba(0,0,0,.85)', backdropFilter: 'blur(10px)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 15px', background: '#10151c', borderBottom: '1px solid rgba(255,255,255,.10)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: 999, background: '#f4f6f8', flex: '0 0 auto' }} />
+            background: '#f4f6f8', border: '1px solid rgba(16,21,28,.18)', borderRadius: 16,
+            boxShadow: '0 24px 60px -30px rgba(16,21,28,.3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 15px', background: '#f4f6f8', borderBottom: '1px solid rgba(16,21,28,.12)' }}>
+            <span style={{ width: 8, height: 8, borderRadius: 999, background: '#10151c', flex: '0 0 auto' }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 14, color: '#fff' }}>{t.title}</div>
-              <div style={{ fontSize: 11, color: '#9DB2B2' }}>{t.sub}</div>
+              <div style={{ fontWeight: 800, fontSize: 14, color: '#10151c' }}>{t.title}</div>
+              <div style={{ fontSize: 11, color: '#4a5563' }}>{t.sub}</div>
             </div>
             <button onClick={() => setOpen(false)} aria-label={t.close}
-              style={{ marginInlineStart: 'auto', background: 'transparent', border: 0, color: '#9DB2B2', fontSize: 22, lineHeight: 1, cursor: 'pointer', padding: '0 4px' }}>&times;</button>
+              style={{ marginInlineStart: 'auto', background: 'transparent', border: 0, color: '#4a5563', fontSize: 22, lineHeight: 1, cursor: 'pointer', padding: '0 4px' }}>&times;</button>
           </div>
           <div ref={boxRef} style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 9 }}>
             {msgs.map((m, i) => (
@@ -212,7 +212,7 @@ export function ChatWidget() {
                 {m.content && <div dir="auto" style={bubble(m.role)} dangerouslySetInnerHTML={{ __html: render(m.content) }} />}
                 {m.signup && /^\/[a-z/]*$/.test(m.signup.url) && (
                   <a href={m.signup.url} dir="auto"
-                    style={{ alignSelf: 'flex-start', background: 'linear-gradient(135deg,#f4f6f8,#f4f6f8)', color: '#10151c', fontWeight: 800,
+                    style={{ alignSelf: 'flex-start', background: '#10151c', color: '#f4f6f8', fontWeight: 800,
                       fontSize: 13.5, borderRadius: 10, padding: '8px 14px', textDecoration: 'none' }}>{m.signup.label}</a>
                 )}
               </div>
@@ -221,7 +221,7 @@ export function ChatWidget() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {t.chips.map((c) => (
                   <button key={c} type="button" dir="auto" onClick={() => send(c)}
-                    style={{ background: 'rgba(244,246,248,.08)', border: '1px solid rgba(244,246,248,.35)', color: '#ffffff',
+                    style={{ background: '#ffffff', border: '1px solid rgba(16,21,28,.34)', color: '#10151c',
                       borderRadius: 999, padding: '6px 11px', fontSize: 12.5, cursor: 'pointer', textAlign: 'start' }}>
                     {c}
                   </button>
@@ -230,17 +230,17 @@ export function ChatWidget() {
             )}
             {busy && msgs[msgs.length - 1]?.role === 'user' && <div dir="auto" style={{ ...bubble('assistant'), opacity: .7, fontStyle: 'italic' }}>{status || t.thinking}</div>}
           </div>
-          <div style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid rgba(255,255,255,.10)' }}>
+          <div style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid rgba(16,21,28,.12)' }}>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
             <button type="button" onClick={() => fileRef.current?.click()} aria-label={t.photoAdd} title={photo ? t.photoOn : t.photoAdd} disabled={busy}
-              style={{ background: photo ? 'rgba(244,246,248,.25)' : 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.14)', color: '#EAF4F2',
+              style={{ background: photo ? '#e6eaee' : '#ffffff', border: '1px solid rgba(16,21,28,.18)', color: '#10151c',
                 borderRadius: 10, padding: '0 10px', fontSize: 12.5, cursor: busy ? 'default' : 'pointer' }}>{photo ? t.photoOn : t.photo}</button>
             <input ref={inpRef} dir="auto" value={val} onChange={(e) => setVal(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder={t.ph} aria-label={t.ph}
-              style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.14)',
-                color: '#EAF4F2', borderRadius: 10, padding: '10px 12px', font: 'inherit', fontSize: 14, textAlign: 'start' }} />
+              style={{ flex: 1, minWidth: 0, background: '#ffffff', border: '1px solid rgba(16,21,28,.18)',
+                color: '#10151c', borderRadius: 10, padding: '10px 12px', font: 'inherit', fontSize: 14, textAlign: 'start' }} />
             <button onClick={() => send()} disabled={busy}
-              style={{ background: 'linear-gradient(135deg,#f4f6f8,#c5ccd4)', color: '#10151c', border: 0, borderRadius: 10,
+              style={{ background: '#10151c', color: '#f4f6f8', border: 0, borderRadius: 10,
                 padding: '0 15px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', opacity: busy ? .6 : 1 }}>{t.send}</button>
           </div>
         </div>
@@ -248,8 +248,8 @@ export function ChatWidget() {
       <button onClick={() => setOpen(!open)} aria-label={open ? t.close : t.open} hidden={!shown && !open}
         style={{ width: 54, height: 54, borderRadius: 999, border: 0, cursor: 'pointer',
           marginInlineStart: rtl ? 0 : 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'linear-gradient(135deg,#f4f6f8,#f4f6f8)', boxShadow: '0 14px 34px -12px rgba(244,246,248,.75)' }}>
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#10151c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          background: '#10151c', boxShadow: '0 14px 34px -14px rgba(16,21,28,.45)' }}>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f4f6f8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           {open ? <path d="M18 6 L6 18 M6 6 l12 12" />
                 : <path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7A8.38 8.38 0 0 1 4 11.5 8.5 8.5 0 0 1 21 11.5z" />}
         </svg>
