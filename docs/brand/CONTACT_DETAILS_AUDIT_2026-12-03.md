@@ -235,3 +235,10 @@ Not run: no SQL was run against any database from this session.
 - Legal reissue database script: written, not run (see section 12). Needs the confirmations listed there.
 - Stored knowledge rows and the knowledge routines: unchanged (section 10 and 11 of this audit).
 - Nothing has been applied to any database.
+
+
+## 14. Lead's review of 2d71205 (3 Dec 2026)
+- Supplier carry corrected to 'v17,v18' (today v17 acceptances stand; they must stand under v19 too). Customer carry stays 'v11' (under the strict rule today only v11 is current).
+- Person-facing management addresses changed to info@: create_company, claim_lookup, duplicate_company, sanctioned, licence_extract. Left: owner's rulings (doc_template, letterhead, brief, ai_reply, site_assistant, my_data_pdf) and internal fallbacks or evidence (resend_inbound, accountant, supplier_api profile, wa_templates_watch, marketing_social_comments, m365_reply_inbox, email_triage, inbox_placement, the request_fit report).
+- Archives: LegalDoc reads legal.json keys (terms-v11, supplier-agreement-v18), never the database slugs. No reader of the database archive rows by slug was found.
+- The new reissue check and the Deno carry test are in the commit; the Deno tests could not run here.
