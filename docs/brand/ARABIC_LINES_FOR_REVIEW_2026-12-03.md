@@ -74,3 +74,32 @@ Also changed in this round, **not flagged** by the check but part of the Arabic 
 - `src/components/portal/intelligence/SpendingIntelligence.tsx`: one Arabic line (`gap_total`, the total printed a second time under the quote-spread chart) was **removed** with the duplicated caption.
 
 Seen on `main` and left alone, for the reviewer's information: the buttons "Request again" (`اطلب مرة أخرى`) and the drop-zone `أرفق` are masculine imperatives in `portalText.ts`; the server-written alert prints the raw category code and the English emirate (`supabase/functions/customer_portal/index.ts:82-86`); chart captions join with English commas (`SpendingIntelligence.tsx`).
+
+---
+
+# Round 4: additions for the independent Arabic review
+
+Same rules as round 3: nothing here is recorded in the two lists; the owner does not review Arabic.
+
+**About page, founder paragraph (owner's decision of 3 December, ledger #176: the two unevidenced figures go, the sentences stay).** `src/content/marketing.json`, About, Arabic. Both lines are inside one `html` string, so the check does not flag them:
+
+| # | Arabic as it ships | English rendering | Before |
+|---|---|---|---|
+| 26 | `مرارًا وتكرارًا، خفض تكاليف المشاريع باستخدام رافعة واحدة: المنافسة الحقيقية.` | "Time and again, he cut project costs with one lever: real competition." | `… خفض تكاليف المشاريع بنسبة 12-20% باستخدام رافعة واحدة — المنافسة الحقيقية.` ("… by 12-20% with one lever — real competition."). The figure is removed and the dash becomes a colon, as in the English. |
+| 27 | `… موجهًا فرقًا كبيرة وميزانيات متعددة الأطراف.` | "… directing large teams and multi-stakeholder budgets." | `… موجهًا فرقًا من أكثر من 100 شخص وميزانيات متعددة الأطراف.` ("… directing teams of more than 100 people and …"). **Reviewer note:** the wording is the lead's exact text; `فرقًا كبيرة` pairs a tanwin noun with a feminine plural adjective, which a reviewer may want to write as `فرقًا كبيرةً`. |
+
+The English changes are in the same strings: "…he cut project costs with one lever: real competition." and "…directing large teams and multi-stakeholder budgets". A search of `src` and `messages` found no other place that repeats "12–20%" or "100+" about the founder.
+
+**`/brand` and `/ar/brand`: Arabic strings removed** with the design-system blocks (`src/app/[locale]/brand/page.tsx`, line numbers are those before the rewrite). Removal only; no new Arabic was written. `/ar/brand` now shows the plain English usage rules inside `lang="en" dir="ltr"`, which a reviewer may want to replace with Arabic.
+
+| Arabic removed | English meaning |
+|---|---|
+| `كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.` | "Every quote arrives sealed. Only the one you choose is ever opened." |
+| `بيانات نموذجية` | "Sample data" |
+| `الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.` | "Figures on this page are sample data for the design system, not measurements." |
+| `عرض كبير` / `عرض` / `عنوان 2` / `عنوان 3` / `مقدمة` / `نص` | type-scale specimen names: "Display" / "Offer" / "Heading 2" / "Heading 3" / "Intro" / "Text" |
+| `العربية · Readex Pro` | "Arabic · Readex Pro" |
+| `كل عرض مختوم.` | "Every quote is sealed." |
+| `صِف عملك مرة واحدة، ويقدّم الموردون المرخّصون عروضهم دون أن يعرفوا هويتك.` | "Describe your job once, and licensed suppliers quote without knowing who you are." |
+
+The one Arabic string the page keeps is the cover label `هوية QuotesDone` ("QuotesDone identity"), row 1 above.
