@@ -145,10 +145,10 @@ export function ldHtml(data: unknown): { __html: string } {
 
 const ORG_ID = `${SITE}/#organization`;
 const SOCIALS = [
-  'https://www.instagram.com/official.quotesdone/',
+  'https://www.instagram.com/quotesdone.technologies/',
   'https://www.linkedin.com/company/quotesdone',
-  'https://x.com/QuotesdoneUAE',
-  'https://www.facebook.com/quotesdone.UAE',
+  'https://x.com/QuotesdoneTech',
+  'https://www.facebook.com/quotesdone.technologies',
 ];
 
 /** Organization + WebSite, on every page from the locale layout. No SearchAction: the site has no
