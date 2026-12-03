@@ -111,7 +111,7 @@ function render(m: string, d: any, flash = '') {
   return page((flash ? `<div style="border:1px solid #10151c;border-radius:10px;padding:10px;margin-bottom:12px">${esc(flash)}</div>` : '') + head +
     box(L.message, d.body, rtl) + (d.note ? box(L.note, d.note, rtl) : '') + (d.reply_text ? box('Reply · الرد', d.reply_text, rtl) : '') + follows +
     btn(m, 'sent', L.sent, '#10151c') + btn(m, 'converted', L.converted, '#10151c') + btn(m, 'declined', L.declined, '#5a616a') +
-    `<form method="post" action="?m=${esc(m)}" style="margin-top:16px"><input type="hidden" name="a" value="replied"><label style="font-size:13px;color:#10151c">${esc(L.reply)}</label><textarea name="reply" rows="5" dir="auto" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #cdd1d6;border-radius:10px;padding:10px;font-size:14px;background:#f4f6f8;color:#10151c"></textarea><button type="submit" style="margin-top:8px;background:#111827;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer">${esc(L.reply)}</button></form>`);
+    `<form method="post" action="?m=${esc(m)}" style="margin-top:16px"><input type="hidden" name="a" value="replied"><label style="font-size:13px;color:#10151c">${esc(L.reply)}</label><textarea name="reply" rows="5" dir="auto" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #cdd1d6;border-radius:10px;padding:10px;font-size:14px;background:#f4f6f8;color:#10151c"></textarea><button type="submit" style="margin-top:8px;background:#10151c;color:#f4f6f8;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">${esc(L.reply)}</button></form>`);
 }
 
 async function onePage(req: Request, m: string) {
