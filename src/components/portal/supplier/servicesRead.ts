@@ -83,3 +83,12 @@ export function packPhrases(widths: readonly number[], row: number, moreWidth: n
   }
   return [...at[0], ...at[1]];
 }
+
+// "CONFIRMED" ONLY OVER A LIST THAT HOLDS SOMETHING (review of 3 Dec 2026, round 5, V3). The check screen said "Your services are
+// confirmed. Requests that match them reach you in Inquiries." directly above "Nothing ticked yet." and a "Tick at least one service"
+// warning, because its title, its lead and its button read the stored confirmation flag alone. The status is now derived from what is on
+// his list (held: the services and own words the screen counts) AND the flag: with nothing held the screen is never "confirmed", it shows
+// the empty state and the Confirm action, whatever the flag says. scripts/checks/the_services_tab_never_says_confirmed_over_nothing.test.mjs
+export type ServicesListStatus = 'confirmed' | 'pending' | 'empty';
+export const servicesStatusLine = (held: number, confirmed: boolean): ServicesListStatus =>
+  !(Number.isFinite(held) && held > 0) ? 'empty' : confirmed === true ? 'confirmed' : 'pending';
