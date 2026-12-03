@@ -46,6 +46,15 @@ Deno.test('a path that only starts like a protected one is still a page', () => 
   for (const pathname of ['/universal', '/media', '/apiary', '/mentors', '/ar/u/x', '/ar/m/x']) eq(go({ pathname, search: '' }), 'https://quotesdone.ae' + pathname);
 });
 
+Deno.test('a dotted last segment is a page unless it is a real static-file extension (versioned legal pages)', () => {
+  for (const pathname of ['/privacy/v1.6', '/cookie-policy/v1.5', '/ar/privacy/v1.10', '/services/x.y']) eq(go({ pathname, search: '' }), 'https://quotesdone.ae' + pathname);
+});
+
+Deno.test('static files on every redirected host: no redirect', () => {
+  for (const host of ['quotesdone.com', 'www.quotesdone.com', 'www.quotesdone.ae'])
+    for (const pathname of ['/robots.txt', '/sitemap.xml', '/favicon.ico', '/llms.txt', '/brand/pwa-512.png', '/brand/founder.jpg', '/manifest.webmanifest', '/fonts/montserrat-latin.woff2', '/ocr/worker.min.js', '/ocr/lang/eng.traineddata.gz', '/docs/a.pdf']) eq(go({ host, pathname }), null);
+});
+
 Deno.test('a POST, PUT or DELETE is never redirected (the body would be dropped)', () => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'post']) eq(go({ method }), null);
 });

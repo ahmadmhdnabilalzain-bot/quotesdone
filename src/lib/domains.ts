@@ -30,11 +30,23 @@ const REDIRECTED_HOSTS = new Set(['quotesdone.com', 'www.quotesdone.com', 'www.q
 //   /api, /_next, /_vercel   the app's own endpoints and build assets
 //   /u                       unsubscribe and open-tracking links already sent in mail (kept on .com for good)
 //   /m                       brand and PDF assets that mail and documents already sent point at
-//   a file extension         files in public/, robots.txt, sitemap.xml, favicon.ico
+//   a static-file extension  files in public/, robots.txt, sitemap.xml, favicon.ico. ONLY the extensions
+//                            in STATIC_FILE_EXTENSIONS: a page can end in a dot-number (/privacy/v1.6,
+//                            /ar/privacy/v1.10), so "any dot" would have left those on .com.
 //   opengraph/twitter-image  the social cards
 // Every one of these is also outside the middleware matcher in src/middleware.ts; this list is the
-// second lock, so a matcher edit cannot start redirecting a link someone already holds.
-const NEVER_REDIRECT = /^\/(api|_next|_vercel|u|m)(\/|$)|\.[a-z0-9]+$|\/(opengraph|twitter)-image(\/|$)/i;
+// second lock, so a matcher edit cannot start redirecting a link someone already holds. The matcher
+// must name the SAME extensions, as one alternation in its catch-all entry (Next reads the matcher as
+// literal text, so it cannot import this list): scripts/checks/the_canonical_redirect_and_the_matcher_agree.test.mjs
+// fails if the two differ. Served today: css/js/mjs/map, png/jpg/svg/ico/webp (public/ and the app icons),
+// txt/xml (robots, sitemap, llms), json/webmanifest, woff/woff2/ttf/otf (fonts), gz/wasm (public/ocr).
+export const STATIC_FILE_EXTENSIONS = [
+  'css', 'js', 'mjs', 'map', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'ico', 'txt', 'xml', 'json',
+  'webmanifest', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'mp4', 'webm', 'gz', 'wasm',
+] as const;
+
+const NEVER_REDIRECT = new RegExp(
+  `^/(api|_next|_vercel|u|m)(/|$)|\\.(${STATIC_FILE_EXTENSIONS.join('|')})$|/(opengraph|twitter)-image(/|$)`, 'i');
 
 export type CanonicalRequest = {
   host: string | null;

@@ -71,10 +71,15 @@ export const config = {
     // next-intl, so it is read as [locale]='zz-nope' and the layout rejects it before [locale]/[...rest] can
     // render [locale]/not-found.tsx. /ar/zz-nope and /services/zz-nope already got the designed page.
     // Left out: api and u (route handlers outside [locale]), m/ (the brand-storage rewrite in
-    // next.config.mjs), Next's and Vercel's own paths, any path with a dot (files in public/ and app/,
-    // robots.txt, sitemap.xml, favicon.ico), and the social cards: /en/opengraph-image is the og:image URL
-    // and next-intl would redirect it to the unprefixed path (next.config.mjs keeps the same exception).
-    // Kept by: scripts/checks/a_wrong_url_gets_the_designed_404_in_its_language.test.mjs.
-    '/((?!api|u/|m/|_next|_vercel|.*\\..*|.*(?:opengraph|twitter)-image).*)'
+    // next.config.mjs), Next's and Vercel's own paths, files with a STATIC-FILE EXTENSION (files in
+    // public/ and app/, robots.txt, sitemap.xml, favicon.ico), and the social cards: /en/opengraph-image
+    // is the og:image URL and next-intl would redirect it to the unprefixed path (next.config.mjs keeps
+    // the same exception). Each excluded name matches a whole path segment: /apiary and /api-docs are pages.
+    // The extension list is NOT "any dot": /privacy/v1.6 and /cookie-policy/v1.5 are pages and must reach the
+    // middleware so the host redirect sees them. It is the same list as STATIC_FILE_EXTENSIONS in
+    // src/lib/domains.ts (a matcher is literal text and cannot import it).
+    // Kept by: scripts/checks/a_wrong_url_gets_the_designed_404_in_its_language.test.mjs and
+    // scripts/checks/the_canonical_redirect_and_the_matcher_agree.test.mjs.
+    '/((?!api(?:/|$)|u/|m/|_next(?:/|$)|_vercel(?:/|$)|.*\\.(?:css|js|mjs|map|png|jpg|jpeg|gif|svg|webp|avif|ico|txt|xml|json|webmanifest|woff|woff2|ttf|otf|pdf|mp4|webm|gz|wasm)$|.*(?:opengraph|twitter)-image).*)'
   ]
 };
