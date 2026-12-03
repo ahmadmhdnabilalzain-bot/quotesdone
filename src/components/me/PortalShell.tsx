@@ -238,10 +238,10 @@ export function PortalShell({
                 the founder supplied, AI search is the primary surface; ours was a bubble in a
                 corner, which is half of why he called it a chat bot. */}
             <form onSubmit={submitAsk} role="search"
-              className={cn('min-w-0 flex-1', !askOpen && 'max-sm:hidden')}
+              className={cn('flex min-w-0 flex-1 items-center gap-2', !askOpen && 'max-sm:hidden')}
               onBlur={(e) => { if (askOpen && !q.trim() && !e.currentTarget.contains(e.relatedTarget)) foldAsk(false); }}>
               <label className="sr-only" htmlFor="qd-ask">{t('ask_ph')}</label>
-              <div className="group relative flex items-center">
+              <div className="group relative flex min-w-0 flex-1 items-center">
                 <Sparkles className="pointer-events-none absolute inset-s-3.5 h-4 w-4 text-muted-foreground" aria-hidden />
                 <input
                   id="qd-ask" ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)}
@@ -255,13 +255,13 @@ export function PortalShell({
                 />
                 <kbd className="pointer-events-none absolute inset-e-3 hidden rounded border border-border bg-secondary/60 px-1.5 py-0.5 text-[11px] text-muted-foreground sm:block">⌘K</kbd>
               </div>
+              {askOpen ? (
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(''); foldAsk(true); }} aria-label={t('close')}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
+                  <X className="h-[18px] w-[18px]" aria-hidden />
+                </button>
+              ) : null}
             </form>
-            {askOpen ? (
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(''); foldAsk(true); }} aria-label={t('close')}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
-                <X className="h-[18px] w-[18px]" aria-hidden />
-              </button>
-            ) : null}
 
             {/* A BELL MUST SHOW WHAT IT COUNTS. customer_portal returns the alerts themselves, not
                 only alerts_count, so the dot has a list behind it. A notification control that
