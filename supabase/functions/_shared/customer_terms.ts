@@ -16,9 +16,27 @@ export async function currentCustomerTermsVersion(sec: Sec): Promise<string | nu
   return ((await sec('customer_terms_version')) || '').trim() || null;
 }
 
-/** True when the customer has accepted some version, but not the current one. */
-export function needsReacceptance(c: { tos_accepted_at?: string | null; tos_version?: string | null } | null | undefined, current: string | null): boolean {
-  return !!(c && c.tos_accepted_at && current && String(c.tos_version || '') !== current);
+/**
+ * app_secrets 'customer_terms_carries_from': the earlier versions whose acceptance still stands under the current
+ * version because the current text differs from them in the contact details only (comma-separated, e.g. 'v11').
+ * The same rule the supplier side uses (_shared/supplier_terms.ts). A material version publishes it EMPTY.
+ */
+export async function customerTermsCarriedFrom(sec: Sec): Promise<string[]> {
+  return String((await sec('customer_terms_carries_from')) || '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * True when the customer has accepted some version, but not the current one and not one the current version carries.
+ * Without `carried` the answer is the strict comparison it always was.
+ */
+export function needsReacceptance(
+  c: { tos_accepted_at?: string | null; tos_version?: string | null } | null | undefined,
+  current: string | null,
+  carried: string[] = [],
+): boolean {
+  if (!(c && c.tos_accepted_at && current)) return false;
+  const v = String(c.tos_version || '');
+  return v !== current && !carried.includes(v);
 }
 
 export async function customerTermsRecord(sec: Sec, ip: string): Promise<{ tos_accepted_at: string; tos_version: string; tos_ip: string; tos_sha256: string | null } | null> {

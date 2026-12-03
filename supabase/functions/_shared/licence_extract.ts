@@ -250,7 +250,7 @@ export const NOT_A_LICENCE_KINDS = ['company_profile', 'catalogue', 'quotation_o
  *  the file's SHA-256, so the same file refused twice for one supplier opens one ceo task (licence_read_state.ts recordWrongDocument). */
 export type WrongDocument = { kind: typeof NOT_A_LICENCE_KINDS[number] | 'long_file'; why: string; message: string; file_sha?: string };
 /** No supplier is trapped behind a refusal (ruling 1681): every refusal names a way to a person that needs no button. */
-export const NOT_A_LICENCE_WAY_TO_A_PERSON = 'If this is your trade licence, reply to our e-mail or write to management@quotesdone.com and we will check it.';
+export const NOT_A_LICENCE_WAY_TO_A_PERSON = 'If this is your trade licence, reply to our e-mail or write to info@quotesdone.com and we will check it.';
 const WRONG_DOCUMENT_SENTENCE: Record<typeof NOT_A_LICENCE_KINDS[number], string> = {
   company_profile: 'This looks like a company profile, not a trade licence. Please attach your trade licence here. Your company profile goes in the Company profile box below.',
   catalogue: 'This looks like a product catalogue or price list, not a trade licence. Please attach your trade licence here. Catalogues go in the Product catalogues box below.',

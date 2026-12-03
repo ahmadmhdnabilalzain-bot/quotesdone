@@ -15,7 +15,7 @@ import { repeatCheck, repeatPlan } from '../repeat.ts';
 import { openLines, settleLines, type BoqCheck } from '../../_shared/boq_open_lines.ts';
 import { documentLocale } from '../../_shared/registered_locale.ts';
 import { accountMissing } from '../../_shared/account_rule.ts';
-import { currentCustomerTermsVersion, needsReacceptance, REACCEPT_MESSAGE } from '../../_shared/customer_terms.ts';
+import { currentCustomerTermsVersion, customerTermsCarriedFrom, needsReacceptance, REACCEPT_MESSAGE } from '../../_shared/customer_terms.ts';
 import { applyEdits, validateStored, supplierLine } from '../../_shared/intake_requirements.ts';
 import { type ActionCtx, INQUIRY_LIMIT_PER_HOUR, J, SERVICE, SUPABASE_URL, admin, getSecret } from '../context.ts';
 import { inquiryNotSaved, labelize } from '../lib/inquiry_rules.ts';
@@ -127,7 +127,8 @@ export async function inquiryCreateActions(c: ActionCtx): Promise<Response | und
       // with accept_terms_version; nothing else about the request changes. 409, with the message in both languages.
       {
         const curV = await currentCustomerTermsVersion(getSecret);
-        if (needsReacceptance(cust, curV)) {
+        const carried = await customerTermsCarriedFrom(getSecret);
+        if (needsReacceptance(cust, curV, carried)) {
           if (body.accept_terms_version !== curV) return J({ error: 'terms_reaccept', code: 'terms_reaccept', version: curV, message: REACCEPT_MESSAGE.en, message_ar: REACCEPT_MESSAGE.ar }, 409);
           if (!(await recordTermsAcceptance())) return J({ error: 'could not record the acceptance', code: 'terms_not_recorded' }, 500);
         }

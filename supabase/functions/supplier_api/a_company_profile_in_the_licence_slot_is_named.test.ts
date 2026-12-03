@@ -85,7 +85,7 @@ const upload = async (m: Mode, settle = true) => {
   if (settle) await Promise.all(later.splice(0));
   return j;
 };
-const MSG = 'This looks like a company profile, not a trade licence. Please attach your trade licence here. Your company profile goes in the Company profile box below. If this is your trade licence, reply to our e-mail or write to management@quotesdone.com and we will check it.';
+const MSG = 'This looks like a company profile, not a trade licence. Please attach your trade licence here. Your company profile goes in the Company profile box below. If this is your trade licence, reply to our e-mail or write to info@quotesdone.com and we will check it.';
 const tells = () => rpcs.filter((r) => r.fn === 'fn_sales_engineer_writes');
 const { admin } = await import('./context.ts');
 const me = () => supplierOf(admin, 'zz-demo-wrong-doc@example.invalid', async () => null);
@@ -300,5 +300,5 @@ Deno.test({ name: 'the same file refused twice for one supplier opens ONE ceo ta
   shaOnAnswer = null;
   assertEquals(tasks, [0, 1, 0]);
   assertEquals(actions.filter((a) => a.kind === 'licence_refused_twice').length, 1);
-  assert(MSG.includes('management@quotesdone.com'), 'the sentence names a way to a person');
+  assert(MSG.includes('info@quotesdone.com'), 'the sentence names a way to a person');
 } });

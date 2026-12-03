@@ -51,13 +51,14 @@ Deno.test('no reply: the busy line only when no model was reached, never otherwi
   const up = unansweredTurn({ reply: '', outage: false, attempts: ['stream:figures it is not in Arabic'] }, busy);
   assertEquals(up.reply, '', 'founder_instruction 1339: no code-written reply while the model is up');
   assertEquals(up.error, 'no_answer', 'the widget reads no_answer and shows its own line (src/lib/portalReply.ts noVerdict)');
-  assertStringIncludes(busyReply('unknown', 'ar'), 'management@quotesdone.com');
+  assertStringIncludes(busyReply('unknown', 'ar'), 'info@quotesdone.com');
   assert(/[؀-ۿ]/.test(busyReply('customer', 'ar')));
   assert(!/[؀-ۿ]/.test(busyReply('supplier', 'ar')), 'a supplier is answered in English');
   // the busy line itself passes the widget's own reply check (the published contact, no figure, no forbidden word)
   for (const lang of ['en', 'ar'] as const) {
     const line = busyReply('unknown', lang);
-    const sys = 'contact: +1 218 316 6814 (WhatsApp, Mon-Fri 9am-6pm GST), management@quotesdone.com';
+    // the published contact as the busy line now gives it (3 Dec 2026): the public address and the contact form
+    const sys = 'contact: info@quotesdone.com, or the contact form on our website: quotesdone.com/contact';
     for (const s of line.split('\n')) assertEquals(siteReplyCheck('# brief', sys, lang)(s), [], lang + ': ' + s);
     assertEquals(siteReplyLanguage(lang)(line), []);
   }

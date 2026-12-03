@@ -52,7 +52,7 @@ Deno.serve(siteCors(observe('claim_lookup', async (req) => {
     if (!token && (body.id || body.ref)) {
       await logRun('error', { rejected_legacy_id: 1, asked_id: Number(body.id || body.ref) || null },
         'claim_lookup was called with a numeric lead id, which is no longer accepted. Until 19 Jul 2026 this returned company_name and emirate for any sequential id, allowing the whole 20,470-row supplier database to be enumerated. Either an outreach template still builds links with leads.id (fix the template to use claim_token) or someone is attempting a scrape.');
-      return J({ ok: false, error: 'invalid_link', message: 'This claim link is out of date. Please use the link from your latest invitation, or contact management@quotesdone.com.' }, 400);
+      return J({ ok: false, error: 'invalid_link', message: 'This claim link is out of date. Please use the link from your latest invitation, or contact info@quotesdone.com.' }, 400);
     }
 
     if (!token || !UUID_RE.test(token)) {
@@ -77,7 +77,7 @@ Deno.serve(siteCors(observe('claim_lookup', async (req) => {
     // fn_supplier_screening_decide also nulls claim_token, so this is the second lock, not the only one.
     if (!l || l.permanently_closed || l.banned === true) {
       await logRun('ok', { found: 0 }, 'claim_lookup received a well-formed token that matched no available lead. With unguessable tokens this should be rare; a run of these suggests a broken outreach template rather than probing, since tokens cannot be guessed.');
-      return J({ ok: false, error: 'not_found', message: 'This claim link is no longer available. Please contact management@quotesdone.com.' }, 404);
+      return J({ ok: false, error: 'not_found', message: 'This claim link is no longer available. Please contact info@quotesdone.com.' }, 404);
     }
 
     // THE CLICK IS RECORDED (21 Sep 2026, sales_engineer): the first opening of an unclaimed invitation

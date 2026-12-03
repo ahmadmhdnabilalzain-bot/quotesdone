@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITS_1_9, OPEN_SENTENCE, privacyAt18, registryBody } from '../lib/privacy_1_9.mjs';
+import { privacyAt19 } from '../lib/privacy_1_10.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -35,8 +36,9 @@ const ROUTE = 'src/app/u/o/[token]/route.ts';
 const code = (s) => s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
 
 test('privacy 1.9 says, in both languages, that invitation opens are measured and the address itself is never kept', () => {
-  assert.deepEqual(facts.documents.privacy, { version: '1.9', date: '2026-11-03' });
-  const en = legal.privacy.en.html, ar = legal.privacy.ar.html;
+  // 3 Dec 2026: the current privacy is 1.10; the 1.9 text is rebuilt by undoing the 1.10 edits (scripts/lib/privacy_1_10.mjs).
+  assert.deepEqual(facts.documents.privacy, { version: '1.10', date: '2026-12-03' });
+  const en = privacyAt19(legal.privacy.en.html, 'en'), ar = privacyAt19(legal.privacy.ar.html, 'ar');
   assert.ok(en.includes('Version 1.9 · Last updated 3 November 2026') && ar.includes('الإصدار 1.9 · آخر تحديث 3 نوفمبر 2026'));
   // the sentence sits in section 9's "Invitations to businesses" paragraph, just before "We use this data for nothing else"
   const para = (h, start, end) => h.slice(h.indexOf(start), h.indexOf(end, h.indexOf(start)));
@@ -56,13 +58,13 @@ test('privacy 1.9 says, in both languages, that invitation opens are measured an
 
 test('1.9 is 1.8 plus exactly the label, the notice and the one sentence; the registry SQL is the page', () => {
   for (const g of ['en', 'ar']) {
-    const back = privacyAt18(legal.privacy[g].html, g);   // throws if an edit is missing or doubled
+    const back = privacyAt18(privacyAt19(legal.privacy[g].html, g), g);   // throws if an edit is missing or doubled
     assert.ok(back.includes(g === 'en' ? 'Version 1.8 · Last updated 2 November 2026' : 'الإصدار 1.8 · آخر تحديث 2 نوفمبر 2026'));
   }
-  assert.equal(sha(registryBody(privacyAt18(legal.privacy.en.html, 'en'))), 'b16a707f2ede426ca37ac7f87136b314a17c674f17a8ac6614ec26b1fe93e5e9',
+  assert.equal(sha(registryBody(privacyAt18(privacyAt19(legal.privacy.en.html, 'en'), 'en'))), 'b16a707f2ede426ca37ac7f87136b314a17c674f17a8ac6614ec26b1fe93e5e9',
     'undoing the 1.9 edits no longer gives the live 1.8 registry text');
   const sql = read(PRIV_SQL);
-  const body = registryBody(legal.privacy.en.html);
+  const body = registryBody(privacyAt19(legal.privacy.en.html, 'en'));   // the 1.9 registry SQL is the 1.9 page, rebuilt from 1.10
   const m = /\$qd_privacy\$([\s\S]*?)\$qd_privacy\$, version = '1\.9', effective_date = date '2026-11-03',\s+content_sha256 = '([0-9a-f]{64})'/.exec(sql);
   assert.ok(m, 'the registry update is not in ' + PRIV_SQL);
   assert.equal(m[1], body, 'the registry body is not the English page');

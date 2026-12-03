@@ -31,13 +31,13 @@ export const DUPLICATE_LICENCE_INDEX = 'leads_claimed_trade_licence_uidx';
 export const DUPLICATE_COMPANY_INDEXES = [DUPLICATE_NAME_INDEX, DUPLICATE_LICENCE_INDEX] as const;
 
 export const COMPANY_ALREADY_REGISTERED = {
-  error: 'A company with this name is already registered on QuotesDone. If it is yours, sign in with the email used to register it, or write to management@quotesdone.com.',
+  error: 'A company with this name is already registered on QuotesDone. If it is yours, sign in with the email used to register it, or write to info@quotesdone.com.',
   code: 'company_already_registered',
 } as const;
 
 /** A claim the database refused for any reason that has no answer of its own. Stable code, no Postgres text (SP-I-01). */
 export const CLAIM_FAILED = {
-  error: 'We could not attach this company to your account. Please try again, or write to management@quotesdone.com.',
+  error: 'We could not attach this company to your account. Please try again, or write to info@quotesdone.com.',
   code: 'claim_failed',
 } as const;
 
