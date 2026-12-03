@@ -3,12 +3,13 @@ import services from '@/content/services.json';
 import legal from '@/content/legal.json';
 import marketing from '@/content/marketing.json';
 import blog from '@/content/blog.json';
+import { CANONICAL_ORIGIN } from '@/lib/domains';
 
 // Built once per deploy: every input is a file in the repository, so there is nothing for a
 // request-time render to learn. (It was force-dynamic.)
 export const dynamic = 'force-static';
 
-const BASE = 'https://quotesdone.com';
+const BASE = CANONICAL_ORIGIN;
 
 // <lastmod> is the date the content behind a URL last changed — the last commit touching its
 // source file — never the build time, which would claim every page changed on every deploy.

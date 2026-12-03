@@ -1,3 +1,5 @@
+import { CANONICAL_ORIGIN } from '@/lib/domains';
+
 export const dynamic = 'force-static';
 
 export function GET() {
@@ -5,7 +7,7 @@ export function GET() {
     'User-agent: *',
     'Allow: /',
     '',
-    'Sitemap: https://quotesdone.com/sitemap.xml',
+    `Sitemap: ${CANONICAL_ORIGIN}/sitemap.xml`,
   ].join('\n');
   return new Response(body, {
     headers: { 'content-type': 'text/plain; charset=utf-8' },

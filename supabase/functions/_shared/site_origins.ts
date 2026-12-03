@@ -1,32 +1,31 @@
 // The origins that serve the website, and the one way an edge function builds a URL that sends a
-// browser back to it. Keep in step with src/lib/domains.ts (the Next app's copy of the same list).
+// browser back to it. Keep in step with src/lib/domains.ts (the Next app's copy of the same list);
+// scripts/checks/the_two_origin_files_agree.test.mjs fails if the two differ.
 //
-// 14 Sep 2026. The founder wants UAE visitors on quotesdone.ae (TDRA). A customer who starts a
-// Stripe checkout on .ae must come back to .ae, because that is where their login session lives.
+// OWNER, 3 Dec 2026: https://quotesdone.ae is the ONE main address. quotesdone.com and both www hosts
+// redirect to it (src/middleware.ts). Every web link an edge function shows or sends to a person is
+// built from CANONICAL_ORIGIN. Mail ADDRESSES (@quotesdone.com, @hello.quotesdone.com) are not web
+// addresses and do not change.
 //
-// Links in emails, WhatsApp and PDFs stay on https://quotesdone.com on purpose: they are not tied
-// to a browser session, and the .com host sends UAE visitors to .ae itself.
+// Two kinds of link stay on the old host on purpose, because a link already sent must keep working
+// for ever and the proxies behind them are served there (src/lib/domains.ts NEVER_REDIRECT):
+//   /u/*  unsubscribe and open tracking   (public.setting unsubscribe_public_base)
+//   /m/*  brand and PDF assets            (public.setting email_asset_public_base)
 //
 // CORS: since 6 Oct 2026 the endpoints that return personal data answer only these origins (siteCors
-// below); everything else still answers '*'. The .ae origins are in the list, so .ae is never refused.
+// below); everything else still answers '*'. All four hosts stay in the list, so none is ever refused.
 
-export const CANONICAL_ORIGIN = 'https://quotesdone.com';
+/** The one main site. */
+export const CANONICAL_ORIGIN = 'https://quotesdone.ae';
 
-/**
- * The host the company trades under in the UAE. TDRA NOL-26-100000665 is issued for
- * www.quotesdone.ae and the founder's rule of 14 Sep is that a UAE visitor is served there.
- * Same constant as AE_ORIGIN in src/lib/domains.ts; the printed documents use the bare host
- * (_shared/doc_template.ts `web`). Use it where the AUDIENCE is known to be in the UAE and no
- * browser session is involved — a phone call, a printed page. A link in mail or WhatsApp still
- * goes to CANONICAL_ORIGIN, which redirects UAE visitors here itself.
- */
-export const AE_ORIGIN = 'https://quotesdone.ae';
+/** The earlier main site: still answers, only to redirect. Used where a link must stay on it (/u, /m). */
+export const LEGACY_ORIGIN = 'https://quotesdone.com';
 
 export const SITE_ORIGINS: readonly string[] = [
-  'https://quotesdone.com',
-  'https://www.quotesdone.com',
   'https://quotesdone.ae',
   'https://www.quotesdone.ae',
+  'https://quotesdone.com',
+  'https://www.quotesdone.com',
 ];
 
 /**
@@ -72,7 +71,7 @@ function allowed(raw: unknown): URL | null {
  *
  * 1. the body's return_url, when it is on an allowed host (keeps the /ar or /me path it carries);
  * 2. else the request's Origin header, when it is one of the site origins;
- * 3. else the canonical .com site.
+ * 3. else the canonical site.
  *
  * Step 1's host check is the open-redirect guard: a crafted return_url cannot send a paying
  * customer, with the Checkout Session id in the query string, to another domain.
