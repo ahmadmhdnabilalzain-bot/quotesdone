@@ -30,7 +30,6 @@ export function SiteFooter() {
   ];
   return (
     <footer className="qd-ticks relative mt-beat-s overflow-hidden border-t border-line bg-navy-deep/70 pt-16 md:mt-beat">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(244,246,248,.10),transparent_70%)]" />
       <div className="container-x relative">
         <Reveal className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-10">
           <div>

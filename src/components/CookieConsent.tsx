@@ -81,10 +81,10 @@ export function CookieConsent() {
       className="relative border-b border-line2 bg-navy-deep sm:fixed sm:inset-x-0 sm:bottom-0 sm:z-60 sm:border-b-0 sm:border-t sm:pb-[env(safe-area-inset-bottom)] sm:shadow-e3">
       <div className="container-x flex flex-row items-center gap-3 py-2 sm:gap-6 sm:py-2.5">
         <p className="min-w-0 flex-1 text-small leading-snug text-muted">
-          <span className="font-semibold text-white">{t('title')}.</span>{' '}<span className="hidden sm:inline">{t('text')}{' '}</span>
-          <Link href="/cookie-policy" prefetch={false} className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-teal-light underline underline-offset-2 hover:text-white">{t('policy')}</Link>
+          <span className="font-semibold text-paper">{t('title')}.</span>{' '}<span className="hidden sm:inline">{t('text')}{' '}</span>
+          <Link href="/cookie-policy" prefetch={false} className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-teal-light underline underline-offset-2 hover:text-paper">{t('policy')}</Link>
         </p>
-        <button type="button" onClick={() => choose('essential')} className={`${btn} bg-teal text-on-teal hover:bg-[#f4f6f8]`}>
+        <button type="button" onClick={() => choose('essential')} className={`${btn} bg-teal text-on-teal hover:bg-teal-deep`}>
           {t('ok')}
         </button>
       </div>

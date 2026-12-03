@@ -50,7 +50,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 const linkBase = 'relative inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-btn px-2.5 text-small font-medium transition-colors duration-base';
 const linkIdle = 'text-muted hover:bg-teal-light/5 hover:text-paper';
-const linkOn = 'text-paper after:absolute after:inset-x-3 after:-bottom-[15px] after:h-px after:bg-teal-light after:shadow-[0_0_10px_rgba(244,246,248,.9)]';
+const linkOn = 'text-paper after:absolute after:inset-x-3 after:-bottom-[15px] after:h-px after:bg-teal-light';
 
 export function AudienceNav({ labels, services }: { labels: AudienceLabels; services: NavService[] }) {
   const [audience, setAudience] = useState<Audience>('visitor');
@@ -161,7 +161,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
                   </ul>
                 </div>
                 {/* the promise, sealed: a quote card whose supplier stays hidden */}
-                <aside className="relative hidden flex-col justify-between gap-6 border-s border-line bg-[radial-gradient(80%_60%_at_50%_0%,rgba(244,246,248,.14),transparent_70%)] p-6 lg:flex">
+                <aside className="relative hidden flex-col justify-between gap-6 border-s border-line p-6 lg:flex">
                   <p className="text-small text-muted">{labels.servicesLead}</p>
                   <div className="qd-panel p-4">
                     <div className="flex items-center justify-between"><span className="redact h-3 w-24" /><span className="font-mono text-label text-faint">Q-0412</span></div>
@@ -193,7 +193,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
             tap minimum); the PortalRow buttons under it were already h-11. 40 px from sm up. */}
         <Link
           href={cta.href}
-          className="btn-key qd-magnet inline-flex h-11 items-center whitespace-nowrap rounded-btn bg-teal px-3 text-small font-semibold text-on-teal shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_10px_30px_-12px_rgba(244,246,248,.7)] transition-[background-color,box-shadow] duration-base hover:bg-[#f4f6f8] hover:shadow-glow-teal sm:h-10 sm:px-5 sm:text-copy"
+          className="btn-key qd-magnet inline-flex h-11 items-center whitespace-nowrap rounded-btn bg-teal px-3 text-small font-semibold text-on-teal transition-colors duration-base hover:bg-teal-deep sm:h-10 sm:px-5 sm:text-copy"
         >
           {cta.label}
         </Link>

@@ -35,7 +35,7 @@ export function SectionHead({ kicker, title, lead, align = 'start', className }:
   return (
     <header className={cn('max-w-[760px]', align === 'center' && 'mx-auto text-center', className)}>
       {kicker ? <Kicker>{kicker}</Kicker> : null}
-      <h2 className="mt-5 font-head text-h2 text-white">{title}</h2>
+      <h2 className="mt-5 font-head text-h2 text-paper">{title}</h2>
       {lead ? <p className={cn('mt-5 max-w-[60ch] text-lead text-muted', align === 'center' && 'mx-auto')}>{lead}</p> : null}
     </header>
   );
@@ -66,7 +66,7 @@ export function LedgerList({ items, start = 1, lg, titleAs: H = 'h3', className 
           <div className="qd-ledger-row">
             <span className="qd-ledger-no" aria-hidden>{String(start + i).padStart(2, '0')}</span>
             <div className="min-w-0 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8">
-              <H className="text-balance font-head text-[clamp(18px,1.7vw,21px)] font-semibold leading-snug tracking-snug text-white">{it.title}</H>
+              <H className="text-balance font-head text-[clamp(18px,1.7vw,21px)] font-semibold leading-snug tracking-snug text-paper">{it.title}</H>
               {it.body ? <div className="mt-2 max-w-[60ch] text-pretty text-copy text-muted md:mt-0">{it.body}</div> : null}
             </div>
           </div>
@@ -89,7 +89,7 @@ export function BentoTile({ span = 2, tall, kicker, title, children, visual, cla
       {visual ? <div className="relative min-h-[140px] flex-1 overflow-hidden border-b border-line">{visual}</div> : null}
       <div className="flex flex-col gap-2 p-6 pt-8">
         {kicker ? <span className="font-mono text-label uppercase tracking-caps text-faint">{kicker}</span> : null}
-        <h3 className="font-head text-h3 text-white">{title}</h3>
+        <h3 className="font-head text-h3 text-paper">{title}</h3>
         {children ? <div className="text-copy text-muted">{children}</div> : null}
       </div>
     </article>
@@ -126,7 +126,7 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
           <span className="font-mono text-label uppercase tracking-caps text-faint" role="columnheader">{labels.item}</span>
           {suppliers.map((s, i) => (
             <span key={s} role="columnheader" className="flex flex-col gap-1.5">
-              <span className="flex items-center gap-1.5 font-medium text-white">{s}{i === best ? <span className="rounded-chip bg-teal/15 px-1.5 py-px font-mono text-label text-teal-light">{labels.best}</span> : null}</span>
+              <span className="flex items-center gap-1.5 font-medium text-paper">{s}{i === best ? <span className="rounded-chip bg-teal/15 px-1.5 py-px font-mono text-label text-teal-light">{labels.best}</span> : null}</span>
               <span className="redact h-2 w-14" aria-hidden />
             </span>
           ))}
@@ -144,9 +144,9 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
           ))}
         </div>
         <div className="qd-row border-t border-line2 bg-teal-light/3" style={{ gridTemplateColumns: cols }} role="row">
-          <span className="font-medium text-white" role="cell">{labels.total}</span>
+          <span className="font-medium text-paper" role="cell">{labels.total}</span>
           {totals.map((t, i) => (
-            <span key={i} role="cell" className={cn('tabular font-mono text-[15px] font-semibold', i === best ? 'text-white' : 'text-muted')}>{t}</span>
+            <span key={i} role="cell" className={cn('tabular font-mono text-[15px] font-semibold', i === best ? 'text-paper' : 'text-muted')}>{t}</span>
           ))}
         </div>
       </div>
@@ -226,7 +226,7 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
           </span>
           <div className="pt-1">
             {s.meta ? <div className="font-mono text-label uppercase tracking-caps text-faint">{s.meta}</div> : null}
-            <div className={cn('font-head text-[17px] font-semibold tracking-snug', s.state === 'next' ? 'text-muted' : 'text-white')}>{s.title}</div>
+            <div className={cn('font-head text-[17px] font-semibold tracking-snug', s.state === 'next' ? 'text-muted' : 'text-paper')}>{s.title}</div>
             {s.body ? <p className="mt-1 max-w-[52ch] text-copy text-muted">{s.body}</p> : null}
           </div>
         </li>
@@ -241,7 +241,7 @@ export function FactBand({ facts, className }: { facts: { k: ReactNode; v: React
       {facts.map((f, i) => (
         <div key={i} className="flex flex-col gap-1.5 px-6 py-5">
           <span className="font-mono text-label uppercase tracking-caps text-faint">{f.k}</span>
-          <span className="font-head text-[17px] font-semibold tracking-snug text-white">{f.v}</span>
+          <span className="font-head text-[17px] font-semibold tracking-snug text-paper">{f.v}</span>
         </div>
       ))}
     </div>
@@ -254,7 +254,7 @@ export function ProofBand({ items, className }: { items: { claim: ReactNode; evi
       {items.map((p, i) => (
         <div key={i} className="qd-env p-6 pt-7">
           <Stamp n={i + 1} />
-          <div className="mt-4 font-head text-[19px] font-semibold leading-snug tracking-snug text-white">{p.claim}</div>
+          <div className="mt-4 font-head text-[19px] font-semibold leading-snug tracking-snug text-paper">{p.claim}</div>
           <div className="mt-4 border-t border-line pt-4 text-small text-muted">{p.evidence}</div>
         </div>
       ))}
