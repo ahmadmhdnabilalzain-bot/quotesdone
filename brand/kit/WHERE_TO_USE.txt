@@ -27,18 +27,18 @@ QUOTESDONE LOGO KIT  ·  WHERE TO USE WHAT
 04_Web_App_Icons/favicon_64_64x64.png  64 x 64  Browser tab, 64 px
 04_Web_App_Icons/AppleTouch_180_180x180.png  180 x 180  iPhone home screen (iOS rounds the corners)
 04_Web_App_Icons/PWA_192_192x192.png  192 x 192  Installable web app; the e-mail header logo
-04_Web_App_Icons/PWA_maskable_512_512x512.png  512 x 512  Installable web app, maskable (the Q stays in the centre 80%)
+04_Web_App_Icons/PWA_maskable_512_512x512.png  512 x 512  Installable web app, maskable (the wordmark stays in the centre 80%)
 04_Web_App_Icons/AppStore_1024_1024x1024.png  1024 x 1024  App store listing icon (no transparency)
-04_Web_App_Icons/mark_transparent_1024.png  1024 x 1024  Monogram Q, ink, no background
-04_Web_App_Icons/icon_256_256x256.png  256 x 256  Monogram Q, ink, no background (small)
+04_Web_App_Icons/mark_transparent_1024.png  1024 x 1024  Wordmark on a square, ink, no background
+04_Web_App_Icons/icon_256_256x256.png  256 x 256  Wordmark on a square, ink, no background (small)
 05_Logo_Lockups/horizontal_OnLight_transparent.png  1859 x 460  Default wordmark on white or light grounds
 05_Logo_Lockups/horizontal_OnDark_transparent.png  1859 x 460  Wordmark on ink, navy, photographs or any dark ground
 05_Logo_Lockups/horizontal_Black_Mono_transparent.png  1859 x 460  One colour: print, fax, engraving
 05_Logo_Lockups/horizontal_White_Mono_transparent.png  1859 x 460  One colour, white, for dark or photographic grounds
 05_Logo_Lockups/horizontal_on_white.png  1859 x 460  Ready-made wordmark on a white ground
 05_Logo_Lockups/horizontal_on_navy.png  1859 x 460  Ready-made wordmark on an ink ground (name kept from the old kit)
-05_Logo_Lockups/mark_only_transparent_1200.png  1200 x 1200  Monogram Q, ink, on light grounds
-05_Logo_Lockups/mark_white_transparent_1200.png  1200 x 1200  Monogram Q, white, on dark or photographic grounds
+05_Logo_Lockups/mark_only_transparent_1200.png  1200 x 1200  Wordmark on a square, ink, on light grounds
+05_Logo_Lockups/mark_white_transparent_1200.png  1200 x 1200  Wordmark on a square, white, on dark or photographic grounds
 06_Print_Business_Card/business_card_front_1125x675.png  1125 x 675  Business card front (300 DPI, with bleed)
 06_Print_Business_Card/business_card_back_1125x675.png  1125 x 675  Business card back (300 DPI, with bleed)
 06_Print_Business_Card/logo_horizontal_on_white_print.png  1859 x 460  Letterhead and invoices, on white
@@ -47,13 +47,13 @@ QUOTESDONE LOGO KIT  ·  WHERE TO USE WHAT
 07_Trademark_and_License/LOCKUP_black_on_white.png  1859 x 460  Trademark filing, black and white
 07_Trademark_and_License/LOCKUP_color_on_white.png  1859 x 460  Trademark filing, colour on white
 07_Trademark_and_License/LOCKUP_color_transparent.png  1859 x 460  Trademark filing, colour, transparent
-07_Trademark_and_License/MARK_black_on_white_2000.png  2000 x 2000  Trademark filing, monogram Q, black on white
-07_Trademark_and_License/MARK_color_on_white_2000.png  2000 x 2000  Trademark filing, monogram Q, colour on white
-07_Trademark_and_License/MARK_black_transparent_2000.png  2000 x 2000  Trademark filing, monogram Q, black, transparent
-07_Trademark_and_License/MARK_color_transparent_2000.png  2000 x 2000  Trademark filing, monogram Q, colour, transparent
+07_Trademark_and_License/MARK_black_on_white_2000.png  2000 x 2000  Trademark filing, wordmark on a square, black on white
+07_Trademark_and_License/MARK_color_on_white_2000.png  2000 x 2000  Trademark filing, wordmark on a square, colour on white
+07_Trademark_and_License/MARK_black_transparent_2000.png  2000 x 2000  Trademark filing, wordmark on a square, black, transparent
+07_Trademark_and_License/MARK_color_transparent_2000.png  2000 x 2000  Trademark filing, wordmark on a square, colour, transparent
 08_Vector_Source/lockup_color.pdf  vector  Wordmark, colour, PDF (outlined text)
 08_Vector_Source/lockup_black.pdf  vector  Wordmark, black, PDF (outlined text)
-08_Vector_Source/mark_color.pdf  vector  Monogram Q, colour, PDF (outlined)
-08_Vector_Source/mark_black.pdf  vector  Monogram Q, black, PDF (outlined)
+08_Vector_Source/mark_color.pdf  vector  Wordmark on a square, colour, PDF (outlined)
+08_Vector_Source/mark_black.pdf  vector  Wordmark on a square, black, PDF (outlined)
 qd_lockup_dark.png  1859 x 460  Storage root: ink wordmark for light pages (letterhead.html, pdf_native fallback)
-icon_192.png  192 x 192  Storage root: monogram icon 192 px (code_email.ts logo)
+icon_192.png  192 x 192  Storage root: wordmark on a square, 192 px (code_email.ts logo)

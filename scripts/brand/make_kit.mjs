@@ -2,10 +2,11 @@
 //
 // Run from the repository root:  node scripts/brand/make_kit.mjs
 //
-// The brand (3 Dec 2026): the logo is the wordmark alone. The ring-and-check symbol is retired.
+// The brand (3 Dec 2026): the logo is the full word "QuotesDone" everywhere, squares included.
+// The ring-and-check symbol is retired, and so is the Q monogram.
 //   Colours: ink #10151c and paper #f4f6f8; one-colour versions in black #0A0A0A and white #FFFFFF.
 //   Wordmark: "QuotesDone", "Quotes" in Montserrat 700 and "Done" in 300, tracking -0.026em.
-//   Monogram: the capital Q in Montserrat 700, for squares too small to read the word.
+//   On a square the word is one line, centred, about 78% of the square's width.
 //
 // Rasters and PDFs are drawn by headless Chromium through the playwright package in node_modules.
 // Montserrat is read from public/fonts and embedded in each page, so no installed font is used.
@@ -32,23 +33,23 @@ const BLACK = '#0A0A0A';
 const WHITE = '#FFFFFF';
 
 const TRACKING = -0.026; // em, the letter-spacing of the wordmark
-const MONOGRAM_SIZE = 0.72; // the Q's font size, as a share of the square
-const MONOGRAM_LIFT = 0.02; // how far the Q is nudged up, as a share of the square
+const SQUARE_WORD_WIDTH = 0.78; // the word's width on a square, as a share of the square's width
 const ROUND = 0.2; // corner radius of a rounded square, as a share of its width
 
-// Draw specs. A monogram is the Q on a square. A wordmark is the word, fitted into a box of
-// `fit` (width and height shares of the canvas, or of `safe` when given) and centred on the canvas.
-const monogram = (ink, ground = null, radius = 0) => ({ kind: 'monogram', ink, ground, radius });
-const wordmark = (ink, ground = null, fit = [0.8, 0.8], safe = null) => ({ kind: 'wordmark', ink, ground, fit, safe });
-
-const AVATAR = monogram(PAPER, INK);
-const ROUNDED_AVATAR = monogram(PAPER, INK, ROUND);
+// Draw specs. A wordmark is the word, fitted into a box of `fit` (width and height shares of the canvas,
+// or of `safe` when given), centred on the canvas, on `ground` (null is transparent), with corners `radius`.
+const wordmark = (ink, ground = null, fit = [0.8, 0.8], safe = null, radius = 0) => ({
+  ink, ground, fit, safe, radius,
+});
+const SQUARE_WORD = (ink, ground = null) => wordmark(ink, ground, [SQUARE_WORD_WIDTH, 1]);
+const TILE = SQUARE_WORD(PAPER, INK);
+const ROUNDED_TILE = wordmark(PAPER, INK, [SQUARE_WORD_WIDTH, 1], null, ROUND);
 
 const entry = (dir, file, w, h, draw, use) => ({ dir, file, w, h, draw, use });
 const square = (dir, file, n, draw, use) => entry(dir, file, n, n, draw, use);
 const lockup = (dir, file, draw, use) => entry(dir, file, 1859, 460, draw, use);
 
-// Avatars: the Q on an ink square, one file per platform.
+// Avatars: the word on an ink square, one file per platform.
 const AVATAR_FILES = [
   ['avatar_Universal_Master_1000x1000.png', 1000, 'Master file for any platform not listed'],
   ['avatar_LinkedIn_400x400.png', 400, 'LinkedIn profile picture'],
@@ -65,7 +66,7 @@ const AVATAR_FILES = [
 
 const ENTRIES = [
   // 01 Social avatars.
-  ...AVATAR_FILES.map(([file, n, use]) => square('01_Social_Avatars', file, n, AVATAR, use)),
+  ...AVATAR_FILES.map(([file, n, use]) => square('01_Social_Avatars', file, n, TILE, use)),
 
   // 02 Social covers: ink ground, paper wordmark, generous empty space.
   entry('02_Social_Covers', 'LinkedIn_Personal_Cover_1584x396.png', 1584, 396, wordmark(PAPER, INK, [0.5, 0.5]),
@@ -81,26 +82,28 @@ const ENTRIES = [
     'YouTube channel art (the wordmark stays in the centred 1546 x 423)'),
 
   // 03 Social post templates: ink ground, paper wordmark.
-  entry('03_Social_Post_Templates', 'Instagram_Square_Post_1080x1080.png', 1080, 1080, wordmark(PAPER, INK, [0.6, 0.4]),
-    'Instagram and LinkedIn square post'),
-  entry('03_Social_Post_Templates', 'Instagram_Portrait_1080x1350.png', 1080, 1350, wordmark(PAPER, INK, [0.6, 0.4]),
-    'Instagram portrait post'),
-  entry('03_Social_Post_Templates', 'Story_Reel_TikTok_1080x1920.png', 1080, 1920, wordmark(PAPER, INK, [0.6, 0.4]),
-    'Instagram story, Reel or TikTok cover'),
-  entry('03_Social_Post_Templates', 'Landscape_Post_1200x675.png', 1200, 675, wordmark(PAPER, INK, [0.6, 0.4]),
-    'X, LinkedIn or Facebook landscape post'),
+  entry('03_Social_Post_Templates', 'Instagram_Square_Post_1080x1080.png', 1080, 1080,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram and LinkedIn square post'),
+  entry('03_Social_Post_Templates', 'Instagram_Portrait_1080x1350.png', 1080, 1350,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram portrait post'),
+  entry('03_Social_Post_Templates', 'Story_Reel_TikTok_1080x1920.png', 1080, 1920,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram story, Reel or TikTok cover'),
+  entry('03_Social_Post_Templates', 'Landscape_Post_1200x675.png', 1200, 675,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'X, LinkedIn or Facebook landscape post'),
 
-  // 04 Web and app icons: the monogram.
-  entry('04_Web_App_Icons', 'favicon.ico', 32, 32, ROUNDED_AVATAR, 'Browser tab (32 px PNG in an ICO container)'),
-  ...[16, 32, 48, 64].map((n) => square('04_Web_App_Icons', `favicon_${n}_${n}x${n}.png`, n, ROUNDED_AVATAR,
+  // 04 Web and app icons: the word on a square.
+  entry('04_Web_App_Icons', 'favicon.ico', 32, 32, ROUNDED_TILE, 'Browser tab (32 px PNG in an ICO container)'),
+  ...[16, 32, 48, 64].map((n) => square('04_Web_App_Icons', `favicon_${n}_${n}x${n}.png`, n, ROUNDED_TILE,
     `Browser tab, ${n} px`)),
-  square('04_Web_App_Icons', 'AppleTouch_180_180x180.png', 180, AVATAR, 'iPhone home screen (iOS rounds the corners)'),
-  square('04_Web_App_Icons', 'PWA_192_192x192.png', 192, ROUNDED_AVATAR, 'Installable web app; the e-mail header logo'),
-  square('04_Web_App_Icons', 'PWA_maskable_512_512x512.png', 512, AVATAR,
-    'Installable web app, maskable (the Q stays in the centre 80%)'),
-  square('04_Web_App_Icons', 'AppStore_1024_1024x1024.png', 1024, AVATAR, 'App store listing icon (no transparency)'),
-  square('04_Web_App_Icons', 'mark_transparent_1024.png', 1024, monogram(INK), 'Monogram Q, ink, no background'),
-  square('04_Web_App_Icons', 'icon_256_256x256.png', 256, monogram(INK), 'Monogram Q, ink, no background (small)'),
+  square('04_Web_App_Icons', 'AppleTouch_180_180x180.png', 180, TILE, 'iPhone home screen (iOS rounds the corners)'),
+  square('04_Web_App_Icons', 'PWA_192_192x192.png', 192, ROUNDED_TILE, 'Installable web app; the e-mail header logo'),
+  square('04_Web_App_Icons', 'PWA_maskable_512_512x512.png', 512, TILE,
+    'Installable web app, maskable (the wordmark stays in the centre 80%)'),
+  square('04_Web_App_Icons', 'AppStore_1024_1024x1024.png', 1024, TILE, 'App store listing icon (no transparency)'),
+  square('04_Web_App_Icons', 'mark_transparent_1024.png', 1024, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, no background'),
+  square('04_Web_App_Icons', 'icon_256_256x256.png', 256, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, no background (small)'),
 
   // 05 Logo lockups: the wordmark alone, centred.
   lockup('05_Logo_Lockups', 'horizontal_OnLight_transparent.png', wordmark(INK),
@@ -114,9 +117,10 @@ const ENTRIES = [
   lockup('05_Logo_Lockups', 'horizontal_on_white.png', wordmark(INK, WHITE), 'Ready-made wordmark on a white ground'),
   lockup('05_Logo_Lockups', 'horizontal_on_navy.png', wordmark(PAPER, INK),
     'Ready-made wordmark on an ink ground (name kept from the old kit)'),
-  square('05_Logo_Lockups', 'mark_only_transparent_1200.png', 1200, monogram(INK), 'Monogram Q, ink, on light grounds'),
-  square('05_Logo_Lockups', 'mark_white_transparent_1200.png', 1200, monogram(WHITE),
-    'Monogram Q, white, on dark or photographic grounds'),
+  square('05_Logo_Lockups', 'mark_only_transparent_1200.png', 1200, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, on light grounds'),
+  square('05_Logo_Lockups', 'mark_white_transparent_1200.png', 1200, SQUARE_WORD(WHITE),
+    'Wordmark on a square, white, on dark or photographic grounds'),
 
   // 06 Print: the business card carries the wordmark only (no name, no contact details).
   entry('06_Print_Business_Card', 'business_card_front_1125x675.png', 1125, 675, wordmark(INK, WHITE, [0.6, 0.6]),
@@ -129,38 +133,38 @@ const ENTRIES = [
     'Letterhead and invoices, transparent'),
 
   // 07 Trademark and licence artwork.
-  square('07_Trademark_and_License', 'BRAND_SQUARE_color_2000.png', 2000, AVATAR, 'Trade-licence and trademark square'),
+  square('07_Trademark_and_License', 'BRAND_SQUARE_color_2000.png', 2000, TILE, 'Trade-licence and trademark square'),
   lockup('07_Trademark_and_License', 'LOCKUP_black_on_white.png', wordmark(BLACK, WHITE),
     'Trademark filing, black and white'),
   lockup('07_Trademark_and_License', 'LOCKUP_color_on_white.png', wordmark(INK, WHITE),
     'Trademark filing, colour on white'),
   lockup('07_Trademark_and_License', 'LOCKUP_color_transparent.png', wordmark(INK),
     'Trademark filing, colour, transparent'),
-  square('07_Trademark_and_License', 'MARK_black_on_white_2000.png', 2000, monogram(BLACK, WHITE),
-    'Trademark filing, monogram Q, black on white'),
-  square('07_Trademark_and_License', 'MARK_color_on_white_2000.png', 2000, monogram(INK, WHITE),
-    'Trademark filing, monogram Q, colour on white'),
-  square('07_Trademark_and_License', 'MARK_black_transparent_2000.png', 2000, monogram(BLACK),
-    'Trademark filing, monogram Q, black, transparent'),
-  square('07_Trademark_and_License', 'MARK_color_transparent_2000.png', 2000, monogram(INK),
-    'Trademark filing, monogram Q, colour, transparent'),
+  square('07_Trademark_and_License', 'MARK_black_on_white_2000.png', 2000, SQUARE_WORD(BLACK, WHITE),
+    'Trademark filing, wordmark on a square, black on white'),
+  square('07_Trademark_and_License', 'MARK_color_on_white_2000.png', 2000, SQUARE_WORD(INK, WHITE),
+    'Trademark filing, wordmark on a square, colour on white'),
+  square('07_Trademark_and_License', 'MARK_black_transparent_2000.png', 2000, SQUARE_WORD(BLACK),
+    'Trademark filing, wordmark on a square, black, transparent'),
+  square('07_Trademark_and_License', 'MARK_color_transparent_2000.png', 2000, SQUARE_WORD(INK),
+    'Trademark filing, wordmark on a square, colour, transparent'),
 
   // 08 Vector source: PDFs only, with outlined glyphs.
   lockup('08_Vector_Source', 'lockup_color.pdf', wordmark(INK), 'Wordmark, colour, PDF (outlined text)'),
   lockup('08_Vector_Source', 'lockup_black.pdf', wordmark(BLACK), 'Wordmark, black, PDF (outlined text)'),
-  square('08_Vector_Source', 'mark_color.pdf', 1000, monogram(INK), 'Monogram Q, colour, PDF (outlined)'),
-  square('08_Vector_Source', 'mark_black.pdf', 1000, monogram(BLACK), 'Monogram Q, black, PDF (outlined)'),
+  square('08_Vector_Source', 'mark_color.pdf', 1000, SQUARE_WORD(INK), 'Wordmark on a square, colour, PDF (outlined)'),
+  square('08_Vector_Source', 'mark_black.pdf', 1000, SQUARE_WORD(BLACK), 'Wordmark on a square, black, PDF (outlined)'),
 
   // Storage-root files that code reads by fixed name (see README.md, "Storage paths").
   lockup('', 'qd_lockup_dark.png', wordmark(INK),
     'Storage root: ink wordmark for light pages (letterhead.html, pdf_native fallback)'),
-  square('', 'icon_192.png', 192, ROUNDED_AVATAR, 'Storage root: monogram icon 192 px (code_email.ts logo)'),
+  square('', 'icon_192.png', 192, ROUNDED_TILE, 'Storage root: wordmark on a square, 192 px (code_email.ts logo)'),
 ];
 
 const r3 = (n) => +n.toFixed(3);
 
-// Ink metrics in em, read from Chromium's canvas at 100 px. Ink, not advance: the Q has a tail and
-// Quotes overhangs its box, so a centre taken from advances sits visibly off.
+// Ink metrics in em, read from Chromium's canvas at 100 px. Ink, not advance: Quotes overhangs its box,
+// so a centre taken from advances sits visibly off.
 async function measureInk(page) {
   return page.evaluate(async (family) => {
     await document.fonts.load(`700 100px ${family}`);
@@ -173,15 +177,10 @@ async function measureInk(page) {
     };
     const quotes = metrics(700, 'Quotes', -2.6);
     const done = metrics(300, 'Done', -2.6);
-    const q = metrics(700, 'Q', 0);
     const cap = metrics(700, 'H', 0).actualBoundingBoxAscent;
     const left = -quotes.actualBoundingBoxLeft;
     const right = quotes.width + done.actualBoundingBoxRight;
-    return {
-      word: { left: left / 100, width: (right - left) / 100 },
-      q: { left: -q.actualBoundingBoxLeft / 100, width: (q.actualBoundingBoxLeft + q.actualBoundingBoxRight) / 100 },
-      cap: cap / 100,
-    };
+    return { word: { left: left / 100, width: (right - left) / 100 }, cap: cap / 100 };
   }, FONT_FAMILY);
 }
 
@@ -196,28 +195,15 @@ function wordmarkSvg(ink, cx, cy, fitW, fitH, colour) {
     + '<tspan font-weight="700">Quotes</tspan><tspan font-weight="300">Done</tspan></text>';
 }
 
-// The Q: a font size of 72% of the square, its ink centred across, its cap height centred down and
-// then lifted 2% of the square so it reads as centred to the eye.
-function monogramSvg(ink, size, colour) {
-  const fs = MONOGRAM_SIZE * size;
-  const x = size / 2 - (ink.q.width * fs) / 2 - ink.q.left * fs;
-  const y = size / 2 + (ink.cap * fs) / 2 - MONOGRAM_LIFT * size;
-  return `<text x="${r3(x)}" y="${r3(y)}" font-family="${FONT_FAMILY}" font-size="${r3(fs)}" font-weight="700"`
-    + ` fill="${colour}">Q</text>`;
-}
-
 function groundRect(colour, w, h, radius = 0) {
   return colour ? `<rect width="${w}" height="${h}" rx="${r3(radius * w)}" fill="${colour}"/>` : '';
 }
 
 function drawBody(ink, e) {
   const { draw, w, h } = e;
-  if (draw.kind === 'wordmark') {
-    const [areaW, areaH] = draw.safe ?? [w, h];
-    return groundRect(draw.ground, w, h)
-      + wordmarkSvg(ink, w / 2, h / 2, draw.fit[0] * areaW, draw.fit[1] * areaH, draw.ink);
-  }
-  return groundRect(draw.ground, w, h, draw.radius) + monogramSvg(ink, w, draw.ink);
+  const [areaW, areaH] = draw.safe ?? [w, h];
+  return groundRect(draw.ground, w, h, draw.radius)
+    + wordmarkSvg(ink, w / 2, h / 2, draw.fit[0] * areaW, draw.fit[1] * areaH, draw.ink);
 }
 
 // A page that holds one canvas of size w x h. The font is embedded, so no installed font is used.

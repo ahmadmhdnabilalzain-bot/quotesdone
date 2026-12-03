@@ -19,27 +19,27 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/brand/make_kit.mjs
 
 ## The brand (decided 3 Dec 2026)
 
-- **The logo is the wordmark alone**: the single word "QuotesDone", "Quotes" in Montserrat 700 and
-  "Done" in 300, letter-spacing -0.026em, one colour. No symbol.
-- **The monogram** is the capital Q in Montserrat 700. It stands in for the logo only where a word
-  cannot be read: favicons, app and PWA icons, the store icon, every social avatar, and the files
-  named `mark_*`, `icon_*` and `MARK_*`. Its font size is 72% of the square and it is centred by its ink,
-  then lifted by 2% of the square so it reads as centred.
+- **The logo is the full word "QuotesDone" everywhere, squares included.** "Quotes" is in Montserrat 700
+  and "Done" in 300, letter-spacing -0.026em, one colour. There is no symbol and no monogram: no file in
+  this kit shows a single letter Q on its own.
+- **On a square** the word is one line, centred, and about 78% of the square's width. Its height follows
+  from that width; it is never stretched. Files named `mark_*`, `icon_*` and `MARK_*` are squares of the
+  word too, under their old names (the names are kept because other systems read them).
 - Colours: ink `#10151c`, paper `#f4f6f8`; one-colour versions in black `#0A0A0A` and white `#FFFFFF`.
   No other colour, gradient, glow or frame.
 - Covers and post templates: ink ground, paper wordmark, generous empty space, nothing else. The
   YouTube art keeps the wordmark inside the centred 1546 x 423 safe area.
-- Tiles (avatars, app icons, store icon) are an ink square with the paper Q. Favicons and the PWA 192
-  icon have rounded corners. Maskable icons and every other square are square; the maskable Q stays
-  inside the centre 80%.
+- Tiles (avatars, app icons, store icon) are an ink square with the paper word. Favicons and the PWA 192
+  icon have rounded corners. Maskable icons and every other square are square; the maskable word stays
+  inside the centre 80%. At 16 px the word is about 12 px wide and is hard to read; it is still the logo.
 - Lockup files keep their names and canvas sizes and hold only the wordmark, centred.
 
 ## Formats
 
 - **PNG**: every raster in the kit, at the pixel size in its file name.
 - **ICO**: `favicon.ico` holds one 32 px PNG.
-- **PDF**: the wordmark (`lockup_*.pdf`) and the monogram (`mark_*.pdf`), with the glyphs outlined by
-  Chromium's `page.pdf()`.
+- **PDF**: the wordmark lockups (`lockup_*.pdf`) and the word on a square (`mark_*.pdf`), with the glyphs
+  outlined by Chromium's `page.pdf()`.
 - **SVG: none.** The kit ships no SVG. An SVG with live text needs Montserrat installed on the reader's
   machine, and outlining its text needs a font converter this repository does not ship. The PDFs are the
   vector files. Any SVG that drew the old ring and check has been deleted.
@@ -51,8 +51,8 @@ findings from reading the code on 3 Dec 2026; they are not decisions about the b
 
 | Reader | Path it reads | Produced by this kit? |
 |---|---|---|
-| E-mail header logo: `app_secrets.email_logo_url` (set by `scripts/sql/the_company_knows_its_own_brand.sql`) | `brand/kit/04_Web_App_Icons/PWA_192_192x192.png` | Yes. A monogram Q on an ink square, rounded corners. Replacing that file changes the mail logo without a code change. |
-| `supabase/functions/_shared/code_email.ts` (`LOGO`) | `https://quotesdone.com/m/brand/icon_192.png`, which the site proxies to the bucket root `icon_192.png` | Yes, at the root: `icon_192.png`, a monogram Q, 192 x 192. |
+| E-mail header logo: `app_secrets.email_logo_url` (set by `scripts/sql/the_company_knows_its_own_brand.sql`) | `brand/kit/04_Web_App_Icons/PWA_192_192x192.png` | Yes. The word on an ink square, rounded corners. Replacing that file changes the mail logo without a code change. |
+| `supabase/functions/_shared/code_email.ts` (`LOGO`) | `https://quotesdone.com/m/brand/icon_192.png`, which the site proxies to the bucket root `icon_192.png` | Yes, at the root: `icon_192.png`, the word on a square, 192 x 192. |
 | `supabase/functions/pdf_native/render.ts` (fallback through `qd_lockup_dark.png`) and `supabase/functions/_shared/brand_assets/letterhead.html` | Bucket root `qd_lockup_dark.png` | Yes, at the root: `qd_lockup_dark.png`, the ink wordmark on transparent, 1859 x 460, for light pages. |
 
 ### What the code expects that this kit does not produce
