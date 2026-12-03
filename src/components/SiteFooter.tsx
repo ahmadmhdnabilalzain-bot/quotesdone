@@ -2,7 +2,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { CompanyIdentity } from '@/components/CompanyIdentity';
 import { Reveal } from '@/components/motion/reveal';
-import { BrandMark } from '@/components/BrandMark';
 import C from '@/content/company.json';
 import { Ltr } from '@/lib/Ltr';
 
@@ -35,10 +34,7 @@ export function SiteFooter() {
         <Reveal className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-10">
           <div>
             <Link href="/" aria-label="QuotesDone" className="group inline-flex items-center gap-3 font-head text-[21px] font-semibold tracking-tight text-white">
-              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-panel border border-line2 bg-surf shadow-e1">
-                <BrandMark className="h-11 w-11 origin-[56%_52%] scale-[2.05]" />
-              </span>
-              <span>Quotes<span className="text-teal-light">Done</span></span>
+              <span className="font-bold">Quotes<span className="font-light">Done</span></span>
             </Link>
             <p className="mt-5 max-w-[36ch] text-copy text-muted">{t('footer.tagline')}</p>
             {/* Founder, 14 Sep 2026: "our trade license number and details should show in the footer as

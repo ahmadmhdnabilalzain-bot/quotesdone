@@ -1,7 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { ScrollProgress } from '@/components/motion/ScrollProgress';
-import { BrandMark } from '@/components/BrandMark';
 import { PointerLight } from '@/components/ui/pointer-light';
 import { AudienceNav, PortalRow, type NavService } from './AudienceNav';
 
@@ -41,12 +40,8 @@ export function SiteHeader() {
             aria-label="QuotesDone"
             className="group flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap font-head text-[18px] font-semibold tracking-tight text-white sm:text-[19px]"
           >
-            {/* The official mark (drawn inside a padded 800-unit box) is framed, not redrawn: scaled
-                about the artwork's own centre so it fills the tile. */}
-            <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-panel border border-line2 bg-surf shadow-e1 transition-[border-color,box-shadow] duration-slow ease-expo group-hover:border-line3 group-hover:shadow-glow-teal">
-              <BrandMark className="h-9 w-9 origin-[56%_52%] scale-[2.05] transition-transform duration-slow ease-expo group-hover:scale-[2.2]" />
-            </span>
-            <span className="hidden min-[360px]:inline">Quotes<span className="text-teal-light">Done</span></span>
+            {/* The logo is the word alone (founder, 3 Dec 2026): "Quotes" bold, "Done" light. */}
+            <span className="font-bold">Quotes<span className="font-light">Done</span></span>
           </Link>
           <AudienceNav labels={labels} services={services} />
         </div>

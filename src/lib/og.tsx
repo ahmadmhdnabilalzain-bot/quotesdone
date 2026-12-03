@@ -23,12 +23,6 @@ const face = (f: string) => readFile(join(process.cwd(), 'public/fonts/og', `${f
 const FAMILY = 'QD Latin, QD Arabic';
 const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
-// BrandMark.tsx's paths, as a data URI (satori draws <img> SVG reliably; inline gradient ids less so).
-const MARK = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">' +
-  '<path d="M533.9 414.9 A113.4 113.4 0 1 1 495.1 323.4" fill="none" stroke="#f4f6f8" stroke-width="44"/>' +
-  '<path d="M384 409 L429 462 L583 304" fill="none" stroke="#f4f6f8" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-).toString('base64');
 
 const FOOT = {
   en: 'Anonymous quotes from vetted UAE suppliers · quotesdone.com',
@@ -60,13 +54,10 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
         padding: '64px 72px', color: '#EAF4F2', fontFamily: FAMILY,
         backgroundColor: '#10151c',
-        backgroundImage: 'radial-gradient(circle at 18% 12%, rgba(244,246,248,.30), transparent 48%), radial-gradient(circle at 92% 96%, rgba(223,228,234,.20), transparent 46%), linear-gradient(178deg,#173A4B 0%,#10151c 40%,#06121B 100%)' }}>
+        backgroundImage: 'radial-gradient(circle at 18% 12%, rgba(244,246,248,.14), transparent 48%), radial-gradient(circle at 92% 96%, rgba(223,228,234,.08), transparent 46%), linear-gradient(178deg,#1c232d 0%,#10151c 40%,#0a0e13 100%)' }}>
         <div style={{ display: 'flex', flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', flexDirection: row, alignItems: 'center' }}>
-            {/* decorative brand mark inside the image; the card's alt text is set by each route */}
-            {/* oxlint-disable-next-line nextjs/no-img-element */}
-            <img src={MARK} width={84} height={84} alt="QuotesDone mark" style={{ margin: '-14px' }} />
-            <div style={{ display: 'flex', fontSize: 38, fontWeight: 800, margin: '0 22px' }}>QuotesDone</div>
+            <div style={{ display: 'flex', fontSize: 38, fontWeight: 800 }}>QuotesDone</div>
           </div>
           <div style={{ display: 'flex', padding: '8px 20px', borderRadius: 999,
             border: '1px solid rgba(244,246,248,.35)', backgroundColor: 'rgba(244,246,248,.07)' }}>
