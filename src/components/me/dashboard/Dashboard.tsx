@@ -638,7 +638,7 @@ function QuickActions({ lang, onNew, onUpload, onCompare, comparable }) {
             <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary', off ? 'text-muted-foreground' : 'text-foreground')}><Icon className="h-4 w-4" aria-hidden /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold text-foreground">{t(lang, label)}</span>
-              {off ? <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{t(lang, why)}</span> : null}
+              {off ? <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{t(lang, why)}</span> : null}
             </span>
             {!off ? <ArrowRight className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground', rtl && 'rotate-180')} aria-hidden /> : null}
           </button>
