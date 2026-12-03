@@ -187,8 +187,8 @@ Supplier Agreement v19 (effective 3 Dec 2026). Guarded by the values the lead re
 Archives customer-terms-v11 and supplier-agreement-v18 byte-identical; pins computed in SQL; carry lists
 supplier_terms_carries_from = 'v18' and customer_terms_carries_from = 'v11' (the customer carry is read by
 _shared/customer_terms.ts on this branch and must be deployed first). A probe inside the DO block raises on any mismatch.
-Values for the lead to confirm before running: the stored label is 'Customer Terms &amp; Conditions — Version 11' (the script
-writes the same &amp; form for v12); the three archived rows do not already exist; `trg_pages_legal_sync` behaves as the v18
+Values for the lead to confirm before running: the stored label is 'Customer Terms & Conditions — Version 11' with a bare ampersand (read on
+production; the script writes the same form for v12 and guards on v11); the three archived rows do not already exist; `trg_pages_legal_sync` behaves as the v18
 script assumes.
 Not run: no SQL was run against any database from this session.
 

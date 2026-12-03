@@ -12,7 +12,7 @@
 --   legal_documents supplier-agreement v18, content_sha256 c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4
 --   app_secrets customer_terms_version v11, terms_version v18, supplier_terms_version v18, terms_sha256_customer_version v11,
 --               terms_sha256_supplier_version v18, supplier_terms_carries_from v17, customer_terms_carries_from absent
---   app_secrets customer_terms_label 'Customer Terms &amp; Conditions — Version 11' and supplier_terms_label 'Supplier Agreement — Version 18'
+--   app_secrets customer_terms_label 'Customer Terms & Conditions — Version 11' (a bare ampersand, no entity; read on production) and supplier_terms_label 'Supplier Agreement — Version 18'
 --
 -- WHAT THIS CHANGES (one transaction, as a DO block; apply_sql.mjs runs the file as one transaction)
 --   1. The live rows are archived byte-identical: legal_documents customer-terms-v11 and supplier-agreement-v18 (category archived).
@@ -135,6 +135,9 @@ begin
      is distinct from 'customer_terms_version=v11 | supplier_terms_carries_from=v17 | supplier_terms_version=v18 | terms_sha256_customer_version=v11 | terms_sha256_supplier_version=v18 | terms_version=v18' then
     raise exception 'GUARD: app_secrets version keys are not the expected v11 / v18 state; nothing changed';
   end if;
+  if (select value from public.app_secrets where key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 11' then
+    raise exception 'GUARD: customer_terms_label is not the expected v11 label; nothing changed';
+  end if;
   if exists (select 1 from public.app_secrets where key = 'customer_terms_carries_from') then
     raise exception 'GUARD: customer_terms_carries_from already exists but the reissue is not applied; nothing changed';
   end if;
@@ -164,7 +167,7 @@ begin
   update public.app_secrets set value = (select html from public.pages where slug = 'legal_supplier_body'), updated_at = now() where key = 'supplier_terms_html';
   update public.app_secrets set value = 'v12', updated_at = now() where key in ('customer_terms_version', 'terms_sha256_customer_version');
   update public.app_secrets set value = 'v19', updated_at = now() where key in ('terms_version', 'supplier_terms_version', 'terms_sha256_supplier_version');
-  update public.app_secrets set value = 'Customer Terms &amp; Conditions — Version 12', updated_at = now() where key = 'customer_terms_label';
+  update public.app_secrets set value = 'Customer Terms & Conditions — Version 12', updated_at = now() where key = 'customer_terms_label';
   update public.app_secrets set value = 'Supplier Agreement — Version 19', updated_at = now() where key = 'supplier_terms_label';
 
   -- 4. Carry lists.
