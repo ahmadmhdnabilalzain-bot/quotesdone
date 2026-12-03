@@ -49,8 +49,8 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const linkBase = 'relative inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-btn px-2.5 text-small font-medium transition-colors duration-base';
-const linkIdle = 'text-muted hover:bg-teal-light/5 hover:text-white';
-const linkOn = 'text-white after:absolute after:inset-x-3 after:-bottom-[15px] after:h-px after:bg-teal-light after:shadow-[0_0_10px_rgba(244,246,248,.9)]';
+const linkIdle = 'text-muted hover:bg-teal-light/5 hover:text-paper';
+const linkOn = 'text-paper after:absolute after:inset-x-3 after:-bottom-[15px] after:h-px after:bg-teal-light after:shadow-[0_0_10px_rgba(244,246,248,.9)]';
 
 export function AudienceNav({ labels, services }: { labels: AudienceLabels; services: NavService[] }) {
   const [audience, setAudience] = useState<Audience>('visitor');
@@ -100,6 +100,10 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
     : audience === 'customer' ? { href: '/me', label: labels.myPortal }
     : { href: '/portal', label: labels.supplierPortal };
   const items: Item[] = (!mounted || audience === 'visitor') ? [...shared.slice(0, 3), own, ...shared.slice(3)] : [own, ...shared];
+  // The bar carries four choices (founder, 3 Dec 2026: too many buttons); the trades list sits in the
+  // Services menu, and Blog and About are in the footer and the phone menu.
+  const barOnly = new Set(['/#cats', '/blog/', '/about']);
+  const desktopItems = items.slice(1).filter((n) => !barOnly.has(n.href));
   const mobileItems: Item[] = [items[0], { href: '/services', label: labels.services }, ...items.slice(1)];
   const cta = audience === 'supplier' ? { href: '/portal', label: labels.supplierPortal }
     : audience === 'customer' ? { href: '/me', label: labels.myPortal }
@@ -117,7 +121,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
             aria-expanded={open}
             aria-controls={panelId}
             onClick={onTrigger}
-            className={`${linkBase} ${servicesOn ? linkOn : linkIdle} ${open ? 'bg-teal-light/6 text-white' : ''}`}
+            className={`${linkBase} ${servicesOn ? linkOn : linkIdle} ${open ? 'bg-teal-light/6 text-paper' : ''}`}
           >
             {labels.services}
             <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-base ${open ? 'rotate-180 text-teal-light' : ''}`} strokeWidth={1.75} aria-hidden />
@@ -132,7 +136,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
                 <div className="p-6">
                   <div className="flex items-baseline justify-between gap-6">
                     <span className="qd-kicker">{labels.guides}</span>
-                    <Link href="/services#all-trades" className="group inline-flex items-center gap-1.5 text-small font-medium text-teal-light hover:text-white">
+                    <Link href="/services#all-trades" className="group inline-flex items-center gap-1.5 text-small font-medium text-teal-light hover:text-paper">
                       {labels.allTrades}
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 group-hover:rtl:-translate-x-0.5" aria-hidden />
                     </Link>
@@ -147,7 +151,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
                               <Icon className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden />
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate text-small font-medium text-paper group-hover:text-white">{s.title}</span>
+                              <span className="block truncate text-small font-medium text-paper group-hover:text-paper">{s.title}</span>
                               {s.tag ? <span className="mt-0.5 block truncate text-label text-faint">{s.tag}</span> : null}
                             </span>
                           </Link>
@@ -170,7 +174,7 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
             </div>
           </div>
         </div>
-        {items.slice(1).map((n) => (
+        {desktopItems.map((n) => (
           <Link key={n.href + n.label} href={n.href} aria-current={isOn(n.href) ? 'page' : undefined} className={`${linkBase} ${isOn(n.href) ? linkOn : linkIdle}`}>{n.label}</Link>
         ))}
       </nav>
@@ -179,11 +183,11 @@ export function AudienceNav({ labels, services }: { labels: AudienceLabels; serv
         <span className="hidden sm:contents"><LangSwitch /></span>
         {/* A signed-in person does not need a "Sign in" link; the CTA already goes to their portal. */}
         {audience === 'visitor' ? (
-          <Link href="/supplier" className="hidden h-9 items-center whitespace-nowrap px-3 text-small font-medium text-muted transition-colors hover:text-white md:inline-flex xl:hidden">{labels.suppliers}</Link>
+          <Link href="/supplier" className="hidden h-9 items-center whitespace-nowrap px-3 text-small font-medium text-muted transition-colors hover:text-paper md:inline-flex xl:hidden">{labels.suppliers}</Link>
         ) : null}
         {/* below md both portal links sit in PortalRow, under the bar */}
         {audience === 'visitor' ? (
-          <Link href="/me" className="hidden h-9 items-center whitespace-nowrap px-3 text-small font-medium text-muted transition-colors hover:text-white md:inline-flex">{labels.login}</Link>
+          <Link href="/me" className="hidden h-9 items-center whitespace-nowrap px-3 text-small font-medium text-muted transition-colors hover:text-paper md:inline-flex">{labels.login}</Link>
         ) : null}
         {/* 44 px tall on a phone (website audit 10 Nov 2026: measured 93x36 at 390 px, under the 44 px
             tap minimum); the PortalRow buttons under it were already h-11. 40 px from sm up. */}
@@ -224,7 +228,7 @@ export function PortalRow({ customer, supplier }: { customer: string; supplier: 
     return () => window.removeEventListener('storage', onStorage);
   }, []);
   if (audience !== 'visitor') return null;
-  const cls = 'inline-flex h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-btn border border-line2 bg-surf/60 px-3 text-small font-medium text-paper shadow-key transition-colors duration-base hover:border-teal/50 hover:text-white';
+  const cls = 'inline-flex h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-btn border border-line2 bg-surf/60 px-3 text-small font-medium text-paper shadow-key transition-colors duration-base hover:border-teal/50 hover:text-paper';
   return (
     <div className="qd-portal-row container-x relative grid grid-cols-2 gap-2 pb-2.5 md:hidden">
       <Link href="/me" className={cls}>{customer}</Link>

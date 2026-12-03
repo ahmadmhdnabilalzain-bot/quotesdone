@@ -9,7 +9,7 @@ export function PriceSection() {
     <section id="price" className="container-x py-beat-s md:py-beat">
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-5">
-          <SectionHeader eyebrow={t('eyebrow')} index="05" title={t('title')} sub={t('sub')} />
+          <SectionHeader eyebrow={t('eyebrow')} title={t('title')} sub={t('sub')} />
         </div>
         <div className={`reveal lg:col-span-7`}>
           <PriceGuide />

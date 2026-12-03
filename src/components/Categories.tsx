@@ -20,7 +20,6 @@ export function Categories() {
     <section id="cats" className="container-x scroll-mt-20 py-beat-s md:py-beat">
       <SectionHeader
         eyebrow={t('eyebrow')}
-        index="06"
         title={t('title')}
         sub={t('sub')}
         aside={
@@ -31,15 +30,12 @@ export function Categories() {
       />
       {/* These eight are GUIDES for common jobs, never the scope (founder, 14 Sep 2026): the full list
           of trades lives on /services#all-trades and the heading above says every trade is covered. */}
-      <p className="mt-12 font-mono text-label uppercase tracking-caps text-faint">{t('guides')}</p>
+      <p className="mt-12 text-[14px] font-semibold text-faint">{t('guides')}</p>
       <ul className={`reveal mt-4 grid border-t border-(--line2) md:grid-cols-2 md:gap-x-10`}>
-        {items.map((it, i) => (
+        {items.map((it) => (
           <li key={it.slug} className="group flex items-center gap-5 border-b border-(--line) py-5">
-            <span className="w-6 shrink-0 font-mono text-[12px] tabular text-faint transition-colors duration-300 group-hover:text-teal-light">
-              {String(i + 1).padStart(2, '0')}
-            </span>
             <div className="min-w-0 flex-1">
-              <Link href={`/services/${it.slug}`} className="font-head text-[clamp(17px,1.7vw,20px)] font-semibold tracking-[-0.02em] text-white transition-colors duration-300 hover:text-teal-light rtl:tracking-normal">
+              <Link href={`/services/${it.slug}`} className="font-head text-[clamp(17px,1.7vw,20px)] font-semibold tracking-[-0.02em] text-paper transition-colors duration-300 hover:text-teal-light rtl:tracking-normal">
                 {it.title}
               </Link>
               <p className="mt-1 text-[13px] text-faint">{toTags(it.tags).join(' · ')}</p>

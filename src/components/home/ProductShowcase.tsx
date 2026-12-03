@@ -24,7 +24,6 @@ export function ProductShowcase() {
     <section id="how" className="container-x scroll-mt-20 py-beat-s md:py-beat-l">
       <SectionHeader
         eyebrow={t('eyebrow')}
-        index="01"
         title={t('title')}
         sub={t('sub')}
         aside={
@@ -37,7 +36,7 @@ export function ProductShowcase() {
       <ProductFrame className="reveal mt-14 md:mt-16" title={<span dir="ltr">quotesdone.com/me/requests/QD-24-0917</span>} sampleLabel={t('sample')}>
         {/* the brief */}
         <div className="flex flex-col gap-1 border-b border-line px-5 py-5 md:flex-row md:items-center md:justify-between md:px-7">
-          <p className="font-head text-[17px] font-semibold tracking-snug text-white">{t('job')}</p>
+          <p className="font-head text-[17px] font-semibold tracking-snug text-paper">{t('job')}</p>
           <p className="text-small text-faint">{t('jobMeta')}</p>
         </div>
 
@@ -130,7 +129,7 @@ export function ProductShowcase() {
                         )}
                         <span className="mt-1 block font-mono text-[11.5px] text-faint" dir="ltr">{q.id} · {q.items} · {q.days}</span>
                       </div>
-                      <span className={`shrink-0 font-mono text-[15px] font-medium tabular ${chosen ? 'text-white' : 'text-muted'}`} dir="ltr">AED {q.total}</span>
+                      <span className={`shrink-0 font-mono text-[15px] font-medium tabular ${chosen ? 'text-paper' : 'text-muted'}`} dir="ltr">AED {q.total}</span>
                     </div>
                   </li>
                 );
@@ -157,7 +156,7 @@ function StepLabel({ n, label }: { n: string; label: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="font-mono text-label tabular text-teal-light">{n}</span>
-      <span className="text-[14px] font-semibold text-white">{label}</span>
+      <span className="text-[14px] font-semibold text-paper">{label}</span>
       <span className="h-px flex-1 bg-linear-to-r from-teal/40 to-transparent rtl:bg-linear-to-l" aria-hidden />
     </div>
   );

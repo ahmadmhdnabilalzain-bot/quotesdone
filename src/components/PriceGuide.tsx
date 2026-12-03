@@ -84,7 +84,7 @@ export function PriceGuide({ slug }: { slug?: string }) {
               dir="auto" value={q} maxLength={300} onChange={(e) => setQ(e.target.value)} placeholder={t('ph')}
               className="min-w-0 flex-1 rounded-full border border-(--line2) bg-navy-deep/60 px-5 py-3 text-[14.5px] text-paper shadow-key outline-hidden placeholder:text-faint focus-visible:border-teal focus-visible:ring-2 focus-visible:ring-teal/30"
             />
-            <button type="submit" disabled={busy} aria-busy={busyShown || undefined} className="btn-key press inline-flex items-center justify-center gap-2 rounded-full bg-teal px-6 py-3 text-[14px] font-bold text-[#04231F] hover:bg-[#f4f6f8] disabled:cursor-progress disabled:opacity-50">
+            <button type="submit" disabled={busy} aria-busy={busyShown || undefined} className="btn-key press inline-flex items-center justify-center gap-2 rounded-full bg-teal px-6 py-3 text-[14px] font-bold text-on-teal hover:bg-teal-light disabled:cursor-progress disabled:opacity-50">
               {busyShown ? <Spinner /> : null}
               {busy ? t('busy') : t('submit')}
             </button>

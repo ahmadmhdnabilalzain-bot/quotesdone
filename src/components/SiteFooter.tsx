@@ -23,7 +23,7 @@ export function SiteFooter() {
   const col = 'font-mono text-label font-medium uppercase tracking-caps text-faint';
   const link = 'inline-flex min-h-[28px] items-center text-copy text-muted transition-colors duration-base hover:text-teal-light';
   const cols: [string, [string, string][]][] = [
-    [t('footer.company'), [['/about', t('footer.about')], ['/contact', t('footer.contact')], ['/faq', t('footer.faq')], ['/services', t('footer.services')]]],
+    [t('footer.company'), [['/about', t('footer.about')], ['/contact', t('footer.contact')], ['/faq', t('footer.faq')], ['/services', t('footer.services')], ['/blog/', t('nav.blog')]]],
     [t('footer.legal'), [['/terms', t('footer.terms')], ['/privacy', t('footer.privacy')], ['/cookie-policy', t('footer.cookies')], ['/refund-policy', t('footer.refunds')]]],
     [t('footer.more'), [['/supplier-agreement', t('footer.supplier')], ['/acceptable-use', t('footer.aup')], ['/disclaimer', t('footer.disclaimer')], ['/complaints', t('footer.complaints')]]],
   ];
@@ -33,7 +33,7 @@ export function SiteFooter() {
       <div className="container-x relative">
         <Reveal className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-10">
           <div>
-            <Link href="/" aria-label="QuotesDone" className="group inline-flex items-center gap-3 font-head text-[21px] font-semibold tracking-tight text-white">
+            <Link href="/" aria-label="QuotesDone" className="group inline-flex items-center gap-3 font-head text-[21px] font-semibold tracking-tight text-paper">
               <span className="font-bold">Quotes<span className="font-light">Done</span></span>
             </Link>
             <p className="mt-5 max-w-[36ch] text-copy text-muted">{t('footer.tagline')}</p>
@@ -81,10 +81,6 @@ export function SiteFooter() {
         <div className="mt-14 border-t border-line pb-10 pt-6 font-mono text-label leading-relaxed text-faint">
           <CompanyIdentity locale={locale} variant="footer" rights={t('footer.rights')} />
         </div>
-      </div>
-      {/* the sign-off: the wordmark set huge, cut by the viewport edge, lit from above */}
-      <div aria-hidden className="pointer-events-none relative mb-[-0.22em] select-none overflow-hidden text-center font-head font-semibold leading-none tracking-display text-transparent [-webkit-text-stroke:1px_rgba(244,246,248,.16)] text-[clamp(64px,17vw,260px)]" dir="ltr">
-        QuotesDone
       </div>
     </footer>
   );
