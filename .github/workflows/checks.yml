@@ -54,7 +54,7 @@ jobs:
     # the 20-minute cap cancelled the job inside "A scanned drawing is redacted by OCR" on #1751 (run 41360091215) with nothing failing.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # 4 NOV 2026 (it_engineer; founder: "merging is extremely slow"). The two OCR steps below took 743 s + 29 s of
@@ -76,7 +76,7 @@ jobs:
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' 2>/dev/null) || { echo "run=true" >> "$GITHUB_OUTPUT"; echo "file list unavailable: run"; exit 0; }
           [ -n "$files" ] || { echo "run=true" >> "$GITHUB_OUTPUT"; echo "empty file list: run"; exit 0; }
           if echo "$files" | grep -qE '^(supabase/functions/(_shared/(scan_|ocr|anonymise|identity|drawing|redact|pdf_|doc_read/|cad|stroke_font|boq_|supplier_copy|attachment|vendor/|zz_demo)|drawing_|cad_)|scripts/(cad|lib/scan_ocr|lib/supabase_keys)|public/ocr/|\.github/workflows/checks\.yml|package(-lock)?\.json|deno\.(json|lock))'; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "drawing/OCR code changed: run"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "no drawing/OCR change: the OCR steps are skipped on this PR"; fi
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -202,10 +202,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -231,10 +231,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -251,7 +251,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
@@ -321,7 +321,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
