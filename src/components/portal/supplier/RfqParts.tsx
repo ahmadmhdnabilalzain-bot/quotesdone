@@ -192,7 +192,42 @@ export function BoqTable({ boq, confidence, lang, onQuote }: { boq: any; confide
       </div>
       {/* Kit BOQ language (see BoqShowcase): mono line codes, mono caps header, tabular quantities.
           Kept a real <table> so sections, caption and headers stay announced. */}
-      <div className="max-h-[420px] overflow-auto">
+      {/* BELOW md EACH LINE IS A CARD (round-4 review of 3 Dec 2026, R2): at 390 px the table showed only "#" and "Description",
+          with Qty, Unit and Confidence clipped past the edge and nothing saying so. A phone reads the description first, then
+          Qty / Unit / Confidence on one row of three; from md up the table below is unchanged. Labels are English: the supplier
+          portal is English only (founder ruling 1008). */}
+      <ol className="max-h-[480px] overflow-auto md:hidden" aria-label="Bill of quantities lines">
+        {(() => { let lastSec = ''; return rows.map((r, i) => {
+          const sec = String(r.section || '');
+          const secShown = ar && r.section_ar ? r.section_ar : sec;
+          const head = sec && sec !== lastSec ? secShown : '';
+          if (head) lastSec = sec;
+          const c = CONF[String(r.confidence || '')];
+          return (
+            <li key={i} className="border-t border-(--line) first:border-t-0">
+              {head ? <div className="bg-secondary/40 px-4 pb-1.5 pt-3 font-mono text-label uppercase tracking-caps text-primary">{head}</div> : null}
+              <div className="px-4 py-3 text-[13px]">
+                <div className="flex items-start gap-3">
+                  <span className="shrink-0 font-mono text-label tabular-nums text-primary">{String(i + 1).padStart(3, '0')}</span>
+                  <div className="min-w-0 text-foreground">
+                    {ar && r.description_ar
+                      ? <><div>{r.description_ar}</div><div dir="ltr" className="mt-0.5 text-start text-[12px] text-muted-foreground">{r.description}</div></>
+                      : <div dir="auto">{r.description || '—'}</div>}
+                    {r.specification ? <div className="mt-0.5 text-[12px] text-foreground/85">{'Specified: '}<bdi>{String(r.specification)}</bdi></div> : null}
+                    {r.basis ? <div className="mt-0.5 text-[11.5px] text-muted-foreground">{r.basis}</div> : null}
+                  </div>
+                </div>
+                <dl className="mt-2 grid grid-cols-3 gap-2 ps-10">
+                  <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Qty</dt><dd className="font-mono tabular-nums text-foreground">{r.qty == null ? '—' : nf.format(Number(r.qty))}</dd></div>
+                  <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Unit</dt><dd className="font-mono text-muted-foreground">{r.unit || '—'}</dd></div>
+                  <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Confidence</dt><dd>{c ? <span className={cn('rounded-chip border px-2 py-0.5 font-mono text-[11px]', c.cls)}>{ar ? c.ar : c.en}</span> : '—'}</dd></div>
+                </dl>
+              </div>
+            </li>
+          );
+        }); })()}
+      </ol>
+      <div className="hidden max-h-[420px] overflow-auto md:block">
         <table className="w-full border-collapse text-[13px]">
           <caption className="sr-only">{ar ? 'جدول الكميات: الوصف والكمية والوحدة' : 'Bill of quantities: description, quantity and unit'}</caption>
           <thead className="sticky top-0 z-1 bg-card">

@@ -890,7 +890,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           it is the last thing in the card, so at the bottom it sits below the last control. pe-16 on phones keeps it clear of the
           docked assistant bubble (measured 29px overlap, 14 Sep). Round-4 review (R1): a row passing under it fades into the card
           (as screen 1's and the cards' bars do) instead of being cut at a hard edge; the safe-area inset is in its padding, and its
-          measured height (134 px at 390, 111 px at 1440 with the "Tick at least one" line) is html's scroll-padding-bottom. */}
+          measured height (130 px at 390, 107 px at 1440 with the "Tick at least one" line) is html's scroll-padding-bottom. */}
       <div className={cn('mt-4 border-t border-border bg-card px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 shadow-[0_-18px_18px_-6px_hsl(var(--card))] sm:pe-5')} data-testid="confirm-bar" data-qd-sticky-bar={typing ? undefined : ''} ref={barRef}>
         {/* THE ANSWER TO HIS PRESS, WHERE HIS THUMB IS (review of slice 4, finding 4: "Done" was drawn 490 px below a 844 px screen) */}
         <div role="status" aria-live="polite">
