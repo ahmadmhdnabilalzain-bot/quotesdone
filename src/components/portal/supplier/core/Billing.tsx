@@ -196,7 +196,8 @@ function PdfLink({ fetchPdf }) {
     setBusy(false); if (!ok) setMsg('The document could not be prepared. Please try again.');
   };
   return (<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-    <button type="button" className="inline-flex min-h-11 items-center text-primary font-semibold text-[12.5px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" disabled={busy} onClick={open}>{busy ? 'Preparing…' : 'Download PDF'}</button>
+    {/* the same outline button, at the same size, as View / Download / Replace beside it (review of 3 Dec 2026, S12: the row mixed four styles) */}
+    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} aria-busy={busy || undefined} onClick={open}>{busy ? 'Preparing…' : 'Download PDF'}</Button>
     {msg ? <span role="alert" className="text-[12px] text-danger-fg">{msg}</span> : null}
   </span>);
 }
@@ -218,10 +219,10 @@ function Receipts({ token, lang, onExpired }) {
     <Card className="qd-panel p-5">
       <div className={S.h2}>{ar ? 'إيصالات الدفع' : 'Payment receipts'}</div>
       <ul className="mt-3 flex flex-col gap-2">{list.map((r) => (
-        <li key={(r.kind || 'dues') + ':' + (r.id ?? r.paid_at)} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-[13.5px]">
+        <li key={(r.kind || 'dues') + ':' + (r.id ?? r.paid_at)} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-[13.5px] [&_.tabular-nums]:whitespace-nowrap">
           <span>{r.kind === 'registration' ? (ar ? 'رسوم الاشتراك السنوية · ' : 'Annual subscription fee · ') : ''}<Ltr className="font-semibold tabular-nums">{aed(lang, r.total)}</Ltr> · <Ltr>{fmtDate(r.paid_at, lang)}</Ltr></span>
           {/* A paid receipt is sealed: View / Download work, Replace / Remove say why not (instruction 524). */}
-          <span className="inline-flex flex-wrap items-center gap-3">
+          <span className="inline-flex flex-wrap items-center gap-1.5 [&>.text-muted-foreground]:ms-1.5">
             <DocActions lang={lang} name={'receipt-' + (r.id ?? 'registration') + '.pdf'} sealed="paid_invoice"
               getUrl={async () => { const j = await call('supplier_api', { action: 'receipt_pdf', kind: r.kind, due_id: r.id, lang: 'en' }, token); return j && j.ok && j.url ? j.url : null; }} />
             {/* OUR invoice for the same payment (audit 22 Sep 2026, finding 2): Stripe issues none. */}

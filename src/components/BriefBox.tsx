@@ -74,7 +74,7 @@ export function BriefBox() {
             putting the job description in a GET query string. */}
         <form method="post" onSubmit={(e) => { e.preventDefault(); check(); }}>
           <div className="flex flex-col gap-0.5 px-5 pt-4">
-            <h2 className="font-head text-[15px] font-semibold tracking-[-0.01em] text-white rtl:tracking-normal">{t('title')}</h2>
+            <h2 className="font-head text-[15px] font-semibold tracking-[-0.01em] text-paper rtl:tracking-normal">{t('title')}</h2>
             <span className="text-[12px] text-faint">{t('sub')}</span>
           </div>
           <label htmlFor={id} className="sr-only">{t('label')}</label>
@@ -106,7 +106,7 @@ export function BriefBox() {
                   dir="auto"
                   disabled={busy}
                   onClick={() => { setText(ex); check(ex); }}
-                  className="rounded-full px-3 py-1.5 text-[12px] text-muted shadow-[inset_0_0_0_1px_rgba(110,231,212,.14)] transition-[color,box-shadow] duration-300 hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(110,231,212,.4)] disabled:cursor-progress disabled:opacity-50"
+                  className="rounded-full px-3 py-1.5 text-[12px] text-muted shadow-[inset_0_0_0_1px_rgba(244,246,248,.14)] transition-[color,box-shadow] duration-300 hover:text-paper hover:shadow-[inset_0_0_0_1px_rgba(244,246,248,.4)] disabled:cursor-progress disabled:opacity-50"
                 >
                   {/* An example in the other language is tagged, so it reads as the bilingual router it
                       demonstrates. The tag follows the page direction and the example is isolated in
@@ -125,7 +125,7 @@ export function BriefBox() {
               type="submit"
               disabled={busy}
               aria-busy={busyShown || undefined}
-              className="press inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-teal px-5 py-2.5 text-[14px] font-bold text-[#04231F] shadow-[0_14px_36px_-16px_rgba(20,184,166,.85)] transition-colors hover:bg-[#1ED0BC] disabled:cursor-progress"
+              className="press inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-teal px-5 py-2.5 text-[14px] font-bold text-on-teal shadow-[0_14px_36px_-16px_rgba(244,246,248,.85)] transition-colors hover:bg-teal-light disabled:cursor-progress"
             >
               {busyShown ? <Spinner /> : null}
               {busy ? t('busy') : t('submit')}
@@ -144,11 +144,11 @@ export function BriefBox() {
           {res && res.recognised && (
             <div className="border-t border-(--line) bg-navy-deep/40 px-5 py-5">
               <dl className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-panel bg-teal/6 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_rgba(110,231,212,.2)]">
+                <div className="rounded-panel bg-teal/6 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_rgba(244,246,248,.2)]">
                   <dt className="font-mono text-[12px] uppercase tracking-[0.16em] text-faint rtl:font-sans rtl:tracking-normal">{t('recognised')}</dt>
-                  <dd className="mt-1 font-head text-[15px] font-semibold text-white">{res.label}</dd>
+                  <dd className="mt-1 font-head text-[15px] font-semibold text-paper">{res.label}</dd>
                 </div>
-                <div className="rounded-panel px-3.5 py-2.5 shadow-[inset_0_0_0_1px_rgba(110,231,212,.1)]">
+                <div className="rounded-panel px-3.5 py-2.5 shadow-[inset_0_0_0_1px_rgba(244,246,248,.1)]">
                   <dt className="font-mono text-[12px] uppercase tracking-[0.16em] text-faint rtl:font-sans rtl:tracking-normal">{t('emirate')}</dt>
                   <dd className="mt-1 text-[14px] text-paper">{res.emirate || t('noEmirate')}</dd>
                 </div>
@@ -159,7 +159,7 @@ export function BriefBox() {
                   <ol className="mt-2 space-y-1.5">
                     {res.questions.map((q, i) => (
                       <li key={q.key || i} dir="auto" className="flex gap-2.5 text-[13.5px] leading-relaxed text-paper">
-                        <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[11px] text-teal-light shadow-[inset_0_0_0_1px_rgba(20,184,166,.5)]">{i + 1}</span>
+                        <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[11px] text-teal-light shadow-[inset_0_0_0_1px_rgba(244,246,248,.5)]">{i + 1}</span>
                         {q.question}
                       </li>
                     ))}
@@ -187,7 +187,7 @@ export function BriefBox() {
                 onClick={proceed}
                 disabled={going}
                 aria-busy={goingShown || undefined}
-                className="press mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal px-5 py-3 text-[14.5px] font-bold text-[#04231F] transition-colors hover:bg-[#1ED0BC] disabled:cursor-progress sm:w-auto"
+                className="press mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal px-5 py-3 text-[14.5px] font-bold text-on-teal transition-colors hover:bg-teal-light disabled:cursor-progress sm:w-auto"
               >
                 {goingShown ? <Spinner /> : null}
                 {t('continue')}

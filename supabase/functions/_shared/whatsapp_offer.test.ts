@@ -3,6 +3,7 @@
 // and SQL; the yes is the model's reading (stub models below), never a keyword; the code a supplier sends from WhatsApp is 8 digits.
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert@1';
 import { carriesOffer, confirmLine, CONSENT_SYS, optinCodeIn, OUR_WHATSAPP, readConsentReply, WHATSAPP_OFFER, whatsappFact, whatsappTail, withWhatsappTail } from './whatsapp_offer.ts';
+import { BRIEF_TEXT } from './brief.generated.ts';
 import { m365FinalTouchText } from '../send_outbox/m365_lane.ts';
 
 const SQL = 'scripts/sql/every_supplier_invitation_offers_whatsapp_and_a_model_read_yes_opens_job_requests_there.sql';
@@ -16,8 +17,10 @@ Deno.test('the offer is one sentence in code and SQL, English, no link; our numb
   assertFalse(/https?:\/\/|www\.|\.com\b/i.test(WHATSAPP_OFFER), 'a link in the offer (ruling 1301)');
   assertFalse(/[\u0600-\u06ff]/.test(WHATSAPP_OFFER), 'suppliers are written to in English only');
   assert(/WhatsApp/.test(WHATSAPP_OFFER) && /job requests/.test(WHATSAPP_OFFER));
-  const company = JSON.parse(Deno.readTextFileSync('src/content/company.json'));
-  assertEquals(OUR_WHATSAPP, company.phone.number);
+  // The website's facts file carries no telephone number (owner's decision, 3 Dec 2026): the customer WhatsApp line is read from the company brief.
+  const published = BRIEF_TEXT.match(/WhatsApp \*\*(\+[0-9 ]+?)\*\* \(messages only/);
+  assert(published, 'the brief no longer has the "WhatsApp **<number>** (messages only" line (knowledge/brief/company.md)');
+  assertEquals(OUR_WHATSAPP, published[1], 'OUR_WHATSAPP is not the WhatsApp number the brief publishes to customers');
   // 19 Nov 2026 (ceo): the last note no longer writes the number out; a supplier gets it only in confirmLine, after he asked
   assertFalse(m365FinalTouchText({ company: 'Sigma Ceramics' }).includes(OUR_WHATSAPP), 'the last note carries the WhatsApp number');
 });

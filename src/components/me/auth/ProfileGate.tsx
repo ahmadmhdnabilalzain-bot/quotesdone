@@ -58,8 +58,13 @@ function ProfileGate({ token, lang, theme, onDone }) {
   return (<AuthShell lang={lang}><Card className="w-full p-6 sm:p-7">
     <h1 className="font-head text-[20px] font-extrabold tracking-tight text-foreground">{t(lang, 'gate_title')}</h1>
     <div className={cn(S.sub, 'mt-1.5')}>{t(lang, 'gate_sub')}</div>
-    <Input className="mt-3" aria-label={t(lang, 'full_name')} autoComplete="name" placeholder={t(lang, 'full_name')} value={full_name} onChange={(e) => setFullName(e.target.value)} />
-    <Input className="mt-3" aria-label={t(lang, 'acct_phone')} type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t(lang, 'mobile_ph')} value={phone} onChange={(e) => setPhone(e.target.value)} />
+    {/* VISIBLE LABELS (WCAG 3.3.2; review of 3 Dec 2026, C9): name and mobile were named by their placeholders alone,
+        which vanish the moment a value is typed or pre-filled. Labelled as the date of birth already was, from the
+        copy the account page uses; the placeholder stays as the format hint. */}
+    <label htmlFor="qd-gate-name" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'full_name')}</label>
+    <Input id="qd-gate-name" autoComplete="name" placeholder={t(lang, 'full_name')} value={full_name} onChange={(e) => setFullName(e.target.value)} />
+    <label htmlFor="qd-gate-mobile" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'acct_phone')}</label>
+    <Input id="qd-gate-mobile" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t(lang, 'mobile_ph')} value={phone} onChange={(e) => setPhone(e.target.value)} />
     <label htmlFor="qd-dob" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'dob_label')}</label>
     {/* The native date picker follows the customer's chosen theme; it was pinned dark (audit 14 Sep). */}
     <Input id="qd-dob" type="date" className="mt-0" style={{ colorScheme: theme === 'light' ? 'light' : 'dark' }} value={dob} required aria-invalid={isUnder18(dob) || undefined} onChange={(e) => setDob(e.target.value)} />
@@ -69,13 +74,13 @@ function ProfileGate({ token, lang, theme, onDone }) {
         number was to verify it first - which is impossible if it is the wrong number. */}
     <Button className="w-full mt-3" disabled={busy === 'save'} onClick={saveProfile}>{busy === 'save' ? t(lang, 'saving') : t(lang, 'save_details')}</Button>
     {profileDone && <>
-      <div className={cn(S.h2, 'mt-4')}>{t(lang, 'verify_mobile')} {st.phone_verified ? <span className="text-primary text-[12px] font-bold ml-1.5">{t(lang, 'verified')}</span> : null}</div>
+      <div className={cn(S.h2, 'mt-4')}>{t(lang, 'verify_mobile')} {st.phone_verified ? <span className="ms-1.5 text-[12.5px] font-semibold text-ok-fg">{t(lang, 'verified')}</span> : null}</div>
       {!st.phone_verified && (!sentSms ? <div className="mt-3 flex flex-wrap items-center gap-3"><Button size="sm" disabled={busy === 'sms'} onClick={() => sendSms('whatsapp')}>{busy === 'sms' ? t(lang, 'sending') : t(lang, 'send_wa')}</Button><Button variant="link" className="px-0 h-auto" disabled={busy === 'sms'} onClick={() => sendSms('sms')}>{t(lang, 'send_sms')}</Button></div>
         : <><div className={S.hint}>{t(lang, sentSms === 'call' ? 'call_note' : sentSms === 'whatsapp' ? 'wa_note' : sentSms === 'sms_failover' ? 'wa_failed_note' : 'junk_note')}</div>{sentSms === 'whatsapp' && <Button variant="link" className="px-0 h-auto" disabled={busy === 'sms'} onClick={() => sendSms('sms')}>{t(lang, 'send_by_sms')}</Button>}<div className={S.frow}><Input aria-label={t(lang, 'code_label')} inputMode="numeric" autoComplete="one-time-code" placeholder={t(lang, 'code_placeholder')} value={smsCode} onChange={(e) => setSmsCode(e.target.value)} /><Button size="sm" disabled={busy === 'vsms'} onClick={verifySms}>{t(lang, 'verify')}</Button></div><Button variant="link" className="mt-1 px-0 h-auto" onClick={() => { setSentSms(false); setSmsCode(''); }}>{t(lang, 'use_diff_number')}</Button></>)}
       {/* Asked the moment the mobile is verified, inside sign-up (founder, 14-15 Sep 2026); the terms
           step does not appear until it is answered, and kyc accept_terms refuses without the answer. */}
       {st.phone_verified && !waSignupSettled(st.whatsapp) && <div className="mt-4"><WhatsAppChoice token={token} lang={lang} mode="signup" current={st.whatsapp} mobile={st.phone} onDone={() => load()} /></div>}
-      <div className={cn(S.h2, 'mt-4')}>{t(lang, 'verify_email_h')} {st.email_verified ? <span className="text-primary text-[12px] font-bold ml-1.5">{t(lang, 'verified')}</span> : null}</div>
+      <div className={cn(S.h2, 'mt-4')}>{t(lang, 'verify_email_h')} {st.email_verified ? <span className="ms-1.5 text-[12.5px] font-semibold text-ok-fg">{t(lang, 'verified')}</span> : null}</div>
       {!st.email_verified && (!sentEmail ? <Button size="sm" className="mt-3" disabled={busy === 'em'} onClick={sendEmailCode}>{busy === 'em' ? t(lang, 'sending') : t(lang, 'send_email_code')}</Button>
         : <><div className={S.hint}>{t(lang, 'junk_note')}</div><div className={S.frow}><Input aria-label={t(lang, 'code_label')} inputMode="numeric" autoComplete="one-time-code" placeholder={t(lang, 'code_placeholder')} value={emCode} onChange={(e) => setEmCode(e.target.value)} /><Button size="sm" disabled={busy === 'vem'} onClick={verifyEmail}>{t(lang, 'verify')}</Button></div></>)}
       {st.phone_verified && st.email_verified && waSignupSettled(st.whatsapp) && <>

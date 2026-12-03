@@ -17,6 +17,7 @@
 // The session lives under its own storage key, so it never mixes with a customer or supplier session on the same
 // browser (the three-key trap of 13 Aug 2026). English only: no customer or supplier ever sees this screen.
 import { useCallback, useEffect, useState } from 'react';
+import { Wordmark } from '@/components/Wordmark';
 import type { Factor } from '@supabase/auth-js';
 import { supaClient } from '@/lib/supaClient';
 import { SUPA_ANON, fnUrl } from '@/lib/supaEnv';
@@ -126,7 +127,7 @@ export function AdminTwoStep() {
   );
 
   return (
-    <div lang="en" dir="ltr" className="mx-auto grid w-full max-w-[1080px] items-center gap-10 px-4 py-10 sm:px-5 md:min-h-[76vh] md:grid-cols-[1.05fr_minmax(380px,420px)] md:py-16">
+    <div lang="en" dir="ltr" className="mx-auto grid min-h-screen w-full max-w-[1080px] content-center items-center gap-10 px-4 py-10 sm:px-5 md:grid-cols-[1.05fr_minmax(380px,420px)] md:py-16">
       <div className="hidden md:block">
         <Kicker>Administrators</Kicker>
         <h2 className="mt-5 font-head text-h2 text-foreground">Two-step sign-in</h2>
@@ -144,8 +145,10 @@ export function AdminTwoStep() {
         </ol>
       </div>
       <div className="w-full justify-self-center md:justify-self-end">
+        {/* the word logo above the card (review 3 Dec 2026: the page carried no brand at all); centred
+            vertically by the root's min-h-screen + content-center */}
+        <Wordmark className="mb-5 block text-[24px] text-foreground" />
         <Card className="relative w-full overflow-hidden p-6 shadow-e3 sm:p-8">
-          <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-linear-to-r from-transparent via-primary/80 to-transparent" />
           <div className="mb-5 md:hidden"><Kicker>Administrators</Kicker></div>
 
           {step === 'loading' && <output className="block text-copy text-muted-foreground">Checking this session…</output>}
@@ -178,7 +181,7 @@ export function AdminTwoStep() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={enrolment.qr} alt="QR code for your authenticator app" width={184} height={184} className="mx-auto mt-5 rounded-md bg-white p-2" />
               <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Cannot scan? Enter this setup key in the app instead:</p>
-              <code className="mt-1 block break-all rounded-md border border-border bg-secondary/40 px-3 py-2 font-mono text-[13px] text-foreground">{enrolment.secret}</code>
+              <code style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }} className="mt-1 block break-all rounded-md border border-border bg-secondary/40 px-3 py-2 text-[13px] text-foreground">{enrolment.secret}</code>
               {codeInput(verifyTotp, 'Authenticator code')}
               <Button size="lg" className="mt-3 w-full" disabled={busy} onClick={verifyTotp}>{busy ? 'Checking…' : 'Confirm and finish'}</Button>
             </>) : <output className="mt-5 block text-copy text-muted-foreground">{busy ? 'Preparing your QR code…' : ''}</output>}

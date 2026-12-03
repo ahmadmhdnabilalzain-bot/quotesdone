@@ -104,7 +104,7 @@ test('the rejected card: not approved, every missing item, how to reopen only wh
   const card = DASH.slice(DASH.indexOf('function RegistrationNotApproved'), DASH.indexOf('// M15: the workspace'));
   assert.match(card, /NOT_APPROVED/); assert.match(card, /mailto:/);
   assert.match(card, /-my-3 inline-block py-3/, 'the mailto link lost its 44 px tap height (review note b)');
-  assert.match(RR.REJECTED_NEXT, /management@quotesdone\.com/);
+  assert.match(RR.REJECTED_NEXT, /info@quotesdone\.com/);
   // The reopen sentence is true only for a registration closed for being incomplete, and only by saving the profile: the gate's own
   // rule, read from the schema, must still say so.
   assert.match(GATE_ALL, /p_source = 'save_profile' and coalesce\(l\.rejection_reason, ''\) like 'registration incomplete after %'/);

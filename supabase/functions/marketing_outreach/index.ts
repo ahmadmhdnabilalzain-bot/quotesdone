@@ -108,9 +108,9 @@ function render(m: string, d: any, flash = '') {
   const head = `<div style="font-weight:800;font-size:18px">${esc(p.full_name)}</div><div style="color:#6b7280">${esc(p.role_title)}, ${esc(p.company)} · ${esc(p.status)}</div>` +
     (p.linkedin_url ? `<div style="margin-top:6px"><a href="${esc(p.linkedin_url)}" rel="noopener">${esc(p.linkedin_url)}</a></div>` : '');
   const follows = (d.follow_ups || []).map((f: { body: string; token: string }) => box(L.follow, f.body, rtl) + `<div style="font-size:12px"><a href="?m=${esc(f.token)}">${esc(f.token.slice(0, 8))}</a></div>`).join('');
-  return page((flash ? `<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px;margin-bottom:12px">${esc(flash)}</div>` : '') + head +
+  return page((flash ? `<div style="background:#F4F6F8;border:1px solid #C5CCD4;border-radius:10px;padding:10px;margin-bottom:12px">${esc(flash)}</div>` : '') + head +
     box(L.message, d.body, rtl) + (d.note ? box(L.note, d.note, rtl) : '') + (d.reply_text ? box('Reply · الرد', d.reply_text, rtl) : '') + follows +
-    btn(m, 'sent', L.sent, '#0d9488') + btn(m, 'converted', L.converted, '#1d4ed8') + btn(m, 'declined', L.declined, '#6b7280') +
+    btn(m, 'sent', L.sent, '#10151C') + btn(m, 'converted', L.converted, '#374151') + btn(m, 'declined', L.declined, '#6b7280') +
     `<form method="post" action="?m=${esc(m)}" style="margin-top:16px"><input type="hidden" name="a" value="replied"><label style="font-size:13px;color:#374151">${esc(L.reply)}</label><textarea name="reply" rows="5" dir="auto" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d1d5db;border-radius:10px;padding:10px;font-size:14px"></textarea><button type="submit" style="margin-top:8px;background:#111827;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer">${esc(L.reply)}</button></form>`);
 }
 

@@ -59,3 +59,9 @@ test('the status page carries the escalation and both Arabic status labels', () 
     assert.ok(page.includes(s), 'missing: ' + s);
   }
 });
+
+// 3 Dec 2026: the owner's no-phone rule is about the company's own numbers. The Ministry consumer hotline is
+// the regulator's number and stays on the page (the check above requires it); no company number may appear.
+test('the status page prints no company telephone number', () => {
+  assert.doesNotMatch(page, /\+971|\+1[ -]?218|wa\.me/);
+});

@@ -15,9 +15,9 @@ const N = 5;
 const CYCLE = 10; // s: drift → level → choose + unseal → hold → release
 const W = 1.25;
 const H = 1.7;
-const TEAL = new Color('#6EE7D4');
-const GOLD = new Color('#F6DD8C');
-const SLAB = new Color('#0F2231');
+const TEAL = new Color('#ffffff');
+const GOLD = new Color('#f4f6f8');
+const SLAB = new Color('#171d26');
 const SLAB_GOLD = new Color('#2A2A1C');
 const slabGeo = new BoxGeometry(W, H, 0.05);
 const edgeGeo = new EdgesGeometry(slabGeo);
@@ -82,26 +82,26 @@ function Slab({ i }: { i: number }) {
   return (
     <group ref={g}>
       <mesh geometry={slabGeo}>
-        <meshStandardMaterial ref={body} color="#0F2231" emissive="#0B8276" emissiveIntensity={0.25} transparent opacity={0.78} roughness={0.3} metalness={0.45} />
+        <meshStandardMaterial ref={body} color="#171d26" emissive="#c5ccd4" emissiveIntensity={0.25} transparent opacity={0.78} roughness={0.3} metalness={0.45} />
       </mesh>
       <lineSegments geometry={edgeGeo}>
         <lineBasicMaterial ref={edge} transparent />
       </lineSegments>
       {/* the supplier's name, only ever seen once the bar has slid off */}
       <mesh geometry={barGeo} position={[-0.25, 0.62, 0.028]} scale={[0.82, 1, 1]}>
-        <meshBasicMaterial ref={nameMat} color="#F6DD8C" transparent opacity={0} />
+        <meshBasicMaterial ref={nameMat} color="#f4f6f8" transparent opacity={0} />
       </mesh>
       <mesh ref={bar} geometry={barGeo} position={[-0.2, 0.62, 0.031]}>
-        <meshBasicMaterial ref={barMat} color="#1B3445" transparent />
+        <meshBasicMaterial ref={barMat} color="#262e3a" transparent />
       </mesh>
       {LINES.map(([y, w]) => (
         <mesh key={y} geometry={lineGeo} position={[-W / 2 + 0.12 + w / 2, y, 0.028]} scale={[w, 1, 1]}>
-          <meshBasicMaterial color="#6EE7D4" transparent opacity={0.2} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.2} />
         </mesh>
       ))}
       {/* the price line */}
       <mesh geometry={lineGeo} position={[-W / 2 + 0.12 + 0.24, -0.6, 0.028]} scale={[0.48, 2.8, 1]}>
-        <meshBasicMaterial ref={priceMat} color="#6EE7D4" transparent opacity={0.55} />
+        <meshBasicMaterial ref={priceMat} color="#ffffff" transparent opacity={0.55} />
       </mesh>
     </group>
   );
@@ -122,9 +122,9 @@ function RevealLight() {
   });
   return (
     <>
-      <pointLight ref={l} color="#F6DD8C" distance={6} decay={1.6} intensity={0} />
+      <pointLight ref={l} color="#f4f6f8" distance={6} decay={1.6} intensity={0} />
       <mesh ref={halo} geometry={glowGeo} scale={[1.6, 1.9, 1]}>
-        <meshBasicMaterial ref={haloMat} color="#E3C065" transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial ref={haloMat} color="#dfe4ea" transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </>
   );
@@ -157,7 +157,7 @@ export default function HeroScene({ locale }: SceneProps) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {/* the key light and the reveal glow, painted in CSS so they exist before (and without) WebGL */}
-      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(46%_42%_at_50%_8%,rgba(110,231,212,.16),transparent_70%),radial-gradient(40%_36%_at_60%_78%,rgba(227,192,101,.10),transparent_70%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(46%_42%_at_50%_8%,rgba(244,246,248,.16),transparent_70%),radial-gradient(40%_36%_at_60%_78%,rgba(223,228,234,.10),transparent_70%)]" />
       <div aria-hidden className={`absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-0' : 'opacity-100'}`}>
         <HeroPoster />
       </div>
@@ -168,13 +168,13 @@ export default function HeroScene({ locale }: SceneProps) {
             frameloop={active ? 'always' : 'never'}
             camera={{ position: [0, 0.4, 7.2], fov: 36 }}
             gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
-            onCreated={({ scene }) => { scene.fog = new Fog('#050C12', 6.5, 13); setReady(true); }}
+            onCreated={({ scene }) => { scene.fog = new Fog('#0a0e13', 6.5, 13); setReady(true); }}
           >
             <ambientLight intensity={0.35} />
             {/* the one teal key light, from above */}
-            <spotLight position={[0, 6, 4]} angle={0.5} penumbra={0.9} color="#6EE7D4" intensity={60} distance={16} />
-            <pointLight position={[-4, 1.5, 3]} color="#14B8A6" intensity={8} />
-            <directionalLight position={[3, -2, 4]} color="#A7B9BB" intensity={0.3} />
+            <spotLight position={[0, 6, 4]} angle={0.5} penumbra={0.9} color="#ffffff" intensity={60} distance={16} />
+            <pointLight position={[-4, 1.5, 3]} color="#f4f6f8" intensity={8} />
+            <directionalLight position={[3, -2, 4]} color="#aab2bc" intensity={0.3} />
             {/* RTL: mirror the row so the choice reads from the reader's start side */}
             <group scale={[locale === 'ar' ? -1 : 1, 1, 1]}>
               {Array.from({ length: N }, (_, i) => <Slab key={i} i={i} />)}

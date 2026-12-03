@@ -21,10 +21,20 @@ Deno.test('a supplier who asks for a person is given no foreign number; a custom
   assertFalse(FOREIGN_PHONE.test(personContact('supplier')), 'the supplier contact line itself carries a foreign number');
 });
 
+// The numbers are read from the company brief, not the website's facts file: by the owner's decision (3 Dec 2026) no phone
+// number is displayed on the website, so src/content/company.json carries none. The brief is where the assistants' contact line lives.
+function briefContactLine(): { uaeNumber: string; email: string } {
+  const line = BRIEF_TEXT.split('\n').find((l) => l.includes('calls **'));
+  const m = line?.match(/\*\*([^*\s]+@[^*\s]+)\*\*.*calls \*\*(\+[0-9 ]+?)\*\*/);
+  assert(m, 'the brief no longer has the "calls **<UAE number>**" contact line (knowledge/brief/company.md)');
+  return { email: m[1], uaeNumber: m[2] };
+}
+
 Deno.test('the supplier contact is one the company already publishes, not a new one', () => {
-  const company = JSON.parse(Deno.readTextFileSync('src/content/company.json'));
-  assert(SUPPLIER_PERSON_CONTACT.includes(company.licence_phone.number) && SUPPLIER_PERSON_CONTACT.includes(company.email));
-  assert(BRIEF_TEXT.includes('calls **' + company.licence_phone.number + '**'), 'the brief no longer publishes the UAE line');
+  const { uaeNumber, email } = briefContactLine();
+  assert(SUPPLIER_PERSON_CONTACT.includes(uaeNumber), 'the supplier contact does not carry the UAE line the brief publishes');
+  assert(SUPPLIER_PERSON_CONTACT.includes(email), 'the supplier contact does not carry the e-mail the brief publishes');
+  assert(BRIEF_TEXT.includes('calls **' + uaeNumber + '**'), 'the brief no longer publishes the UAE line');
 });
 
 Deno.test('a sentence that gives a supplier a foreign number is refused, a UAE one is not', () => {

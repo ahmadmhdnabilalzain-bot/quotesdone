@@ -2551,3 +2551,8 @@ scripts/sql/the_matrix_is_sonnet_for_chats_opus_for_the_weekly_plan_and_haiku_fo
 scripts/sql/the_openrouter_watchers_are_stopped_because_the_account_is_cancelled.sql
 scripts/sql/the_openrouter_only_routines_are_dropped_because_the_account_is_cancelled.sql
 scripts/sql/the_openrouter_heartbeat_step_and_secrets_are_removed_because_the_account_is_cancelled.sql
+# 3 Dec 2026 (ceo): the legal texts lose the phone and the management address; customer Terms v12 and Supplier Agreement v19; nobody signs again (guarded by the live state read on production, not run here).
+scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql
+# 3 Dec 2026 (ceo): the five public policy rows in legal_documents lose the phone and the management address and are stored at their new versions (guarded by the live rows read on production; NOT run).
+scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql
+scripts/sql/the_company_knows_its_own_brand_in_ink_and_paper.sql

@@ -13,7 +13,7 @@
 // escaped first, but an attribute closed by generated markup is one pattern change away from an injection. Now each
 // span of the escaped text is matched once, by the first pattern that fits at that position, and the output of one
 // is never read by another. Prevented by scripts/checks/the_chat_renderer_never_writes_a_link_inside_a_link.test.mjs.
-const LINK = 'style="color:#2DD4BF;font-weight:600"';
+const LINK = 'style="color:#f4f6f8;font-weight:600"';
 const TOKEN = /(https?:\/\/[^\s<]+)|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})|(^|[\s(])(\/(?:ar\/me|contact|me|portal|supplier|faq|services|blog|about)\/?)(?![\w-])|(\+?\d[\d\s\-()]{6,}\d)/g;
 
 export function escapeHtml(s: string): string {

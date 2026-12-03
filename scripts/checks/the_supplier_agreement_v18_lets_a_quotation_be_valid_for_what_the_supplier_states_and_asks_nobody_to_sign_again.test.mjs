@@ -43,15 +43,15 @@ test('v17 is archived byte-exact: the hash recorded on every v17 acceptance stil
 
 test('v18 differs from v17 only in clause 12, the label, the change notice and the link to v17', () => {
   const back = (html, pairs) => pairs.reduce((t, [from, to]) => { assert.equal(t.split(from).length, 2, 'expected exactly one: ' + from.slice(0, 60)); return t.replace(from, to); }, html);
-  const cardEn = /<div class="card"><p><strong>What changed in version v18 \(15 November 2026\):<\/strong>[\s\S]*?<\/p><\/div>/.exec(legal['supplier-agreement'].en.html)?.[0];
-  const cardAr = /<div class="card"><p><strong>ما الذي تغيّر في الإصدار v18 \(15 نوفمبر 2026\):<\/strong>[\s\S]*?<\/p><\/div>/.exec(legal['supplier-agreement'].ar.html)?.[0];
+  const cardEn = /<div class="card"><p><strong>What changed in version v18 \(15 November 2026\):<\/strong>[\s\S]*?<\/p><\/div>/.exec(legal['supplier-agreement-v18'].en.html)?.[0];
+  const cardAr = /<div class="card"><p><strong>ما الذي تغيّر في الإصدار v18 \(15 نوفمبر 2026\):<\/strong>[\s\S]*?<\/p><\/div>/.exec(legal['supplier-agreement-v18'].ar.html)?.[0];
   assert.ok(cardEn && cardAr, 'the v18 change notice, in both languages');
   const v17 = legal['supplier-agreement-v17'];
   const card17 = (h) => /<div class="card"><p><strong>(?:What changed in version|ما الذي تغيّر في الإصدار) v17 [\s\S]*?<\/p><\/div>/.exec(h)[0];
-  assert.equal(back(legal['supplier-agreement'].en.html, [['Version v18 · Last updated 15 November 2026', 'Version v17 · Last updated 2 November 2026'], [cardEn, card17(v17.en.html)],
+  assert.equal(back(legal['supplier-agreement-v18'].en.html, [['Version v18 · Last updated 15 November 2026', 'Version v17 · Last updated 2 November 2026'], [cardEn, card17(v17.en.html)],
     [CL12_EN, 'A quotation is valid for <b>30 days</b> from submission unless the Supplier refreshes or withdraws it before Reveal, and the Supplier is bound by a quotation that is revealed within that validity period.'],
     ['<a href="/supplier-agreement/v17/">v17 (2 November 2026)</a>, ', '']]), v17.en.html);
-  assert.equal(back(legal['supplier-agreement'].ar.html, [['الإصدار v18 · آخر تحديث 15 نوفمبر 2026', 'الإصدار v17 · آخر تحديث 2 نوفمبر 2026'], [cardAr, card17(v17.ar.html)],
+  assert.equal(back(legal['supplier-agreement-v18'].ar.html, [['الإصدار v18 · آخر تحديث 15 نوفمبر 2026', 'الإصدار v17 · آخر تحديث 2 نوفمبر 2026'], [cardAr, card17(v17.ar.html)],
     [CL12_AR, 'ويكون عرض السعر ساريًا لمدة <b>30 يومًا</b> من تاريخ تقديمه ما لم يُحدّثه المورّد أو يسحبه قبل الكشف، ويكون المورّد ملزَمًا بعرض السعر الذي يُكشف عنه خلال مدة السريان تلك.'],
     ['<a href="/ar/supplier-agreement/v17/">v17 (2 نوفمبر 2026)</a>، ', '']]), v17.ar.html);
   assert.match(cardEn, /clause 12 only[\s\S]*a supplier who accepted v17 is not asked to accept again/);
@@ -60,22 +60,22 @@ test('v18 differs from v17 only in clause 12, the label, the change notice and t
 
 test('clause 12 states the period the supplier states, and no period of QuotesDone\'s own, in both languages', () => {
   const clause = (h) => h.slice(h.indexOf('<h2>12.'), h.indexOf('<h2>13.'));
-  const en = clause(legal['supplier-agreement'].en.html), ar = clause(legal['supplier-agreement'].ar.html);
+  const en = clause(legal['supplier-agreement-v18'].en.html), ar = clause(legal['supplier-agreement-v18'].ar.html);
   assert.ok(en.includes(CL12_EN)); assert.ok(ar.includes(CL12_AR));
   assert.doesNotMatch(en, /30 days/); assert.doesNotMatch(ar, /30 يوم/);
 });
 
-test('company facts, the exported module and the registry SQL name v18, and v18 carries v17', () => {
+test('company facts, the exported module and the registry SQL name v19, and v19 carries v18 (v18 stays archived)', () => {
   const sa = facts.documents['supplier-agreement'];
-  assert.deepEqual([sa.version, sa.date, sa.carries_acceptance_from], ['v18', '2026-11-15', ['v17']]);
-  assert.ok(facts.surfaces.archived_documents.includes('supplier-agreement-v17'));
-  for (const [g, label] of [['en', 'Version v18 · Last updated 15 November 2026'], ['ar', 'الإصدار v18 · آخر تحديث 15 نوفمبر 2026']]) assert.ok(legal['supplier-agreement'][g].html.includes(label), g);
+  assert.deepEqual([sa.version, sa.date, sa.carries_acceptance_from], ['v19', '2026-12-03', ['v18']]);
+  assert.ok(facts.surfaces.archived_documents.includes('supplier-agreement-v17') && facts.surfaces.archived_documents.includes('supplier-agreement-v18'));
+  for (const [g, label] of [['en', 'Version v19 · Last updated 3 December 2026'], ['ar', 'الإصدار v19 · آخر تحديث 3 ديسمبر 2026']]) assert.ok(legal['supplier-agreement'][g].html.includes(label), g);
   const mod = read('supabase/functions/_shared/supplier_agreement.ts');
-  assert.match(mod, /SUPPLIER_AGREEMENT_VERSION = "v18"/);
-  assert.ok(mod.includes(`SUPPLIER_AGREEMENT_SHA256 = '${docSha('supplier-agreement')}'`), 'the exported hash is not the v18 text');
+  assert.match(mod, /SUPPLIER_AGREEMENT_VERSION = "v19"/);
+  assert.ok(mod.includes(`SUPPLIER_AGREEMENT_SHA256 = '${docSha('supplier-agreement')}'`), 'the exported hash is not the v19 text');
   const sql = read(`scripts/sql/${NAME}.sql`);
   const body = /update public\.pages set html = \$qd_supplier\$([\s\S]*?)\$qd_supplier\$/.exec(sql)?.[1];
-  assert.equal(body, signedBody(legal['supplier-agreement'], '18'), 'the registry body is legal.json v18 by the body rule');
+  assert.equal(body, signedBody(legal['supplier-agreement-v18'], '18'), 'the v18 registry body is the v18 archive by the body rule (the v18 SQL file, applied)');
   assert.ok(sql.includes(`'${sha(body)}'`), 'the verdict pins the v18 registry hash');
   assert.match(sql, /insert into public\.app_secrets \(key, value, updated_at\) values \('supplier_terms_carries_from', 'v17', now\(\)\)/);
   assert.match(sql, /update public\.app_secrets set value = 'v18', updated_at = now\(\) where key in \('terms_version', 'supplier_terms_version', 'terms_sha256_supplier_version'\);/);
@@ -93,7 +93,7 @@ test('a supplier who accepted v17 is not asked to accept v18; the v17 text stays
   const src = /export function needsReaccept\(me\) \{([\s\S]*?)\n\}/.exec(agreement)?.[1];
   const needs = new Function('me', src);
   assert.equal(needs({ accepted_terms_at: 'x', accepted_terms_version: 'v17', terms_current: 'v18', terms_stands: true }), false, 'v17 stands under v18');
-  assert.match(agreement, /ARCHIVED_AGREEMENTS = \[[^\]]*'v17'\]/);
+  assert.match(agreement, /ARCHIVED_AGREEMENTS = \[[^\]]*'v17', 'v18'\]/); // anchored: the list ends with v17 and v18 (3 Dec 2026)
   assert.match(agreement, /\n  18: \{\n    en: \['A quotation is valid for the period you state in it/);
   // the server's answer: acceptanceStands over the current version and supplier_terms_carries_from (deno: _shared/supplier_terms.test.ts)
   assert.match(read('supabase/functions/_shared/supplier_terms.ts'), /supplier_terms_carries_from/);

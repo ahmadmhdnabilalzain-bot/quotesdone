@@ -34,10 +34,11 @@ import { call, REASONING_TIMEOUT_MS } from './api';
 import { panelErrorText } from './PanelState';
 import { srvMsg, vocabLabel, emirateLabel } from './serverCopy';
 import { asksWhatHeDoes, countServices, FLOW_COPY as F, listedProfileState, profileStateOf, PROPOSED_COPY, sc, scCount, stateLine, VERIFY_COPY } from './servicesCopy';
-import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView, confirmedRoles } from './servicesRead';
+import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView, confirmedRoles, servicesStatusLine } from './servicesRead';
 import { answerOrder, profileReading, sameProgress, startReadingPoll, stepALanded } from './servicesPoll';
 import EmirateCheckboxes from './EmirateCheckboxes';
 import ServiceQuestions, { chipCls } from './ServiceQuestions';
+import { useStickyBarHeight } from './stickyBar';
 import { cardsOf, goTo as cardGoTo, liveQuestions, openCards, outcome, readFlow, readKept, selection, settled, unsavedIds, writeFlow, writeKept, type Answer, type Cards, type Question } from './serviceQuestions';
 
 type Service = { key: string; label_en: string; label_ar: string };
@@ -86,12 +87,17 @@ type Rewrite = {
 type Step = 'understood' | 'questions' | 'check';
 
 const box = 'mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-[hsl(var(--primary))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
-const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 text-[15px] leading-snug text-foreground transition-colors hover:bg-muted/40 active:bg-muted/60';
+const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 text-[15px] leading-snug text-foreground transition-colors hover:bg-secondary/60 active:bg-secondary';
 const h2 = 'font-head text-[19px] font-semibold tracking-snug text-foreground';
 const h3 = 'text-[15px] font-bold tracking-[-.012em] text-foreground';
 const sub = 'text-[14px] leading-[1.6] text-muted-foreground max-w-[68ch]';
 const chip = 'flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px]';
-const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-muted/40 active:bg-muted/60 [&::-webkit-details-marker]:hidden');
+// A DISABLED PRIMARY THAT CAN STILL BE READ (review of 3 Dec 2026, S12). The shared Button dims a disabled control to
+// opacity .45, which put the light label on a mid-grey at about 3:1. These two are the ones a supplier waits on (Confirm,
+// Rewrite), so they keep full opacity and take the quiet surface instead: muted-foreground on secondary, about 6.5:1 in
+// light and 9:1 in dark. A busy press (aria-busy) keeps the Button's own look with its spinner.
+const offLegible = '[&:disabled:not([aria-busy=true])]:border [&:disabled:not([aria-busy=true])]:border-border [&:disabled:not([aria-busy=true])]:bg-secondary [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100 [&:disabled:not([aria-busy=true])]:shadow-none';
+const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-secondary/60 active:bg-secondary [&::-webkit-details-marker]:hidden');
 // where this browser last was in the flow, and screen 1's ticks, for one reading (serviceQuestions.readFlow / writeFlow)
 const readStep = (readAt: string): Step | null => { const f = readFlow(readAt); return f && (f.step === 'understood' || f.step === 'questions' || f.step === 'check') ? f.step : null; };
 
@@ -144,6 +150,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const [typing, setTyping] = useState(false);
   const readAt = useRef('');
   const top = useRef<HTMLDivElement>(null);
+  const barRef = useStickyBarHeight();
 
   // Nothing async writes state after the tab is gone (review, 15 Sep 2026): a recording stopped by
   // unmount fires onstop later, and a slow services_state can land after a tab switch.
@@ -504,6 +511,8 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const micNote = !micOn ? '' : voxBusy ? sc(lang, 'mic_busy') : voxMsg;
   // nothing of his is listed yet: the two ways to add are open by themselves
   const nothingListed = statedKeys.length === 0 && rwOwnWords.length === 0;
+  // the title, lead and button say "confirmed" only over a list that holds something (servicesRead.servicesStatusLine, round-5 V3)
+  const isConfirmed = servicesStatusLine(statedKeys.length + rwOwnWords.length, d.confirmed) === 'confirmed';
   // "Your role": what the reading read, his own choice, or the complete list only when he asks (servicesRead.roleView, ruling 1670)
   const rv = roleView({ roles, confirmed: confirmedRoles(d), read: d.reading?.roles || [], editing: roleEdit });
   const roleName = (c: string) => vocabLabel(lang, 'role', c, d.vocabulary.roles.find((r) => r.code === c)?.label ?? c);
@@ -523,7 +532,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
     for (const w of readOwnWords) put(w.quote || '', { id: 'w:' + w.words, label: w.words, badge: F.own_words_badge, licence: false, on: readWordsTicked.has(w.words), toggle: () => toggleReadWord(w.words) });
     const next = () => setStep(unanswered > 0 ? 'questions' : 'check');
     return (
-      <Card className="qd-panel p-5" ref={top}>
+      <Card className="qd-panel scroll-mt-20 p-5" ref={top}>
         <section aria-labelledby={uid + '-understood'} data-testid="proposed-services">
           <h2 id={uid + '-understood'} className={h2}>{F.understood_title}</h2>
           {d.reading?.summary && !d.confirmed ? <p className="mt-2 text-[15px] leading-relaxed text-foreground" data-testid="reading-summary">{d.reading.summary}</p> : null}
@@ -549,7 +558,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           {/* the one tap travels with the thumb: a long list (26 rows for the decoration company) never hides it */}
           {/* the footer sits AFTER the list in the flow, so at the bottom the last row and its quote are fully above it; while the list
               scrolls under it, a soft fade (not a hard edge) shows there is more, and the card is opaque so no text shows through half-cut */}
-          <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-2 bg-card px-5 pb-5 pt-3 shadow-[0_-18px_18px_-6px_hsl(var(--card))] pe-16 sm:flex-row sm:pe-5" data-testid="understood-bar">
+          <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-2 bg-card px-5 pb-5 pt-3 shadow-[0_-18px_18px_-6px_hsl(var(--card))] pe-16 sm:flex-row sm:pe-5" data-testid="understood-bar" data-qd-sticky-bar="" ref={barRef}>
             {(s1Own.length + ownStated.length) > 0 && !allProp && (
               <Button type="button" className="min-h-12 text-[16px]" onClick={() => { setPropTicked((cur) => { const n = new Set(cur); if (!allProp) for (const p of proposedOwn) n.add(p.key); return n; }); setReadWordsTicked((cur) => new Set([...cur, ...ownStated])); next(); }}>
                 {F.all_of_these}
@@ -566,7 +575,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   // the cards also when he lands on screen 1 with nothing on it (a profile whose work is all in captions, H09: review finding 5)
   if ((step === 'questions' || (step === 'understood' && s1Count === 0)) && cards.ids.length > 0 && cards.index < cards.ids.length) {
     return (
-      <Card className="qd-panel p-5" ref={top} onFocusCapture={typingOn} onBlurCapture={typingOff}>
+      <Card className="qd-panel scroll-mt-20 p-5" ref={top} onFocusCapture={typingOn} onBlurCapture={typingOff}>
         <ServiceQuestions questions={cardList} cards={cards} setCards={setCards} send={send} retry={() => void retryFailed()} retrying={retrying}
           onDone={() => setStep('check')} onBackFirst={s1Count > 0 ? () => setStep('understood') : undefined}
           onChooseTrade={trades.length ? () => { setBrowseOpen(true); setStep('check'); } : undefined} />
@@ -576,7 +585,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
 
   // ── SCREEN 3 ──────────────────────────────────────────────────────────────────────────────────
   const failed = cards.ids.filter((id) => cards.saving[id] === 'failed');
-  const lead = d.confirmed ? F.confirmed_lead : !d.reading || (s1Count === 0 && cardList.length === 0) ? stateLine(profileState) : F.check_lead;
+  const lead = isConfirmed ? F.confirmed_lead : !d.reading || (s1Count === 0 && cardList.length === 0) ? stateLine(profileState) : F.check_lead;
   const listed = (title: string, keys: string[], edit?: () => void) => keys.length > 0 && (
     <div className="border-t border-border py-3">
       <div className="flex items-center justify-between gap-3"><h3 className={h3}>{title}</h3>
@@ -585,7 +594,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
       <ul className="mt-1 flex flex-wrap gap-1.5">{keys.map((k) => (
         <li key={k} className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 ps-3 text-[14px] text-foreground">
           <span dir="auto">{labelOfKey(k)}</span>
-          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-muted-foreground/20" onClick={() => toggleDrop(isKey(k) ? k : wordKey(k))}>
+          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-secondary-foreground/20" onClick={() => toggleDrop(isKey(k) ? k : wordKey(k))}>
             <X aria-hidden className="h-4 w-4" /><span className="sr-only">{sc(lang, 'remove')}: {labelOfKey(k)}</span>
           </button>
         </li>))}</ul>
@@ -596,14 +605,18 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   // Edit reopens what put them there: his cards (the last one), else screen 1, else the list of his trades' services. Once he has
   // confirmed, his cards are answered and Edit opens Browse (round-3 review of slice 4, finding 2)
   // the list opens where he can see it: below his lists, it was opened off-screen on a phone (round-3 walk at 390 px)
+  // SCROLL TARGETS CLEAR THE STICKY TOP BAR (review of 3 Dec 2026, S7): SupplierPortal's .qd-topbar is sticky and 68 px tall at
+  // 390 and 1440 (measured), and a scroll to the services card, "Where you work" or the browse list put its heading under it.
+  // scroll-mt-20 (80 px) is the bar plus 12 px of air.
   const openBrowse = () => { setBrowseOpen(true); requestAnimationFrame(() => browseRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   const editOwn = !d.confirmed && cardList.length ? () => setStep('questions') : !d.confirmed && s1Count > 0 ? () => setStep('understood') : openBrowse;
   const partnerCard = cardList.find((q) => q.kind === 'partner');
   const editPartner = partnerCard ? () => { setCards((c) => cardGoTo(c, partnerCard.id)); setStep('questions'); } : undefined;
   return (
-    // scroll-pb keeps a focused control clear of the sticky confirm bar (WCAG 2.4.11).
-    <Card ref={top} className="qd-panel p-5 [&_input]:scroll-mb-36 [&_button]:scroll-mb-36 [&_textarea]:scroll-mb-36" onFocusCapture={typingOn} onBlurCapture={typingOff}>
-      <h2 className={h2}>{d.confirmed ? F.confirmed_title : F.check_title}</h2>
+    // A focused control stays clear of both sticky bars (WCAG 2.4.11): the Confirm bar below through html's scroll-padding-bottom
+    // (its measured height, stickyBar.ts), the top bar above through scroll-mt-20 on every control a Tab or a tap can land on.
+    <Card ref={top} className="qd-panel scroll-mt-20 p-5 [&_input]:scroll-mt-20 [&_button]:scroll-mt-20 [&_summary]:scroll-mt-20 [&_textarea]:scroll-mt-20" onFocusCapture={typingOn} onBlurCapture={typingOff}>
+      <h2 className={h2}>{isConfirmed ? F.confirmed_title : F.check_title}</h2>
       <p className={cn(sub, 'mt-1 flex items-start gap-2')} role={profileState === 'reading' ? 'status' : undefined} data-testid={profileState === 'reading' ? 'profile-reading' : 'check-lead'}>
         {profileState === 'reading' && !d.reading ? <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}<span>{lead}</span>
       </p>
@@ -660,7 +673,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
               {sel.ownWords.map((wtext) => (
                 <li key={wtext} className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 ps-3 text-[14px] text-foreground">
                   <span dir="auto">“{wtext}”</span>
-                  <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-muted-foreground/20" onClick={() => toggleDrop(wordKey(wtext))}>
+                  <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-secondary-foreground/20" onClick={() => toggleDrop(wordKey(wtext))}>
                     <X aria-hidden className="h-4 w-4" /><span className="sr-only">{sc(lang, 'remove')}: {wtext}</span>
                   </button>
                 </li>
@@ -668,7 +681,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
             </ul>
           </div>
         )}
-        {nothingListed ? <p className={cn(sub, 'border-t border-border py-3')}>{F.nothing_yet}</p> : null}
+        {nothingListed ? <p className={cn(sub, 'max-w-none border-t border-border py-3')}>{F.nothing_yet}</p> : null}
         {/* what he took out stays offered back until Confirm (finding 9 of 21 Sep: removable only by him, and undoable; round-2 review of
             slice 4, finding A: a service from a card answer or screen 1 too) */}
         {takenOut.length > 0 && (
@@ -683,7 +696,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           </div>
         )}
 
-        <div className="border-t border-border py-3">
+        <div className="scroll-mt-20 border-t border-border py-3">
           <div className="flex items-center justify-between gap-3"><h3 className={h3}>{F.where}</h3>
             <Button type="button" variant="link" className="min-h-11 px-2" aria-expanded={whereEdit} onClick={() => setWhereEdit((x) => !x)}>{whereEdit ? F.done : F.change}</Button></div>
           {whereEdit ? <EmirateCheckboxes lang={lang} value={coverage} onChange={setCoverage} legend={<span className="sr-only">{F.where}</span>} />
@@ -722,7 +735,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
                       aria-describedby={uid + '-describe-help'} placeholder={sc(lang, 'describe_ph')}
                       className="w-full rounded-md border border-input bg-transparent px-3 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button type="submit" className="min-h-11" disabled={rwBusy || rawText.trim().length < 2} aria-busy={rwBusy}>
+              <Button type="submit" className={cn('min-h-11', offLegible)} disabled={rwBusy || rawText.trim().length < 2} aria-busy={rwBusy}>
                 {rwBusy ? <><Spinner />{sc(lang, 'rewriting')}</> : sc(lang, 'rewrite')}
               </Button>
               {micOn && (
@@ -740,7 +753,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
 
           {/* THE SALES ENGINEER'S VERSION — shown before anything is saved. */}
           {rw && (rw.service_keys.length > 0 || rw.own_words.length > 0 || rw.implied.length > 0 || (rw.meaning?.proposals || []).length > 0) && (
-            <div className="mt-3 rounded-md border border-border bg-muted/20 p-3" aria-labelledby={uid + '-rw'}>
+            <div className="mt-3 rounded-md border border-border bg-secondary/60 p-3" aria-labelledby={uid + '-rw'}>
               <h4 id={uid + '-rw'} className={h3}>{sc(lang, 'rewrite_title')}</h4>
               {/* SUPPLY ONLY — proposed by the words, confirmed or corrected by the supplier. */}
               {rw.supply_only && (rw.supply_only.proposed || rw.supply_only.applied !== rw.supply_only.proposed) && (
@@ -803,7 +816,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           a confirmed supplier's edit opens it from Edit instead of facing every service of every trade (walk: 470 words on one screen).
           scripts/checks/a_supplier_is_asked_never_assumed.test.mjs. */}
       {trades.length > 0 && (
-      <details ref={browseRef} className="group mt-2 scroll-mt-4 rounded-md border border-border" open={browseOpen ?? nothingListed} onToggle={(e) => setBrowseOpen(e.currentTarget.open)} data-testid="browse-trades">
+      <details ref={browseRef} className="group mt-2 scroll-mt-20 rounded-md border border-border" open={browseOpen ?? nothingListed} onToggle={(e) => setBrowseOpen(e.currentTarget.open)} data-testid="browse-trades">
         <summary className={summaryCls}>
           <span>{VERIFY_COPY.browse_trades}</span>
           <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -877,8 +890,10 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
 
       {/* The Confirm bar travels with the thumb (sticky) except while the keyboard is up, so it never covers the field being typed in;
           it is the last thing in the card, so at the bottom it sits below the last control. pe-16 on phones keeps it clear of the
-          docked assistant bubble (measured 29px overlap, 14 Sep). */}
-      <div className={cn('mt-4 border-t border-border bg-card/90 px-5 pb-5 pt-3 backdrop-blur-md -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 sm:pe-5')} data-testid="confirm-bar">
+          docked assistant bubble (measured 29px overlap, 14 Sep). Round-4 review (R1): a row passing under it fades into the card
+          (as screen 1's and the cards' bars do) instead of being cut at a hard edge; the safe-area inset is in its padding, and its
+          measured height (130 px at 390, 107 px at 1440 with the "Tick at least one" line) is html's scroll-padding-bottom. */}
+      <div className={cn('mt-4 border-t border-border bg-card px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 shadow-[0_-18px_18px_-6px_hsl(var(--card))] sm:pe-5')} data-testid="confirm-bar" data-qd-sticky-bar={typing ? undefined : ''} ref={barRef}>
         {/* THE ANSWER TO HIS PRESS, WHERE HIS THUMB IS (review of slice 4, finding 4: "Done" was drawn 490 px below a 844 px screen) */}
         <div role="status" aria-live="polite">
           {note && note.kind === 'ok' ? <p className="mb-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-[14px] font-semibold leading-snug text-foreground" data-testid="confirm-done">{note.text}{note.review ? ' ' + sc(lang, 'review_sent') : ''}</p> : null}
@@ -886,8 +901,8 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
         {note && note.kind === 'err' ? <p role="alert" className="mb-2 text-[14px] text-danger-fg">{note.text}</p> : null}
         {!canSave ? <p className="mb-2 text-[14px] text-warn-fg">{roles.length ? F.need_service : nothingListed ? F.need_service + ' ' + F.need_role : F.need_role}</p>
           : note?.kind === 'ok' ? null : <p className={cn(sub, 'mb-2')}>{scCount(lang, svcCount, roles.length)}</p>}
-        <Button className="min-h-12 w-full text-[16px] sm:w-auto" disabled={busy || !canSave} aria-busy={busy} onClick={save} data-testid="confirm">
-          {busy ? <><Spinner />{F.confirming}</> : d.confirmed ? F.update : F.confirm}
+        <Button className={cn('min-h-12 w-full text-[16px] sm:w-auto', offLegible)} disabled={busy || !canSave} aria-busy={busy} onClick={save} data-testid="confirm">
+          {busy ? <><Spinner />{F.confirming}</> : isConfirmed ? F.update : F.confirm}
         </Button>
       </div>
     </Card>

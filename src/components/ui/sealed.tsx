@@ -4,6 +4,7 @@
  * own translated copy. Rendered and verified on /brand.
  *
  *   Seal            the brand motif: content under a redaction bar; `open` slides it off in gold
+ *   SealedValue     the same bar with nothing under it: a withheld name or price, lock drawn, named for AT
  *   Kicker          mono caps label with a live node (Arabic: weight + teal lead bar)
  *   SectionHead     kicker + display heading + lead, the one section opener
  *   SealedCard      the shape-system card: a sealed document with a folded corner (globals.css .qd-env)
@@ -19,10 +20,31 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export function Seal({ children, open, loop, className }: { children: ReactNode; open?: boolean; loop?: boolean; className?: string }) {
+export function Seal({ children, open, loop, label, className }: { children: ReactNode; open?: boolean; loop?: boolean; label?: string; className?: string }) {
+  // `label`: what a screen reader hears while the seal is shut (the content under the bar is hidden from it).
+  const shut = !open && !loop && !!label;
   return (
     <span className={cn('qd-seal', open && 'is-open', loop && 'qd-seal-loop', className)}>
-      <span>{children}</span>
+      <span aria-hidden={shut || undefined}>{children}</span>
+      {shut ? <span className="sr-only">{label}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * A SEALED VALUE with nothing under it: a supplier's name or a price withheld until the reveal. The same
+ * .qd-seal bar as <Seal> (hatched, with the lock drawn at its inline start, globals.css "THE SEAL CARRIES
+ * A LOCK"), so a withheld value never reads as a missing image (review 3 Dec 2026). Give it a `label` when
+ * the bar stands for a value (it becomes role="img" with that name); leave it out where the text beside
+ * it already says the thing is sealed (it is then hidden from assistive tech).
+ */
+export function SealedValue({ label, className }: { label?: string; className?: string }) {
+  return (
+    <span
+      className={cn('qd-seal qd-sealed-value', className)}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    >
+      <span>{'\u00a0'}</span>
     </span>
   );
 }
@@ -35,7 +57,7 @@ export function SectionHead({ kicker, title, lead, align = 'start', className }:
   return (
     <header className={cn('max-w-[760px]', align === 'center' && 'mx-auto text-center', className)}>
       {kicker ? <Kicker>{kicker}</Kicker> : null}
-      <h2 className="mt-5 font-head text-h2 text-white">{title}</h2>
+      <h2 className="mt-5 font-head text-h2 text-paper">{title}</h2>
       {lead ? <p className={cn('mt-5 max-w-[60ch] text-lead text-muted', align === 'center' && 'mx-auto')}>{lead}</p> : null}
     </header>
   );
@@ -66,7 +88,7 @@ export function LedgerList({ items, start = 1, lg, titleAs: H = 'h3', className 
           <div className="qd-ledger-row">
             <span className="qd-ledger-no" aria-hidden>{String(start + i).padStart(2, '0')}</span>
             <div className="min-w-0 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8">
-              <H className="text-balance font-head text-[clamp(18px,1.7vw,21px)] font-semibold leading-snug tracking-snug text-white">{it.title}</H>
+              <H className="text-balance font-head text-[clamp(18px,1.7vw,21px)] font-semibold leading-snug tracking-snug text-paper">{it.title}</H>
               {it.body ? <div className="mt-2 max-w-[60ch] text-pretty text-copy text-muted md:mt-0">{it.body}</div> : null}
             </div>
           </div>
@@ -89,7 +111,7 @@ export function BentoTile({ span = 2, tall, kicker, title, children, visual, cla
       {visual ? <div className="relative min-h-[140px] flex-1 overflow-hidden border-b border-line">{visual}</div> : null}
       <div className="flex flex-col gap-2 p-6 pt-8">
         {kicker ? <span className="font-mono text-label uppercase tracking-caps text-faint">{kicker}</span> : null}
-        <h3 className="font-head text-h3 text-white">{title}</h3>
+        <h3 className="font-head text-h3 text-paper">{title}</h3>
         {children ? <div className="text-copy text-muted">{children}</div> : null}
       </div>
     </article>
@@ -101,10 +123,10 @@ export function ProductFrame({ title, sampleLabel, status, children, className }
     <figure className={cn('qd-frame qd-grain', className)}>
       <div className="qd-frame-bar">
         <i /><i /><i />
-        <span className="ms-2 truncate font-mono text-label text-muted">{title}</span>
-        <span className="ms-auto flex items-center gap-2">
-          {status ? <span className="flex items-center gap-1.5 font-mono text-label text-teal-light"><span className="node-dot h-1.5! w-1.5!" />{status}</span> : null}
-          <span className="rounded-chip border border-line2 px-2 py-0.5 font-mono text-label text-faint">{sampleLabel}</span>
+        <span className="ms-2 min-w-0 flex-1 basis-40 font-mono text-label text-muted">{title}</span>
+        <span className="ms-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
+          {status ? <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-label text-teal-light"><span className="node-dot h-1.5! w-1.5!" />{status}</span> : null}
+          <span className="whitespace-nowrap rounded-chip border border-line2 px-2 py-0.5 font-mono text-label text-faint">{sampleLabel}</span>
         </span>
       </div>
       <div className="relative">{children}</div>
@@ -126,8 +148,8 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
           <span className="font-mono text-label uppercase tracking-caps text-faint" role="columnheader">{labels.item}</span>
           {suppliers.map((s, i) => (
             <span key={s} role="columnheader" className="flex flex-col gap-1.5">
-              <span className="flex items-center gap-1.5 font-medium text-white">{s}{i === best ? <span className="rounded-chip bg-teal/15 px-1.5 py-px font-mono text-label text-teal-light">{labels.best}</span> : null}</span>
-              <span className="redact h-2 w-14" aria-hidden />
+              <span className="flex items-center gap-1.5 font-medium text-paper">{s}{i === best ? <span className="rounded-chip bg-teal/15 px-1.5 py-px font-mono text-label text-teal-light">{labels.best}</span> : null}</span>
+              <SealedValue className="h-3.5 w-14" />
             </span>
           ))}
         </div>
@@ -144,9 +166,9 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
           ))}
         </div>
         <div className="qd-row border-t border-line2 bg-teal-light/3" style={{ gridTemplateColumns: cols }} role="row">
-          <span className="font-medium text-white" role="cell">{labels.total}</span>
+          <span className="font-medium text-paper" role="cell">{labels.total}</span>
           {totals.map((t, i) => (
-            <span key={i} role="cell" className={cn('tabular font-mono text-[15px] font-semibold', i === best ? 'text-white' : 'text-muted')}>{t}</span>
+            <span key={i} role="cell" className={cn('tabular font-mono text-[15px] font-semibold', i === best ? 'text-paper' : 'text-muted')}>{t}</span>
           ))}
         </div>
       </div>
@@ -157,17 +179,18 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
 export type BoqLine = { code: string; desc: string; unit: string; qty: string; rate?: string };
 /** Bill of quantities read off a drawing: code · description · unit · qty, rows arriving in order. */
 export function BoqShowcase({ lines, labels }: { lines: BoqLine[]; labels: { code: string; desc: string; unit: string; qty: string } }) {
-  const cols = '64px minmax(0,1fr) 56px 80px';
+  // tight fixed columns so the description keeps room at 390 px (its header ran into UNIT there, review 3 Dec 2026)
+  const cols = '52px minmax(0,1fr) 40px 60px';
   return (
     <div className="text-body" role="table">
       <div className="qd-row bg-navy-deep/40 font-mono text-label uppercase tracking-caps text-faint" style={{ gridTemplateColumns: cols }} role="row">
-        <span role="columnheader">{labels.code}</span><span role="columnheader">{labels.desc}</span><span role="columnheader">{labels.unit}</span><span role="columnheader" className="text-end">{labels.qty}</span>
+        <span role="columnheader">{labels.code}</span><span role="columnheader" className="min-w-0 truncate">{labels.desc}</span><span role="columnheader">{labels.unit}</span><span role="columnheader" className="text-end">{labels.qty}</span>
       </div>
       <div className="qd-stagger reveal-stagger">
         {lines.map((l) => (
           <div key={l.code} className="qd-row" style={{ gridTemplateColumns: cols }} role="row">
             <span className="font-mono text-label text-teal-light" role="cell">{l.code}</span>
-            <span className="truncate text-paper/90" role="cell">{l.desc}</span>
+            <span className="min-w-0 text-paper/90 sm:truncate" role="cell">{l.desc}</span>
             <span className="font-mono text-label text-muted" role="cell">{l.unit}</span>
             <span className="tabular text-end font-mono text-paper" role="cell">{l.qty}</span>
           </div>
@@ -226,7 +249,7 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
           </span>
           <div className="pt-1">
             {s.meta ? <div className="font-mono text-label uppercase tracking-caps text-faint">{s.meta}</div> : null}
-            <div className={cn('font-head text-[17px] font-semibold tracking-snug', s.state === 'next' ? 'text-muted' : 'text-white')}>{s.title}</div>
+            <div className={cn('font-head text-[17px] font-semibold tracking-snug', s.state === 'next' ? 'text-muted' : 'text-paper')}>{s.title}</div>
             {s.body ? <p className="mt-1 max-w-[52ch] text-copy text-muted">{s.body}</p> : null}
           </div>
         </li>
@@ -241,7 +264,7 @@ export function FactBand({ facts, className }: { facts: { k: ReactNode; v: React
       {facts.map((f, i) => (
         <div key={i} className="flex flex-col gap-1.5 px-6 py-5">
           <span className="font-mono text-label uppercase tracking-caps text-faint">{f.k}</span>
-          <span className="font-head text-[17px] font-semibold tracking-snug text-white">{f.v}</span>
+          <span className="font-head text-[17px] font-semibold tracking-snug text-paper">{f.v}</span>
         </div>
       ))}
     </div>
@@ -254,7 +277,7 @@ export function ProofBand({ items, className }: { items: { claim: ReactNode; evi
       {items.map((p, i) => (
         <div key={i} className="qd-env p-6 pt-7">
           <Stamp n={i + 1} />
-          <div className="mt-4 font-head text-[19px] font-semibold leading-snug tracking-snug text-white">{p.claim}</div>
+          <div className="mt-4 font-head text-[19px] font-semibold leading-snug tracking-snug text-paper">{p.claim}</div>
           <div className="mt-4 border-t border-line pt-4 text-small text-muted">{p.evidence}</div>
         </div>
       ))}

@@ -54,9 +54,9 @@ export function capReply(audience: Audience, lang: Lang): string {
  *  showed "something went wrong". It says what happened and what to do, and gives the published contact (FACTS_SHARED). */
 export function busyReply(audience: Audience, lang: Lang): string {
   if (lang === 'ar' && audience !== 'supplier') {
-    return `عذرًا، لم أتمكن من إكمال إجابتك الآن لأن المحادثة مزدحمة جدًا. يُرجى إرسال سؤالك مرة أخرى بعد دقيقة.\nللتواصل مع أحد أعضاء الفريق:\n+1 218 316 6814 (واتساب، من الاثنين إلى الجمعة، 9 صباحًا حتى 6 مساءً بتوقيت الخليج)\nmanagement@quotesdone.com`;
+    return `عذرًا، لم أتمكن من إكمال إجابتك الآن لأن المحادثة مزدحمة جدًا. يُرجى إرسال سؤالك مرة أخرى بعد دقيقة.\nللتواصل معنا:\ninfo@quotesdone.com، أو نموذج التواصل على موقعنا: quotesdone.com/contact`;
   }
-  return `Sorry, I could not finish your answer just now because the chat is very busy. Please send your question again in a minute.\nTo reach a person:\n+1 218 316 6814 (WhatsApp, Mon-Fri 9am-6pm GST)\nmanagement@quotesdone.com`;
+  return `Sorry, I could not finish your answer just now because the chat is very busy. Please send your question again in a minute.\nTo reach us:\ninfo@quotesdone.com, or the contact form on our website: quotesdone.com/contact`;
 }
 
 /** True when this visitor message is past the cap. `hit` is the rate limiter (it counts the message and answers

@@ -127,18 +127,20 @@ export function QuotationsTab({ token, lang, focus = null, onFocused, openInquir
           return (
             <li key={i.id} id={'qd-qt-' + i.id} className={cn('qd-panel overflow-hidden px-4 py-3.5 sm:px-5', on && 'border-primary/40')}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-4">
+                {/* PHONE STACK (review of 3 Dec 2026, S3/S5): side by side at 390 px the job number broke into
+                    three lines and the amount into two. Below sm the job number sits above the trade line. */}
+                <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
                   <span>
                     <span className="block font-mono text-[10.5px] uppercase text-muted-foreground">{t.job}</span>
-                    <span className="block font-mono text-[14px] font-semibold tabular-nums text-primary"><Ltr>{i.job_no}</Ltr></span>
+                    <span className="block whitespace-nowrap font-mono text-[14px] font-semibold tabular-nums text-primary"><Ltr>{i.job_no}</Ltr></span>
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[14.5px] font-semibold text-foreground">{categoryLabel(i.category || '', lang) || '—'} <span className="font-normal text-muted-foreground">· {emirateLabel(lang, i.emirate || '')}</span></span>
+                    <span className="block break-words text-[14.5px] font-semibold text-foreground">{categoryLabel(i.category || '', lang) || '—'} <span className="font-normal text-muted-foreground">· {emirateLabel(lang, i.emirate || '')}</span></span>
                     <span className="mt-1 flex flex-wrap gap-1.5">
                       {st ? <Badge variant={st.tone}>{lang === 'ar' ? st.ar : st.en}</Badge> : null}
                       {i.quotes.map((q) => (
                         <span key={q.id} className="inline-flex items-center gap-1.5 rounded-chip border border-(--line2) px-2 py-0.5 text-[11.5px] text-foreground">
-                          {i.quotes.length > 1 ? t.option(q.option_no) + ' · ' : ''}<span className="font-mono tabular-nums"><Ltr>{quotedAmount(lang, q)}</Ltr></span>
+                          {i.quotes.length > 1 ? t.option(q.option_no) + ' · ' : ''}<span className="whitespace-nowrap font-mono tabular-nums"><Ltr>{quotedAmount(lang, q)}</Ltr></span>
                           <span className="text-muted-foreground">· {t.qst[q.status] || q.status}</span>
                         </span>
                       ))}

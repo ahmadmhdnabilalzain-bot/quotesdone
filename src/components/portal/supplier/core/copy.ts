@@ -18,7 +18,7 @@ const T = {
     onboard_starting:'Opening your registration…', onboard_failed:'We could not open your registration.', onboard_updating:'We are updating registration right now. Please try again in a minute.',
     // the company is the trade licence's; the trading name is optional (ProfileForm.tsx)
     lic_company:'Company (from your trade licence)', your_company:'your company', your_company_title:'Your company', h_terms:'Supplier Agreement',
-    trading_name:'Trading name, if different from your licence', trading_name_ph:'For example, your shop or brand name',
+    trading_name:'Trading name, if different from your licence', trading_name_ph:'Your shop or brand name',
     trading_name_help:'Only if customers know you by another name. Your company is registered under the name on your trade licence.',
     // the agreement at its own step (ruling 1672): the one name typed in sign-up, because a certificate names who accepted
     full_name_label:'Your full name (the person accepting for the company)', full_name_ph:'First name and family name',
@@ -44,7 +44,7 @@ const T = {
     lic_uploaded_type:'Licence uploaded. We read the licence number, expiry and issuing authority from the file itself; if any of them cannot be read, we will e-mail you for a clearer copy.', lic_upload_failed:'We could not store your licence file. Please try again.',
     verify_my_email:'Verify my e-mail →', email_code:'6-digit e-mail code', email_sent:'We emailed you a 6-digit code.', could_not_email:'Could not send the e-mail code.',
     trade_label:'Your main trade', trade_ph:'Choose your trade', trade_not_listed:'My trade isn’t listed', trade_other_ph:'Type your trade', trade_help:'Every trade is welcome. If yours isn’t listed, choose “My trade isn’t listed” and type it — we review it and add it.',
-    required:'Required', optional:'Optional', mobile_format:'Enter a UAE mobile number, e.g. 050 123 4567 or +971 50 123 4567.', change_mobile:'Use a different number',
+    required:'Required', optional:'Optional', mobile_format:'Enter a UAE mobile number: ten digits starting 05, or +971 and nine digits starting 5.', change_mobile:'Use a different number',
     terms_cert_failed:'Your details were saved, but we could not issue your signed acceptance certificate. Please press the button again to retry.',
     catalogs_limit:'Up to 5 catalogues here; add more later from Documents.', catalogs_cut:'Only the first 5 catalogues were kept. Add the rest from Documents after you register.',
     doc_insurance:'Insurance', doc_manufacturer:'Manufacturer authorisation letter', doc_egr:'Establishment card (EGR)',
@@ -90,7 +90,7 @@ const T = {
     lic_uploaded_type:'تم رفع الرخصة. إن لم يظهر الرقم تلقائيًا فيُرجى كتابته أدناه، فالقراءة التلقائية اختيارية.', lic_upload_failed:'تعذّر حفظ ملف الرخصة. يُرجى المحاولة مرة أخرى بملف PDF أو صورة واضحة.',
     verify_my_email:'تأكيد البريد الإلكتروني ←', email_code:'رمز البريد (6 أرقام)', email_sent:'أرسلنا إليكم رمزًا من 6 أرقام بالبريد الإلكتروني.', could_not_email:'تعذّر إرسال رمز البريد.',
     trade_label:'التخصص الرئيسي', trade_ph:'اختاروا التخصص', trade_not_listed:'تخصصنا غير مدرج', trade_other_ph:'اكتبوا التخصص', trade_help:'نرحّب بجميع التخصصات. إن لم يكن تخصصكم مدرجًا فاختاروا «تخصصنا غير مدرج» واكتبوه، وسنراجعه ونضيفه.',
-    required:'مطلوب', optional:'اختياري', mobile_format:'يُرجى إدخال رقم جوال إماراتي، مثل 050 123 4567 أو ‎+971 50 123 4567.', change_mobile:'استخدام رقم آخر',
+    required:'مطلوب', optional:'اختياري', mobile_format:'يُرجى إدخال رقم جوال إماراتي: عشرة أرقام تبدأ بـ 05، أو ‎+971 ثم تسعة أرقام تبدأ بـ 5.', change_mobile:'استخدام رقم آخر',
     terms_cert_failed:'حُفظت بياناتكم، لكن تعذّر إصدار شهادة القبول الموقّعة. يُرجى الضغط على الزر مرة أخرى لإعادة المحاولة.',
     catalogs_limit:'حتى 5 كتالوجات هنا، ويمكنكم إضافة المزيد لاحقًا من تبويب المستندات.', catalogs_cut:'احتفظنا بأول 5 كتالوجات فقط، ويمكنكم إضافة الباقي من تبويب المستندات بعد التسجيل.',
     doc_insurance:'التأمين', doc_manufacturer:'خطاب تفويض الشركة المصنّعة', doc_egr:'بطاقة المنشأة (EGR)',

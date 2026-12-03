@@ -95,7 +95,6 @@ export function MobileNav({ items, services, servicesLabel, cta, login, loginLab
           // after its fade (shot recheck/menu_open_after_fade.png: the hero headline legible behind the items). The sheet is opaque.
           className="fixed inset-x-0 bottom-0 top-[68px] z-[70] overflow-y-auto border-t border-line bg-navy-deep motion-safe:animate-in motion-safe:fade-in-0"
         >
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(20,184,166,.14),transparent_70%)]" />
           <nav aria-label={menuLabel} className="container-x relative flex min-h-full flex-col pb-10 pt-4">
             <ul className="qd-stagger flex flex-col">
               {items.map((it, i) => (

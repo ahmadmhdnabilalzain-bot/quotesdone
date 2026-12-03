@@ -74,7 +74,7 @@ export function ProductCard({ p, lang }: { p: Product; lang: Lang }) {
   const variant = (p.variants || []).find((v) => v.active) || (p.variants || [])[0];
   const lead = variant?.lead_time_policy?.['lead_time_days'] as number | undefined;
   return (
-    <article className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+    <article className="rounded-2xl border border-border bg-secondary/40 p-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="text-sm font-medium truncate">{p.name}</h4>
@@ -117,13 +117,13 @@ export function ProductCard({ p, lang }: { p: Product; lang: Lang }) {
           <div className="text-[10px] uppercase tracking-wide opacity-50 mb-1">{t(lang, 'compatible')}</div>
           <div className="flex flex-wrap gap-1.5">
             {(p.compatible_projects || []).map((c) => (
-              <span key={c} className="rounded-full border border-white/15 px-2 py-0.5 text-[10px]">{c}</span>
+              <span key={c} className="rounded-full border border-border px-2 py-0.5 text-[10px]">{c}</span>
             ))}
           </div>
         </div>
       )}
 
-      <footer className="flex justify-between items-baseline mt-3 pt-2.5 border-t border-white/10 text-[11px]">
+      <footer className="flex justify-between items-baseline mt-3 pt-2.5 border-t border-border text-[11px]">
         <span className="opacity-50">{t(lang, 'available')}</span>
         {/* ABSENT IS NOT ZERO. "0 units" means out of stock; "not recorded" means we do not know. */}
         <span className="tabular-nums">
@@ -168,7 +168,7 @@ export default function ProductIntelligence({ token, lang = 'en' }: { token?: st
       <SupplierCatalogUpload token={token} lang={lang} onDone={() => setReload((n) => n + 1)} />
 
       {/* §7's "After" panel: the three counts the spec draws, over real rows. */}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <h3 className="text-xs uppercase tracking-wide opacity-60 mb-3">{t(lang, 'title')}</h3>
         <div className="grid grid-cols-4 gap-4">
           <Count label={t(lang, 'products')} value={data.product_count} />
@@ -194,7 +194,7 @@ export default function ProductIntelligence({ token, lang = 'en' }: { token?: st
         onChange={(e) => setQ(e.target.value)}
         placeholder={t(lang, 'search')}
         aria-label={t(lang, 'search')}
-        className="w-full rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 text-sm outline-hidden focus:border-white/25 pointer-coarse:text-[16px] pointer-coarse:min-h-11"
+        className="w-full rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-sm outline-hidden focus:border-input pointer-coarse:text-[16px] pointer-coarse:min-h-11"
       />
       {q && (
         <div className="text-[11px] opacity-50">

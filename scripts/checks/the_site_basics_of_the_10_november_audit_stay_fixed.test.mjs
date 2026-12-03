@@ -70,10 +70,11 @@ test('legal pages: the Supplier Agreement body is closed at render, every docume
     if (!/^supplier-agreement/.test(slug)) assert.equal(html, raw, `${slug}/${lang} was changed though it was balanced`);
   }
   // measured 10 Nov 2026: the current v17 and the archived v10, v11, v12, v13, v14, v15, v16, in both languages (16); since 15 Nov 2026
-  // the current v18 and the archived v10 to v17 (18)
-  assert.equal(repaired, 18, `the render repaired ${repaired} documents`);
+  // the current supplier agreement (v19 since 3 Dec 2026) and the archived v10 to v18, both languages (20). v18 joined the archive that day.
+  assert.equal(repaired, 20, `the render repaired ${repaired} documents`);
   const doc = code(read('src/components/LegalDoc.tsx'));
-  assert.match(doc, /const html = closeUnclosedBody\(arDoc\(d\.html, locale\)\);/);
+  // 3 Dec 2026: the render also strips the document's own `html,body{overflow-x:hidden}` rule (it switched sticky off on these pages), so the call may be followed by that .replace().
+  assert.match(doc, /const html = closeUnclosedBody\(arDoc\(d\.html, locale\)\)(?:\.replace\([^;]*\))?;/);
   assert.match(doc, /const bodyEl = dropFirstH1\(takeByClass\(html, 'body'\)\?\.el \?\? html\);/);
   assert.match(doc, /dropFirstH1\(takeByClass\(closeUnclosedBody\(d\.html\), 'body'\)/, 'the meta description is read from the closed body');
 });

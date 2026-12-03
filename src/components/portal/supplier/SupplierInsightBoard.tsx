@@ -60,18 +60,8 @@ const t = (lang: Lang) => T[lang] || T.en;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null);
 
-// The holographic layer: a neon gradient and a soft glow, so the live signal reads as luminous
-// rather than as ink on paper. Static, so it lives outside the render rather than being rebuilt on
-// every hover — which also keeps the marks next to the code that makes them interactive.
-const ChartDefs = () => (
-  <defs>
-    <linearGradient id="ib-neon" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stopColor="rgb(45,212,191)" /><stop offset="100%" stopColor="rgb(110,231,212)" />
-    </linearGradient>
-    <filter id="ib-glow"><feGaussianBlur stdDeviation="2.5" result="b" />
-      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-  </defs>
-);
+// Ink on paper (3 Dec 2026): the line and its marks draw in the text colour (currentColor), with no
+// neon gradient and no glow filter; the marks are filled with the card so a point reads as a ring.
 
 // ── THE ANIMATED, INTERACTIVE CHART ──────────────────────────────────────────────────────────────
 // D3 for the scales and the path generator, SVG for the marks, motion for the transition. Points
@@ -102,18 +92,17 @@ function SignalChart({ metrics, lang, onPick }:
           circles never fires a circle's own onMouseLeave, which left a stale tooltip on screen. */}
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={L.health}
         onMouseLeave={() => setHover(null)}>
-        <ChartDefs />
         {[0, 50, 100].map((g) => (
           <line key={g} x1={PAD} x2={W - PAD} y1={y(g)} y2={y(g)} stroke="currentColor" strokeOpacity={0.08} />
         ))}
         <motion.path
-          d={path} fill="none" stroke="url(#ib-neon)" strokeWidth={2} filter="url(#ib-glow)"
+          d={path} fill="none" stroke="currentColor" strokeWidth={2}
           initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, ease: 'easeOut' }}
         />
         {metrics.map((m, i) => m.value === null ? null : (
           <circle
             key={m.key} cx={x(i)} cy={y(m.value)} r={hover === i ? 6 : 4}
-            fill="#0b1220" stroke="url(#ib-neon)" strokeWidth={2} className="cursor-pointer"
+            fill="hsl(var(--card))" stroke="currentColor" strokeWidth={2} className="cursor-pointer"
             onMouseEnter={() => setHover(i)}
             onClick={() => onPick(m)}
           />
@@ -122,7 +111,7 @@ function SignalChart({ metrics, lang, onPick }:
       {/* The tooltip lives with the marks, which is what makes this an interactive graph rather
           than a picture of one. */}
       {hover !== null && metrics[hover] && (
-        <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-md bg-black/80 px-2 py-1 text-[11px] text-white ring-1 ring-white/15">
+        <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-popover-foreground tabular-nums">
           {metrics[hover].label}: {metrics[hover].value}
         </div>
       )}
@@ -130,7 +119,7 @@ function SignalChart({ metrics, lang, onPick }:
         {metrics.map((m) => (
           <li key={m.key} className="text-[11px] text-muted-foreground">
             {m.label}{' '}
-            <b className={m.value === null ? 'italic text-muted-foreground/60' : 'text-white'}>
+            <b className={m.value === null ? 'italic text-muted-foreground/60' : 'text-foreground'}>
               {m.value === null ? L.notRated : m.value}
             </b>
           </li>
@@ -309,7 +298,7 @@ export default function SupplierInsightBoard({ token, lang = 'en' }:
                   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                   setMenu((m) => (m?.id === id ? null : { id, x: r.left, y: r.bottom + 4 }));
                 }}
-                className="absolute inset-e-1 top-1 grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute inset-e-1 top-1 grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className="text-[17px] leading-none">⋯</span>
               </button>
@@ -327,11 +316,11 @@ export default function SupplierInsightBoard({ token, lang = 'en' }:
           style={{ left: menu.x, top: menu.y }}
           role="menu"
         >
-          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-white hover:bg-white/10"
+          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-foreground hover:bg-secondary"
             onClick={() => { setOrder((o) => [menu.id, ...o.filter((c) => c !== menu.id)]); setMenu(null); }}>{L.pin}</button>
-          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-white hover:bg-white/10"
+          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-foreground hover:bg-secondary"
             onClick={() => { setDetail({ title: CARDS[menu.id].title, body: CARDS[menu.id].detail }); setMenu(null); }}>{L.open}</button>
-          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-white hover:bg-white/10"
+          <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded px-3 py-2 text-start text-xs text-foreground hover:bg-secondary"
             onClick={() => { setHidden((h) => [...h, menu.id]); setMenu(null); }}>{L.hide}</button>
         </div>
       )}
@@ -344,7 +333,7 @@ export default function SupplierInsightBoard({ token, lang = 'en' }:
             className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] inset-e-6 z-50 w-[min(22rem,90vw)] rounded-panel border border-border bg-popover p-4 shadow-e3"
             role="dialog" aria-label={detail.title}
           >
-            <h4 className="mb-1.5 text-[13.5px] font-semibold text-white">{detail.title}</h4>
+            <h4 className="mb-1.5 text-[13.5px] font-semibold text-foreground">{detail.title}</h4>
             <p className="text-xs leading-[1.7] text-muted-foreground">{detail.body}</p>
             <button type="button" className="qd-link mt-3 inline-flex min-h-11 min-w-11 items-center text-xs" onClick={() => setDetail(null)}>{L.close}</button>
           </motion.aside>

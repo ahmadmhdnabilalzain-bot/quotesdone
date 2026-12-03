@@ -7,8 +7,9 @@ import { join } from 'node:path';
 // Fonts are TTF copies of the self-hosted Tajawal faces in public/fonts/og. They exist because
 // satori (the renderer behind next/og) reads TTF/OTF/WOFF and NOT woff2, which is all public/fonts
 // held. They were decompressed from those exact woff2 files (wawoff2), so the glyphs are identical.
-// Tajawal's Latin cut is a static 800, while Space Grotesk is a variable font and satori renders
-// only a variable font's default instance — so Tajawal carries both scripts here.
+// Montserrat (3 Dec 2026, the site's one typeface) is a variable font and satori renders only a variable
+// font's default instance, so public/fonts/og/montserrat-{500,800}-latin.ttf are static instances cut from
+// public/fonts/montserrat-latin.woff2 (fontTools instancer); Arabic stays Tajawal (no Montserrat Arabic).
 //
 // Two satori behaviours, both MEASURED on rendered cards in this change:
 //  · Two fonts registered under ONE family name at the same weight: satori used only the first and
@@ -23,14 +24,6 @@ const face = (f: string) => readFile(join(process.cwd(), 'public/fonts/og', `${f
 const FAMILY = 'QD Latin, QD Arabic';
 const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
-// BrandMark.tsx's paths, as a data URI (satori draws <img> SVG reliably; inline gradient ids less so).
-const MARK = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><defs>' +
-  '<linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7d4"/><stop offset=".55" stop-color="#14b8a6"/><stop offset="1" stop-color="#0b8276"/></linearGradient>' +
-  '<linearGradient id="g" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#f6dd8c"/><stop offset=".5" stop-color="#e3c065"/><stop offset="1" stop-color="#bd8e36"/></linearGradient></defs>' +
-  '<circle cx="400" cy="398" r="92" fill="none" stroke="url(#t)" stroke-width="50"/>' +
-  '<path d="M434 470 L486 524 L582 408" fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-).toString('base64');
 
 const FOOT = {
   en: 'Anonymous quotes from vetted UAE suppliers · quotesdone.com',
@@ -53,41 +46,31 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
   const ar = o.locale === 'ar';
   const rtl = o.rtl ?? ar;
   const [a800, l800, a500, l500] = await Promise.all([
-    face('tajawal-800-arabic'), face('tajawal-800-latin'), face('tajawal-500-arabic'), face('tajawal-500-latin'),
+    face('tajawal-800-arabic'), face('montserrat-800-latin'), face('tajawal-500-arabic'), face('montserrat-500-latin'),
   ]);
   const size = o.title.length > 70 ? 50 : o.title.length > 44 ? 60 : 70;
   const row = ar ? 'row-reverse' : 'row';
   return new ImageResponse(
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        padding: '64px 72px', color: '#EAF4F2', fontFamily: FAMILY,
-        backgroundColor: '#0C2330',
-        backgroundImage: 'radial-gradient(circle at 18% 12%, rgba(20,184,166,.30), transparent 48%), radial-gradient(circle at 92% 96%, rgba(227,192,101,.20), transparent 46%), linear-gradient(178deg,#173A4B 0%,#0C2330 40%,#06121B 100%)' }}>
+        padding: '64px 72px', color: '#10151c', fontFamily: FAMILY,
+        backgroundColor: '#f4f6f8' }}>
         <div style={{ display: 'flex', flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', flexDirection: row, alignItems: 'center' }}>
-            {/* decorative brand mark inside the image; the card's alt text is set by each route */}
-            {/* oxlint-disable-next-line nextjs/no-img-element */}
-            <img src={MARK} width={84} height={84} alt="QuotesDone mark" style={{ margin: '-14px' }} />
-            <div style={{ display: 'flex', fontSize: 38, fontWeight: 800, margin: '0 22px' }}>QuotesDone</div>
+            <div style={{ display: 'flex', fontSize: 38, fontWeight: 800 }}>QuotesDone</div>
           </div>
           <div style={{ display: 'flex', padding: '8px 20px', borderRadius: 999,
-            border: '1px solid rgba(110,231,212,.35)', backgroundColor: 'rgba(110,231,212,.07)' }}>
-            <Text text={o.kicker} size={22} weight={500} color="#6EE7D4" />
+            border: '1px solid rgba(16,21,28,.34)', backgroundColor: '#ffffff' }}>
+            <Text text={o.kicker} size={22} weight={500} color="#10151c" />
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: rtl ? 'flex-end' : 'flex-start' }}>
           <div style={{ display: 'flex', maxWidth: 1040 }}>
             <Text text={o.title} size={size} weight={800} lineHeight={1.2} />
           </div>
-          {/* the redaction bar — the brand's own mark for a withheld identity */}
-          <div style={{ display: 'flex', flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 34 }}>
-            {[150, 96, 210].map((w) => (
-              <div key={w} style={{ width: w, height: 16, margin: '0 7px', backgroundColor: '#14303E', border: '1px solid rgba(110,231,212,.22)' }} />
-            ))}
-          </div>
         </div>
         <div style={{ display: 'flex', justifyContent: ar ? 'flex-end' : 'flex-start' }}>
-          <Text text={FOOT[ar ? 'ar' : 'en']} size={24} weight={500} color="#9DB2B2" />
+          <Text text={FOOT[ar ? 'ar' : 'en']} size={24} weight={500} color="#4a5563" />
         </div>
       </div>
     ),

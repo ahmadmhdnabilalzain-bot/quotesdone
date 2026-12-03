@@ -75,15 +75,18 @@ export default function SupplierMailbox({ token, lang, openInquiry = null, onOpe
             const late = !th.acknowledged_at && th.respond_by && new Date(th.respond_by).getTime() < Date.now();
             return (
               <li key={th.inquiry_id}>
-                <button type="button" onClick={() => setOpen(th)} className="qd-panel qd-panel-hover flex min-h-11 w-full items-start justify-between gap-3 p-4 text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-                  <span className="flex min-w-0 items-start gap-3">
+                {/* BELOW sm THE ROW STACKS (round-4 review of 3 Dec 2026, R3): at 390 px the badge column took half the row, the title
+                    wrapped to five lines and the last message showed a few characters. The text now has the full width (title in at
+                    most two lines, the last message in up to two), and the badges and status sit on one wrapping line under it. */}
+                <button type="button" onClick={() => setOpen(th)} className="qd-panel qd-panel-hover flex min-h-11 w-full flex-col gap-2 p-4 text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                  <span className="flex min-w-0 items-start gap-3 sm:flex-1">
                     <MessageSquare aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span className="min-w-0">
-                      <b className="text-[13.5px] text-foreground">{ws(lang, 'mb_customer')}</b>{th.subject ? <> · <bdi className="text-[13px] text-foreground/80">{th.subject}</bdi></> : null}
-                      <span dir="auto" className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{th.last || ws(lang, 'mb_no_msgs')}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2"><b className="text-[13.5px] text-foreground">{ws(lang, 'mb_customer')}</b>{th.subject ? <> · <bdi className="text-[13px] text-foreground/80">{th.subject}</bdi></> : null}</span>
+                      <span dir="auto" className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">{th.last || ws(lang, 'mb_no_msgs')}</span>
                     </span>
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="flex flex-wrap items-center gap-1.5 ps-7 sm:shrink-0 sm:flex-col sm:flex-nowrap sm:items-end sm:gap-1 sm:ps-0">
                     {th.unread ? <Badge variant="default"><bdi>{ws(lang, 'mb_unread', { n: th.unread })}</bdi></Badge> : null}
                     {th.acknowledged_at ? <Badge variant="ok">{ws(lang, 'mb_acked')}</Badge>
                       : th.respond_by ? <Badge variant={late ? 'destructive' : 'secondary'}>{ws(lang, late ? 'mb_overdue' : 'mb_respond_by', { date: date(th.respond_by, lang) })}</Badge> : null}

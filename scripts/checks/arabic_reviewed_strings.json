@@ -2522,6 +2522,44 @@
   "3c3557cba102",
   "ede7dec21a56"
  ],
+ "scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql": [
+  "005b945eb449",
+  "076b6d5ad3ac",
+  "083e8276f79e",
+  "1607f45a6d7e",
+  "2525f3250c89",
+  "315c89db5c63",
+  "347954a3e357",
+  "3540d39928d8",
+  "3d5b7d6dca33",
+  "48175a54e663",
+  "527c251b42af",
+  "56b5c7595316",
+  "65a0aa4b41a6",
+  "6ee550bf08c6",
+  "70f8f9c95bcf",
+  "716792202838",
+  "832c92fb3975",
+  "9cf7c3d06ef7",
+  "9fcba2406792",
+  "9ff28a224a3d",
+  "a56dbf495b14",
+  "aaaf4fb2adf3",
+  "aed9d55060dd",
+  "af68e7f40dcb",
+  "afc34aee5102",
+  "c086f100b7da",
+  "c8254d72f3b3",
+  "c945142d1ff3",
+  "d8571810ff3d",
+  "d8f5c71bf9df",
+  "d9a4353cc86d",
+  "da550c4ccce2",
+  "da5f51f2705d",
+  "e5b97c22b0a2",
+  "ee8222ed97de",
+  "fa8603f50563"
+ ],
  "scripts/sql/the_live_composers_say_it_in_native_arabic.sql": [
   "06c2c091e00b",
   "0807f264cf45",
@@ -4109,15 +4147,7 @@
   "4bb69a8b2b4f"
  ],
  "src/app/[locale]/brand/page.tsx": [
-  "2cdc9f083a1d",
-  "3f45b4dcab86",
-  "50d497483189",
-  "5d7773855c07",
-  "74cd189ada00",
-  "89442651a495",
-  "9cac7804844f",
-  "ba355cce3f81",
-  "df1320d5be15"
+  "36a1866c2c53"
  ],
  "src/app/[locale]/complaints/status/page.tsx": [
   "4fea3370fbdf",
@@ -4153,6 +4183,7 @@
   "d0bb238ce50a"
  ],
  "src/app/[locale]/supplier/page.tsx": [
+  "46bc2a277436",
   "e597b771d711",
   "efdc4a5e08bb"
  ],
@@ -4176,9 +4207,9 @@
  ],
  "src/components/ChatWidget.tsx": [
   "062f2cecfce4",
+  "0ec2a8a08d96",
   "22b2e5437067",
   "429cb37af1cd",
-  "a4879318094c",
   "a69c82313935",
   "c90195aef20c"
  ],
@@ -4205,11 +4236,11 @@
   "fbc848e30069"
  ],
  "src/components/ContactInner.tsx": [
-  "2ae73c9d5001",
   "393a046df1b4",
   "3fdb73924e6b",
-  "4477d80dfaab",
-  "626a9b9f8db5",
+  "54c9481e2f92",
+  "565da70d81af",
+  "6b0b3d700b98",
   "7ae0e95b97ad",
   "fd5a7b66a146"
  ],
@@ -4231,8 +4262,8 @@
   "4b0c472fa944"
  ],
  "src/components/me/Clarifications.tsx": [
-  "0d508d1cd7ec",
-  "a0040f27b4f9"
+  "11cc7fe195a2",
+  "abecb3412bd4"
  ],
  "src/components/me/dashboard/AccountSettings.tsx": [
   "197fe926594c"
@@ -4370,6 +4401,7 @@
   "4b434197a9bf",
   "4b88c939d7cd",
   "4d4a7328f384",
+  "4e9ec20435a1",
   "501aada583e7",
   "5161f1c2d835",
   "51a0fedab180",
@@ -4546,7 +4578,6 @@
   "e905a30bd566",
   "ea04e9e39668",
   "ea239deff6d6",
-  "ea4af2f30734",
   "eae85698e58b",
   "ec09e0972049",
   "ec4e2c4654f2",
@@ -4585,7 +4616,7 @@
   "0f53f77eca4a",
   "15fa7e41f8ac",
   "75d4ab480299",
-  "8bc8bd8206f1",
+  "916983a1f1e4",
   "c88a8e500dd6"
  ],
  "src/components/me/requests/DetailFacts.tsx": [
@@ -4593,22 +4624,22 @@
   "2f25d399bdc9",
   "336b870cecef",
   "4bc22f3bd038",
-  "e787c2bb7f43",
-  "eaae39f3a7e1"
+  "6875c1345c79",
+  "e787c2bb7f43"
  ],
  "src/components/me/requests/InquiryCard.tsx": [
-  "36664036e5be"
+  "624ccd1d978f"
  ],
  "src/components/me/requests/Progress.tsx": [
   "41de66289e04",
   "d170e124a412"
  ],
  "src/components/me/requests/QuoteDocs.tsx": [
-  "0207e22b2ae7",
-  "146b3d388a64",
+  "53d44bb084d8",
+  "6d78ee929dae",
   "6dfb72ee6864",
-  "9a6e6a098915",
-  "da814493fcc3"
+  "71a099843035",
+  "e4728d322474"
  ],
  "src/components/me/requestTracker.ts": [
   "0b9e3ae1240b",
@@ -4768,7 +4799,6 @@
   "48045df8e849",
   "49499fd1842d",
   "534b606e9cfa",
-  "562b6fd9e177",
   "5b76a570c274",
   "6a8ef67f3a30",
   "6bee019c2382",
@@ -4785,6 +4815,7 @@
   "d66501f362ba",
   "e7f5ee589c4d",
   "ef1d38e06d11",
+  "f4b33a0f7415",
   "f56fd86eecc5"
  ],
  "src/components/portal/orders/strings.ts": [
@@ -5061,10 +5092,11 @@
   "4c89c55dab2c",
   "5283cb9957a9",
   "58ca59b0d3f4",
+  "5b18ebcd412a",
   "755be831f556",
   "7e6cdf3ed9b8",
   "88c760c2dc76",
-  "8a26957e0bd8",
+  "918e6002d197",
   "9d3f102abacd",
   "9fbbe69df406",
   "9ff553b0f985",
@@ -5099,6 +5131,7 @@
  ],
  "src/components/portal/supplier/core/copy.ts": [
   "1cf52c5d56dc",
+  "1d0b409114c7",
   "3400b6ea3613",
   "390d23edb8ab",
   "3bb20716fc51",
@@ -5124,7 +5157,6 @@
   "c9abcfc325f6",
   "d4f9020d1628",
   "ddde980fe772",
-  "de0f41194812",
   "e1f538311cd0",
   "f342a6b85da7",
   "fd3788506791",
@@ -5188,8 +5220,8 @@
   "153f7d6d7e82",
   "1db0fac3efdf",
   "3a25c7d31b16",
+  "cf5463576a9f",
   "da90623057d9",
-  "e1502368a718",
   "fab082d190e8"
  ],
  "src/components/portal/supplier/core/Onboarding.tsx": [
@@ -5211,7 +5243,6 @@
   "2a3428474f37",
   "73958d3fd08e",
   "73ebfe9c3c29",
-  "9b4935c41229",
   "ad34a32b50c4",
   "afc98c2db272",
   "da9ad210032f",
@@ -5355,7 +5386,6 @@
   "f866ccb5e1be"
  ],
  "src/components/portal/supplier/RfqParts.tsx": [
-  "06d96c2c610d",
   "0dc0e36fad72",
   "1dc3f8b995da",
   "29e80fdeb1f0",
@@ -5363,14 +5393,13 @@
   "2fe5d4483243",
   "32a00e8ebe44",
   "34b4991e6bee",
-  "34b7167b8120",
   "43212b641868",
   "4a7583bd456b",
   "4cdc4192b9c4",
   "665fb06311bf",
+  "784fd8713e3b",
   "7ac19c268dc3",
   "7b73d121800e",
-  "7db006988159",
   "7e3f31b7bc8c",
   "7fc56c973e2a",
   "835040b34a5f",
@@ -5378,12 +5407,10 @@
   "929be7c05297",
   "93b03fcec653",
   "988d2ed34b8c",
-  "a2a0eb6f49b4",
   "a527060366ec",
   "a67f0680d58f",
   "a8a3c9fcf2a1",
   "a918b1cb6c84",
-  "a98474f596ec",
   "aaee95781b4d",
   "afc428e9996a",
   "b4163c911048",
@@ -5398,6 +5425,7 @@
   "dea375ede3bd",
   "e913b54ad9fa",
   "e95204cfe570",
+  "e95600faae75",
   "e98cf21c08f2",
   "efaaa7e8c432",
   "f29de1d77145",
@@ -5421,7 +5449,6 @@
   "081c48e1ad1a",
   "09dd24858fa9",
   "0ae1b524b527",
-  "0b247430b4b4",
   "0c033e710345",
   "0c5b6eb5613c",
   "0c850498918e",
@@ -5571,7 +5598,6 @@
   "657cdd36f628",
   "65a353cf8042",
   "65e25ef5fabe",
-  "65e604f57a2c",
   "667b9fba4503",
   "66f3deb6ab33",
   "67ad975a8654",
@@ -5677,6 +5703,7 @@
   "af2798650a9c",
   "af80f5ae1866",
   "af9002188ff2",
+  "b0a043ddfd53",
   "b234bdc725a5",
   "b49c4007ce15",
   "b58aaab82b78",
@@ -5779,6 +5806,7 @@
   "fa41be44c26a",
   "fae9cbb846a6",
   "fbd2d6439c60",
+  "fc00f14fca9c",
   "fc957388d984",
   "fcb70c3ce109",
   "fce5b266612e",
@@ -5923,11 +5951,9 @@
   "18ca9480dc4c",
   "2da9a56c06cf",
   "36b1eb5cd8fa",
-  "399266743f99",
   "399788c2cc20",
   "4218e8fd77b4",
   "4cb48313fe98",
-  "68e444216711",
   "75ccb0f018d8",
   "8f0cdfbc9cdc",
   "935eb5e44b9b",
@@ -6266,6 +6292,7 @@
   "aea61084abfe",
   "b4e91393c67d",
   "b674ef1e5858",
+  "bd0d30e29b05",
   "bd532373d84a",
   "c4ef93e06295",
   "c901c94a59e3",
@@ -6303,10 +6330,10 @@
   "e46de96ffa56",
   "fd4a3bdaef87"
  ],
- "src/components/visual/AnonymityFlow.tsx": [
+ "src/components/visual/AnonymityDiagram.tsx": [
   "0350b5fc4422",
   "4aeed5637090",
-  "f34468617380"
+  "75ab547a68e8"
  ],
  "src/components/visual/EmiratesMap.tsx": [
   "159742f4d3e6",
@@ -6323,14 +6350,14 @@
   "d3de440f4fbf"
  ],
  "src/components/visual/posters.tsx": [
-  "068bff52cf46",
-  "1210507dcc37",
+  "00bb24ec7a3d",
+  "0c8fc80020df",
+  "19e1538240bd",
+  "54b96c5cb511",
+  "56694ee9d7ae",
   "6179519eb5a4",
-  "6acee14cc556",
-  "825283b5934b",
-  "9b22f365a0b8",
-  "abe994d5f590",
-  "d9e9aeefaaec"
+  "98b218d2e898",
+  "c5c2cb1f4746"
  ],
  "src/components/WorkedCase.tsx": [
   "1bfd692ec1f2"
@@ -9279,8 +9306,8 @@
   "c2a4cf4da88c"
  ],
  "supabase/functions/_shared/supplier_agreement.ts": [
-  "09a04127f3e7",
-  "2063dab98a4d"
+  "929f1d235515",
+  "ea33f7af3b73"
  ],
  "supabase/functions/_shared/supplier_charge_documents.ts": [
   "028bd4e1bdc6",
@@ -9972,7 +9999,7 @@
   "4cd3834955bb"
  ],
  "supabase/functions/site_assistant/index.ts": [
-  "416b9983b5ec",
+  "00a07bb8fee7",
   "9a03685e2791"
  ],
  "supabase/functions/site_assistant/turn_facts.ts": [
@@ -9981,7 +10008,7 @@
  "supabase/functions/site_assistant/visitor_scope.ts": [
   "0b3fc2f067e7",
   "76a20e04cca9",
-  "b8f1999fafc5"
+  "b659a6909c35"
  ],
  "supabase/functions/stripe_checkout/index.ts": [
   "1317c3d3a9ac",

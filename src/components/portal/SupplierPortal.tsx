@@ -19,7 +19,7 @@ import WorkspaceHelp from './supplier/WorkspaceHelp';
 import { call } from './supplier/api';
 import { drop } from '@/components/me/prefetch';
 import { Button } from '@/components/ui/button';
-import { BrandMark } from '@/components/BrandMark';
+import { Wordmark } from '@/components/Wordmark';
 import { warmSupplier, SB } from './supplier/core/session';
 import { warmsMe } from '@/lib/supplierRegistrationReads';
 import { t } from './supplier/core/copy';
@@ -32,7 +32,7 @@ import { Dashboard } from './supplier/core/Dashboard';
 // H6). Measured on production in light: tab labels 1.25:1 contrast, "Create account" 1.33:1, links 1.5:1, the sign-in e-mail box
 // a dark block on white; one tap away and remembered on the device (qd-theme=light, a key the customer portal shares). Every
 // supplier gets the finished dark theme: no toggle, and a stored 'light' is ignored here (the customer portal still reads it).
-// The theme code stays; set THEME_CHOICE true once the light palette passes the contrast checks.
+// Paper is the one theme a supplier sees (3 Dec 2026). The choice code stays behind this flag, off, as it was before.
 const THEME_CHOICE = false;
 
 export function SupplierPortal() {
@@ -137,7 +137,7 @@ export function SupplierPortal() {
         }).catch(() => {});
       } else if (t) setInvite({ invalid: true });
     } catch (_e) {}
-    // A stored 'light' is not honoured while the light theme is unfinished (THEME_CHOICE below); 'dark' is the default anyway.
+    // A stored 'dark' is not honoured while the supplier portal has one theme (THEME_CHOICE above); paper is the default.
     // THE LINK THE FOUNDER TEXTS (12 Nov 2026, review of H8): /portal?join=1 (also /supplier's two buttons) opens on "Create
     // account", never on "Welcome back. Sign in…", for someone who has no account yet.
     try { if (new URLSearchParams(window.location.search).get('join') === '1') { setJoinPressed(true); setModeRequest((n) => n + 1); } } catch (_e) {}
@@ -159,7 +159,7 @@ export function SupplierPortal() {
   useEffect(() => { applyDocumentLocale(lang); applyShellChrome(lang, 'portal'); }, [lang]);
   // Light/dark is a per-device choice, the same key and the same .osx[data-theme] palette as the
   // customer portal (globals.css). The supplier portal had no control for it at all.
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
   const toSignin = (join = false) => {
     if (join) { setJoinPressed(true); setModeRequest((n) => n + 1); }
     const focusBox = () => { try { (document.querySelector('#qd-supplier-signin input') as HTMLInputElement | null)?.focus({ preventScroll: true }); } catch (_e) {} };
@@ -247,15 +247,17 @@ export function SupplierPortal() {
     // not loaded anywhere (public/fonts holds 11 woff2, none Inter; document.fonts showed 0 faces on
     // /supplier), so the portal rendered in the OS fallback and the Arabic portal lost Tajawal. It now
     // inherits the layout's var(--font-body) / var(--font-head), the same faces as the homepage.
-    <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className="osx min-h-screen bg-background text-foreground">
-      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-card/70 backdrop-blur-xl border-b border-border">
+    // The dark opt-in also takes .qd-ink (3 Dec 2026): the body is .qd-light, whose older tokens (--paper, --line, --teal) are
+    // ink-on-paper, so without it the Kicker and other legacy-token text drew ink on the dark ground.
+    <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className={theme === 'dark' ? 'osx qd-ink min-h-screen bg-background text-foreground' : 'osx min-h-screen bg-background text-foreground'}>
+      {/* bg-background with the hairline, as the customer portal's header (3 Dec 2026): bg-card drew a white band over the paper body. */}
+      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-background border-b border-border">
         {/* whitespace-nowrap + the sub-label hidden below sm: at 375px "QuotesDone / SUPPLIER / PORTAL"
             wrapped to three lines beside the buttons (audit mobile screenshot). */}
         {/* L6 (12 Nov 2026, browser walk): at 200 % zoom the wordmark ran under the buttons; it is the part that gives way (min-w-0
             + truncate), the buttons never shrink, and the link is 44 px tall for a thumb. */}
         <a className="group flex min-h-11 min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[15px] font-extrabold text-foreground no-underline font-head" href={rtl ? '/ar' : '/'}>
-          <BrandMark className="h-7 w-7 shrink-0 transition-transform duration-500 group-hover:rotate-[8deg]" />
-          <span className="truncate">QuotesDone <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
+          <span className="truncate"><Wordmark /> <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
         </a>
         <div className="flex gap-2 items-center shrink-0">
           {THEME_CHOICE && (<>

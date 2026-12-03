@@ -22,12 +22,12 @@ export default async function NotFound() {
     <SiteHeader />
     <main id="main" dir={l === 'ar' ? 'rtl' : 'ltr'} className="mx-auto flex min-h-[60vh] w-full max-w-[720px] flex-col justify-center px-6 py-20 text-start">
       <p className="font-mono text-label uppercase tracking-caps text-teal-light">404 · {t.code}</p>
-      <h1 className="mt-3 font-head text-[32px] font-extrabold leading-tight tracking-tight text-white sm:text-[40px]">{t.h}</h1>
+      <h1 className="mt-3 font-head text-[32px] font-extrabold leading-tight tracking-tight text-paper sm:text-[40px]">{t.h}</h1>
       <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-muted">{t.p}</p>
       <nav aria-label={t.code} className="mt-6 flex flex-wrap gap-3">
         <Link href="/" className="rounded-btn bg-teal px-4 py-2 text-[14px] font-semibold text-navy-deep no-underline">{t.home}</Link>
-        <Link href="/services" className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-white no-underline">{t.services}</Link>
-        <Link href="/contact" className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-white no-underline">{t.contact}</Link>
+        <Link href="/services" className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-paper no-underline">{t.services}</Link>
+        <Link href="/contact" className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-paper no-underline">{t.contact}</Link>
       </nav>
     </main>
     <SiteFooter />

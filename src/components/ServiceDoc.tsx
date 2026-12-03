@@ -88,14 +88,14 @@ export function ServiceDoc({ slug, locale, children }: { slug: string; locale: s
       <SiteHeader />
       <main id="main" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         <PageHero
-          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-white" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
+          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-paper" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
           title={<span dangerouslySetInnerHTML={{ __html: title }} />}
           lead={hero.lead ? <span dangerouslySetInnerHTML={{ __html: hero.lead }} /> : undefined}
           actions={hero.actions.map((a) => (
             <Button key={a.href} asChild size="lg" variant={a.ghost ? 'secondary' : 'default'} className="qd-magnet"><a href={a.href}>{a.label}</a></Button>
           ))}
           aside={
-            <ProductFrame title={`${t.frame} / ${textOf(title).slice(0, 38)}`} sampleLabel={t.sample} status={t.status} className="shadow-e3">
+            <ProductFrame title={`${t.frame} / ${textOf(title).slice(0, 38)}`} sampleLabel={t.sample} status={t.status} className="qd-ink shadow-e3">
               <div className="p-6"><Stepper steps={t.steps.map((s, i) => ({ ...s, state: i === 0 ? 'done' : i === 1 ? 'current' : 'next' }))} /></div>
             </ProductFrame>
           }

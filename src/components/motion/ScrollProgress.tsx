@@ -33,7 +33,7 @@ export function ScrollProgress() {
       ref={ref}
       aria-hidden
       className="absolute inset-x-0 -bottom-px z-50 h-0.5 origin-left bg-linear-to-r from-teal via-teal-light to-gold transition-transform duration-150 ease-out motion-reduce:hidden rtl:origin-right"
-      style={{ transform: 'scaleX(0)', boxShadow: '0 0 16px rgba(110,231,212,.7)' }}
+      style={{ transform: 'scaleX(0)', boxShadow: '0 0 16px rgba(244,246,248,.7)' }}
     />
   );
 }

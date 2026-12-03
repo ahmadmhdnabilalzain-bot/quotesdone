@@ -45,7 +45,7 @@ export function RevealGuarantee({ lang, fee, terms, facts = null, compact = fals
   return (
     <section className={cn('qd-panel overflow-hidden', compact ? 'p-4' : 'p-5')} aria-label={t(lang, 'g_title')}>
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-panel border border-primary/30 bg-primary/10 text-primary"><ShieldCheck className="h-4 w-4" aria-hidden /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-panel border border-border bg-secondary/60 text-foreground"><ShieldCheck className="h-4 w-4" aria-hidden /></span>
         <div className="min-w-0">
           <h3 className="font-head text-[15px] font-semibold tracking-snug text-foreground">{t(lang, 'g_title')}</h3>
           <p className="mt-0.5 text-small leading-relaxed text-muted-foreground">{t(lang, 'g_sub')}</p>
@@ -55,7 +55,7 @@ export function RevealGuarantee({ lang, fee, terms, facts = null, compact = fals
       {clock && (
         <div className="mt-4 rounded-card border border-border bg-secondary/30 px-3.5 py-3">
           <div className="flex items-baseline justify-between gap-2">
-            <b className="tabular font-mono text-[12.5px] text-foreground">{clock.elapsed === 0 ? t(lang, 'g_day0') : tf(lang, 'g_day', { d: clock.day, w: clock.of })}</b>
+            <b className="text-[13px] tabular-nums text-foreground">{clock.elapsed === 0 ? t(lang, 'g_day0') : tf(lang, 'g_day', { d: clock.day, w: clock.of })}</b>
             <span className="text-small text-muted-foreground">{phaseText}</span>
           </div>
           <div className="qd-meter mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={clock.of} aria-valuenow={clock.day} aria-label={t(lang, 'g_title')}>
@@ -65,9 +65,8 @@ export function RevealGuarantee({ lang, fee, terms, facts = null, compact = fals
         </div>
       )}
 
-      {/* The kit Stepper's markup (done gold / current teal / next quiet) on theme tokens, so the
-          light portal keeps its contrast; the kit component itself paints text-white. */}
-      <ol className="qd-stagger reveal-stagger relative mt-5 flex flex-col gap-4">
+      {/* The kit Stepper's markup (done filled / current outlined / next quiet) on theme tokens. */}
+      <ol className="relative mt-5 flex flex-col gap-4">
         <span className="qd-step-line" aria-hidden />
         {steps.map((s, i) => {
           const done = reached > i; const current = reached === i;
@@ -75,21 +74,21 @@ export function RevealGuarantee({ lang, fee, terms, facts = null, compact = fals
           return (
             <li key={i} className="relative flex items-start gap-3.5">
               <span className={cn('relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border',
-                done ? 'border-accent/60 bg-accent/15 text-accent'
-                  : current ? 'border-primary bg-primary/15 text-primary shadow-glow-teal'
+                done ? 'border-primary bg-primary text-primary-foreground'
+                  : current ? 'border-primary bg-card text-foreground'
                   : 'border-border bg-card text-muted-foreground')}>
                 <Icon className="h-3.5 w-3.5" aria-hidden />
               </span>
               <span className="min-w-0 pt-1.5">
-                <span className="block font-mono text-label uppercase tracking-caps text-muted-foreground/80">{String(i + 1).padStart(2, '0')}</span>
+                <span className="block text-[12px] font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
                 <span className={cn('block text-small leading-relaxed', done || current ? 'text-foreground' : 'text-muted-foreground')}>{s.text}</span>
               </span>
             </li>
           );
         })}
       </ol>
-      <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground/80">{t(lang, 'g_workdays')}{' '}
-        <Link href="/how-we-verify" className="font-semibold text-primary underline-offset-2 hover:underline">{t(lang, 'g_verify')}</Link></p>
+      <p className="mt-4 border-t border-border pt-3 text-[12px] text-muted-foreground">{t(lang, 'g_workdays')}{' '}
+        <Link href="/how-we-verify" className="font-semibold text-foreground underline underline-offset-2">{t(lang, 'g_verify')}</Link></p>
     </section>
   );
 }

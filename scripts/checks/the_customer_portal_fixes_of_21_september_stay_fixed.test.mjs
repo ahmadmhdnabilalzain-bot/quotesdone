@@ -17,8 +17,8 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/
 // a reason; removing one when it is hoisted is the point.
 const KNOWN = new Set([
   'components/me/PortalShell.tsx:NavButton',        // buttons, no typed state; hoist when next touched
-  'components/visual/AnonymityFlow.tsx:Packet',     // decorative SVG, no input
-  'components/visual/AnonymityFlow.tsx:Label',      // decorative SVG, no input
+  'components/visual/AnonymityDiagram.tsx:Packet',     // decorative SVG, no input
+  'components/visual/AnonymityDiagram.tsx:Label',      // decorative SVG, no input
 ]);
 
 test('item 3: no component is declared inside another component\'s render (it re-mounts every keystroke)', () => {

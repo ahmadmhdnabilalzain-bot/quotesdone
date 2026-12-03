@@ -87,7 +87,7 @@ export function ComplaintStatus() {
 
   const timer = (label: string, days: string, due: string, doneAt: string | null, left: number) => (
     <li className="qd-row gap-x-4! px-5! py-4! sm:grid-cols-[1fr_auto]!">
-      <span className="text-body text-paper">{label} <strong className="text-white">{fmt(due)}</strong> <span className="text-faint">{days}</span></span>
+      <span className="text-body text-paper">{label} <strong className="text-paper">{fmt(due)}</strong> <span className="text-faint">{days}</span></span>
       <span className={'font-mono text-label ' + (doneAt ? 'text-teal-light' : left > 0 ? 'text-muted' : 'text-warn-fg')}>
         {doneAt ? `${t.met} (${fmt(doneAt)})` : left > 0 ? t.left(left) : t.dueToday}
       </span>
@@ -95,21 +95,20 @@ export function ComplaintStatus() {
   );
 
   const cur = res ? ORDER.indexOf(res.status) : -1;
-  const inputCls = 'mt-2 h-12 w-full rounded-btn border border-line2 bg-navy-deep/60 px-4 font-mono text-copy text-paper shadow-key outline-hidden transition-[border-color,box-shadow] duration-base placeholder:text-faint focus:border-teal focus:shadow-ring';
+  const inputCls = 'mt-2 h-12 w-full rounded-btn border border-line2 bg-surf px-4 font-mono text-copy text-paper shadow-key outline-hidden transition-[border-color,box-shadow] duration-base placeholder:text-faint focus:border-teal focus:shadow-ring';
 
   return (
     <main id="main" dir={ar ? 'rtl' : 'ltr'}>
-      <section className="qd-keylight relative overflow-hidden border-b border-line">
-        <span className="grid-tech" aria-hidden />
+      <section className="relative overflow-hidden border-b border-line">
         <div className="container-x relative pb-12 pt-16 md:pb-16 md:pt-24">
           <span className="qd-kicker">{ar ? 'الشكاوى' : 'Complaints'}</span>
-          <h1 className="mt-6 font-head text-display-sm text-white">{t.title}</h1>
+          <h1 className="mt-6 font-head text-display-sm text-paper">{t.title}</h1>
           <p className="mt-5 max-w-[56ch] text-lead text-muted">{t.intro}</p>
         </div>
       </section>
       <div className="container-x py-12 md:py-16">
       <div className="mx-auto max-w-[760px]">
-        <form onSubmit={submit} className="qd-panel qd-grain grid gap-5 p-6 sm:grid-cols-2 md:p-8">
+        <form onSubmit={submit} className="qd-panel grid gap-5 p-6 sm:grid-cols-2 md:p-8">
           <label className="block text-small font-medium text-muted">{t.ticket}
             <input className={inputCls} dir="ltr" required value={ticket} onChange={(e) => setTicket(e.target.value.toUpperCase())} placeholder="QD-C-ABC234" autoComplete="off" />
           </label>
@@ -132,8 +131,8 @@ export function ComplaintStatus() {
             <ol className="grid grid-cols-3 border-b border-line">
               {ORDER.map((s, i) => (
                 <li key={s} aria-current={i === cur ? 'step' : undefined}
-                  className={'relative flex flex-col items-center gap-2.5 px-2 py-5 text-center text-small font-semibold ' + (i <= cur ? 'text-white' : 'text-faint')}>
-                  <span aria-hidden className={'grid h-7 w-7 place-items-center rounded-full border font-mono text-label ' + (i < cur ? 'border-teal bg-teal/20 text-teal-light' : i === cur ? 'border-teal bg-teal/20 text-teal-light shadow-glow-teal' : 'border-line2 text-faint')}>
+                  className={'relative flex flex-col items-center gap-2.5 px-2 py-5 text-center text-small font-semibold ' + (i <= cur ? 'text-paper' : 'text-faint')}>
+                  <span aria-hidden className={'grid h-7 w-7 place-items-center rounded-full border font-mono text-label ' + (i < cur ? 'border-teal bg-teal/20 text-teal-light' : i === cur ? 'border-teal bg-teal/20 text-teal-light' : 'border-line2 text-faint')}>
                     {i < cur ? '✓' : String(i + 1).padStart(2, '0')}
                   </span>
                   {t.steps[s]}
@@ -151,7 +150,7 @@ export function ComplaintStatus() {
               <div className="border-t border-line p-6 md:p-7">
                 {res.final_response && (
                   <div>
-                    <h2 className="font-head text-h3 text-white">{t.ourResponse}</h2>
+                    <h2 className="font-head text-h3 text-paper">{t.ourResponse}</h2>
                     <p className="mt-3 whitespace-pre-wrap text-copy text-paper/90">{res.final_response}</p>
                     {res.decision_ref && (
                       <p className="mt-3 text-small text-muted">
@@ -162,14 +161,14 @@ export function ComplaintStatus() {
                   </div>
                 )}
                 <div className="qd-panel mt-8 px-5 py-5 text-body">
-                  <h2 className="font-head text-[16px] font-semibold text-white">{t.escalateTitle}</h2>
+                  <h2 className="font-head text-[16px] font-semibold text-paper">{t.escalateTitle}</h2>
                   <p className="mt-2 text-muted">{t.escalate}</p>
                   <ul className="mt-3 list-disc space-y-1.5 ps-5">
                     <li><a className="underline" href="https://consumerrights.ae" target="_blank" rel="noopener noreferrer">{t.det}</a> — <bdi dir="ltr">consumerrights.ae</bdi></li>
                     <li>{t.app}</li>
                     <li>{t.hotline}: <a className="underline" href="tel:8001222"><bdi dir="ltr">800 1222</bdi></a></li>
                   </ul>
-                  <p className="mt-3"><Link className="text-teal-light underline underline-offset-2 hover:text-white" href="/complaints">{t.policy}</Link></p>
+                  <p className="mt-3"><Link className="text-teal-light underline underline-offset-2 hover:text-paper" href="/complaints">{t.policy}</Link></p>
                 </div>
               </div>
             )}

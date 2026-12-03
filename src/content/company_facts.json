@@ -1,10 +1,10 @@
 {
   "_about": "THE ONE SOURCE OF TRUTH for every company figure a customer, supplier or seat can read: fees, penalties, rates. Founder rule (C), 23 Sep 2026: a change to company knowledge reaches every place at once. Change a value HERE, then run `node scripts/legal/sync_company_facts.mjs --write-repo` (rewrites the website texts) and `--emit-sql <file>` (the production knowledge, the signed registry and the seats' policy keys, one transaction). `scripts/checks/company_facts_agree_everywhere.test.mjs` fails CI if any repository surface states a different figure; `sync_company_facts.mjs --probe` does the same against production. Each fact's `basis` is the INTERNAL legal annex: the article relied on and why the figure is the safe maximum. It is never rendered on a public page.",
-  "version": "2026-11-02.1",
+  "version": "2026-12-03.1",
   "documents": {
     "terms": {
-      "version": "v11",
-      "date": "2026-10-19",
+      "version": "v12",
+      "date": "2026-12-03",
       "registry_slug": "customer-terms",
       "page_slug": "legal_terms_body",
       "secrets": {
@@ -20,10 +20,10 @@
       }
     },
     "supplier-agreement": {
-      "version": "v18",
-      "date": "2026-11-15",
+      "version": "v19",
+      "date": "2026-12-03",
       "carries_acceptance_from": [
-        "v17"
+        "v18"
       ],
       "registry_slug": "supplier-agreement",
       "page_slug": "legal_supplier_body",
@@ -42,28 +42,28 @@
       }
     },
     "privacy": {
-      "version": "1.9",
-      "date": "2026-11-03"
+      "version": "1.10",
+      "date": "2026-12-03"
     },
     "refund-policy": {
-      "version": "1.9",
-      "date": "2026-10-19"
+      "version": "1.10",
+      "date": "2026-12-03"
     },
     "cookie-policy": {
-      "version": "1.5",
-      "date": "2026-11-02"
+      "version": "1.6",
+      "date": "2026-12-03"
     },
     "acceptable-use": {
-      "version": "1.4",
-      "date": "2026-09-23"
+      "version": "1.5",
+      "date": "2026-12-03"
     },
     "disclaimer": {
       "version": "1.4",
       "date": "2026-10-19"
     },
     "complaints": {
-      "version": "1.4",
-      "date": "2026-09-23"
+      "version": "1.5",
+      "date": "2026-12-03"
     }
   },
   "facts": {
@@ -356,7 +356,9 @@
       "supplier-agreement-v17",
       "privacy-v1.6",
       "refund-policy-v1.8",
-      "disclaimer-v1.3"
+      "disclaimer-v1.3",
+      "supplier-agreement-v18",
+      "terms-v11"
     ],
     "db": [
       {

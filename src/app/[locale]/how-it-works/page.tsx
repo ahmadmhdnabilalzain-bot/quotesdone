@@ -59,16 +59,36 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
           <LedgerList lg titleAs="h2" className="qd-stagger reveal-stagger" items={steps.map((s) => ({ title: s.title, body: s.body }))} />
         </section>
 
-        <section className="border-y border-line bg-navy-deep/40">
+        <section className="border-y border-line">
           <div className="container-x py-beat-s md:py-beat">
             <SectionHead kicker={x.maskKicker} title={t('maskTitle')} lead={t('maskSub')} />
-            <div className="mt-10 empty:hidden">
+            <div className="qd-ink mt-10 rounded-frame px-4 py-6">
               <AnonymityFlow locale={lang} />
             </div>
-            <div className="qd-frame mt-10 overflow-x-auto">
+            {/* Below md the three columns do not fit (390 px put "After the reveal" off-canvas, and the
+                Arabic cells were clipped at the card edge), so each row stacks: who, then each column
+                under its own label. The table returns at md, where the 640 px it needs is there. */}
+            <dl className="qd-frame mt-10 divide-y divide-line md:hidden">
+              {rows.map((r) => (
+                <div key={r.who} className="px-5 py-5">
+                  <dt className="font-head text-[15px] font-semibold text-paper">{r.who}</dt>
+                  <dd className="mt-4">
+                    <p className="font-mono text-label uppercase tracking-caps text-teal-light">{t('before')}</p>
+                    <p className="mt-1.5 text-body text-muted">
+                      <span className="me-2 inline-block align-middle redact redact-bar h-2! w-8!" aria-hidden />{r.before}
+                    </p>
+                  </dd>
+                  <dd className="mt-4">
+                    <p className="font-mono text-label uppercase tracking-caps text-gold-light">{t('after')}</p>
+                    <p className="mt-1.5 text-body text-paper/90">{r.after}</p>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="qd-frame mt-10 hidden overflow-x-auto md:block">
               <table className="w-full min-w-[640px] border-collapse text-start text-body">
                 <thead>
-                  <tr className="border-b border-line2 bg-navy-deep/50">
+                  <tr className="border-b border-line2 bg-surf-hi">
                     <th scope="col" className="w-[22%] px-5 py-4" />
                     <th scope="col" className="px-5 py-4 text-start font-mono text-label uppercase tracking-caps text-teal-light">{t('before')}</th>
                     <th scope="col" className="px-5 py-4 text-start font-mono text-label uppercase tracking-caps text-gold-light">{t('after')}</th>
@@ -77,7 +97,7 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.who} className="border-t border-line">
-                      <th scope="row" className="px-5 py-5 text-start font-head text-[15px] font-semibold text-white">{r.who}</th>
+                      <th scope="row" className="px-5 py-5 text-start font-head text-[15px] font-semibold text-paper">{r.who}</th>
                       <td className="px-5 py-5 text-muted">
                         <span className="me-2 inline-block align-middle redact redact-bar h-2! w-8!" aria-hidden />{r.before}
                       </td>
@@ -92,13 +112,12 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
 
         <section className="container-x py-beat-s md:py-beat">
           <div className="grid gap-10 lg:grid-cols-[320px_1fr]">
-            <div><Kicker>{x.timeKicker}</Kicker><h2 className="mt-5 font-head text-h2 text-white">{t('timeTitle')}</h2></div>
+            <div><Kicker>{x.timeKicker}</Kicker><h2 className="mt-5 font-head text-h2 text-paper">{t('timeTitle')}</h2></div>
             {/* a measured ruler, not three boxes: the ticks run along the rule the days sit under */}
             <ol className="qd-ticks grid border-t border-line2 md:grid-cols-3">
-              {time.map((line, i) => (
+              {time.map((line) => (
                 <li key={line} className="relative border-b border-line pb-7 pt-9 md:border-b-0 md:pe-8 md:not-first:border-s md:not-first:ps-8">
-                  <span className="tabular font-mono text-label text-teal-light">{String(i + 1).padStart(2, '0')}</span>
-                  <p className="mt-3 text-copy text-paper/90">{line}</p>
+                  <p className="text-copy text-paper">{line}</p>
                 </li>
               ))}
             </ol>

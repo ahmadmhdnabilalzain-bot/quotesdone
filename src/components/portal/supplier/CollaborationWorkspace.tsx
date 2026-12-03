@@ -129,11 +129,11 @@ function WorkspaceComposer({ token, inquiryId, supplierId, lang, onSent }: {
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
         placeholder={t(lang, 'composerPlaceholder')}
         rows={2}
-        className="w-full resize-y rounded-lg border border-white/15 bg-white/4 px-2.5 py-1.5 text-[11.5px] leading-[1.6] outline-hidden placeholder:opacity-40 focus:border-white/30 pointer-coarse:text-[16px]"
+        className="w-full resize-y rounded-lg border border-border bg-secondary/40 px-2.5 py-1.5 text-[11.5px] leading-[1.6] outline-hidden placeholder:opacity-40 focus:border-input pointer-coarse:text-[16px]"
       />
       <button
         type="button" disabled={busy || !text.trim()} onClick={() => void send()}
-        className="mt-1 min-h-11 min-w-11 rounded-lg border border-white/20 px-2.5 py-1 text-[11px] disabled:opacity-40 hover:bg-white/10"
+        className="mt-1 min-h-11 min-w-11 rounded-lg border border-input px-2.5 py-1 text-[11px] disabled:opacity-40 hover:bg-secondary"
       >
         {busy ? t(lang, 'sending') : t(lang, 'send')}
       </button>
@@ -166,7 +166,7 @@ export default function CollaborationWorkspace({
 
   return (
     <div className="space-y-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <div className="flex justify-between items-baseline">
           <h3 className="text-xs uppercase tracking-wide opacity-60">{t(lang, 'title')}</h3>
           <span className="text-sm tabular-nums">{d.count ?? 0}</span>
@@ -189,7 +189,7 @@ export default function CollaborationWorkspace({
         const pct = w.timeline?.pct;
         const stages = w.timeline?.stages || {};
         return (
-          <section key={w.inquiry_id} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+          <section key={w.inquiry_id} className="rounded-2xl border border-border bg-secondary/40 p-4">
             <header className="flex items-start justify-between gap-3 mb-3">
               <div className="min-w-0">
                 <div className="text-[13px] font-medium truncate">{w.project?.title}</div>
@@ -211,15 +211,15 @@ export default function CollaborationWorkspace({
                 <span className="tabular-nums">{pct == null ? t(lang, 'notStarted') : pct + '%'}</span>
               </div>
               {pct != null && (
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-linear-to-r from-sky-400 to-emerald-400 transition-all duration-700"
+                <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                  <div className="h-full rounded-full bg-primary transition-all duration-700"
                        style={{ width: Math.max(2, pct) + '%' }} />
                 </div>
               )}
               <div className="flex gap-1.5 mt-1.5 flex-wrap">
                 {STAGES.map((s) => (
                   <span key={s} className={`rounded-full border px-2 py-0.5 text-[10px] ${
-                    stages[s] ? 'border-ok/40 bg-ok/10 text-ok-fg' : 'border-white/12 opacity-40'
+                    stages[s] ? 'border-ok/40 bg-ok/10 text-ok-fg' : 'border-border opacity-40'
                   }`}>
                     {stages[s] ? '✓ ' : ''}{t(lang, s)}
                   </span>
@@ -237,7 +237,7 @@ export default function CollaborationWorkspace({
                   <div className="flex flex-wrap gap-1.5">
                     {(['drawings', 'specifications', 'contracts', 'other'] as const).map((c) =>
                       (fc[c] ?? 0) > 0 ? (
-                        <span key={c} className="rounded-full border border-white/15 px-2 py-0.5 text-[10px]">
+                        <span key={c} className="rounded-full border border-border px-2 py-0.5 text-[10px]">
                           {t(lang, c)} {fc[c]}
                         </span>
                       ) : null,

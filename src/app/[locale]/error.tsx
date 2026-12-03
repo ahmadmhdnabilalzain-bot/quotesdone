@@ -31,11 +31,11 @@ export default function LocaleError({ error, reset }: { error: Error & { digest?
   return (
     <main id="main" dir={l === 'ar' ? 'rtl' : 'ltr'} className="mx-auto flex min-h-[60vh] w-full max-w-[720px] flex-col justify-center px-6 py-20 text-start">
       <p className="font-mono text-label uppercase tracking-caps text-teal-light">{t.code}</p>
-      <h1 className="mt-3 font-head text-[32px] font-extrabold leading-tight tracking-tight text-white sm:text-[40px]">{t.h}</h1>
+      <h1 className="mt-3 font-head text-[32px] font-extrabold leading-tight tracking-tight text-paper sm:text-[40px]">{t.h}</h1>
       <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-muted">{t.p}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" onClick={() => reset()} className="rounded-btn bg-teal px-4 py-2 text-[14px] font-semibold text-navy-deep">{t.retry}</button>
-        <a href={l === 'ar' ? '/ar' : '/'} className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-white no-underline">{t.home}</a>
+        <a href={l === 'ar' ? '/ar' : '/'} className="rounded-btn border border-line2 px-4 py-2 text-[14px] font-semibold text-paper no-underline">{t.home}</a>
       </div>
       {error.digest ? <p className="mt-6 font-mono text-[12px] text-muted">{t.ref}: {error.digest}</p> : null}
     </main>

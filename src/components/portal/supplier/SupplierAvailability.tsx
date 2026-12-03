@@ -97,7 +97,7 @@ export default function SupplierAvailability({ token, initial }: { token?: strin
           <p className="text-[12.5px] text-foreground">{COPY.leave(live)}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => leave('keep')} className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{COPY.keep}</button>
-            <button type="button" onClick={() => leave('withdraw')} className="min-h-11 rounded-md border border-input px-4 py-2 text-sm text-foreground hover:bg-muted">{COPY.withdraw}</button>
+            <button type="button" onClick={() => leave('withdraw')} className="min-h-11 rounded-md border border-input px-4 py-2 text-sm text-foreground hover:bg-secondary">{COPY.withdraw}</button>
           </div>
         </div>
       )}

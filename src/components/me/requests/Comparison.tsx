@@ -2,7 +2,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Seal } from '@/components/ui/sealed';
+import { Seal, SealedValue } from '@/components/ui/sealed';
 import { cn } from '@/lib/utils';
 import { durationLabel } from '@/lib/durationLabel';
 import * as M from 'motion/react-m';
@@ -15,40 +15,71 @@ import { aed, supLabel } from '../format';
 import { S } from '../styles';
 import { starsOf } from './stars';
 
-// The comparison rows: one qd-row per quote over the same five columns, the best-value row lit teal,
+// The comparison rows: one qd-row per quote over the same five columns, the best-value row marked,
 // a term the supplier did not state flagged in warn. Real fields only — nothing here is sample data.
+// BELOW sm THE ROWS STACK (review of 3 Dec 2026, C3): at 390 px the five columns needed 540 px, so Warranty and Value
+// sat off-screen behind a scroller with no cue and the header read "Lead tim". Each quote becomes one block with its
+// name on top and the four figures in a two-column grid under their own labels — the same fields, nothing hidden.
+// The table is display:none below sm and the stack display:none above it, so a screen reader meets one of them.
+// Value is printed "86/100", as on the quote card, so the two never disagree on what the number is out of.
 function LevelledRows({ quotes, vmap, bestId, lang }) {
   const cols = 'minmax(128px,1.3fr) minmax(96px,1fr) repeat(2,minmax(88px,1fr)) minmax(64px,.6fr)';
   const miss = <span className="text-warn-fg">⚠ {t(lang, 'lv_missing')}</span>;
-  return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[540px]" role="table" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
-        <div className="qd-row bg-secondary/25 font-mono text-label uppercase tracking-caps text-muted-foreground" style={{ gridTemplateColumns: cols }} role="row">
+  const sealLabel = t(lang, 'auth_seal');
+  const name = (q) => (<>
+    <span className="font-medium text-foreground">{supLabel(q.label, lang)}</span>
+    {q.revealed
+      ? (q.supplier_name ? <Seal open className="qd-revealed max-w-full text-[12.5px] text-foreground [overflow-wrap:anywhere]"><bdi>{q.supplier_name}</bdi></Seal> : null)
+      : <SealedValue label={sealLabel} className="text-[11px]" />}
+  </>);
+  const lead = (q) => (q.lead_time ? durationLabel(q.lead_time, lang) : miss);
+  const warranty = (q) => (q.warranty ? durationLabel(q.warranty, lang) : miss);
+  const value = (q) => (vmap[q.id] != null ? <span dir="ltr">{vmap[q.id]}/100</span> : '—');
+  const price = (q) => (Number(q.price) > 0 ? <span dir="ltr" className="whitespace-nowrap">{aed(q.price)}</span> : miss);
+  return (<>
+    <div className="hidden sm:block">
+      <div role="table" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
+        <div className="qd-row bg-secondary/60 text-[12.5px] font-semibold text-muted-foreground" style={{ gridTemplateColumns: cols }} role="row">
           <span role="columnheader">{t(lang, 'lv_supplier')}</span><span role="columnheader" className="text-end">{t(lang, 'lv_price')}</span>
           <span role="columnheader">{t(lang, 'q_lead')}</span><span role="columnheader">{t(lang, 'q_warranty')}</span><span role="columnheader" className="text-end">{t(lang, 'q_value')}</span>
         </div>
-        <div className="qd-stagger reveal-stagger">
+        <div>
           {quotes.map((q) => {
             const best = q.id === bestId;
             return (
               <div key={q.id} className={cn('qd-row', best && 'qd-row-best')} style={{ gridTemplateColumns: cols }} role="row">
-                <span role="cell" className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate font-medium text-foreground">{supLabel(q.label, lang)}</span>
-                  {q.revealed
-                    ? (q.supplier_name ? <Seal open className="qd-revealed text-accent! max-w-full truncate text-label">{q.supplier_name}</Seal> : null)
-                    : <span aria-hidden className="leading-none"><Seal className="text-label">{'••••••••••'}</Seal></span>}
-                </span>
-                <span role="cell" className={cn('tabular text-end font-mono', best ? 'font-semibold text-primary' : 'text-foreground')}>{Number(q.price) > 0 ? aed(q.price) : miss}</span>
-                <span role="cell" className="min-w-0 truncate text-muted-foreground">{q.lead_time || miss}</span>
-                <span role="cell" className="min-w-0 truncate text-muted-foreground">{q.warranty ? durationLabel(q.warranty, lang) : miss}</span>
-                <span role="cell" className={cn('tabular text-end font-mono', best ? 'text-primary' : 'text-muted-foreground')}>{vmap[q.id] != null ? vmap[q.id] : '—'}</span>
+                <span role="cell" className="flex min-w-0 flex-col items-start gap-1">{name(q)}</span>
+                <span role="cell" className={cn('text-end tabular-nums', best ? 'font-semibold text-foreground' : 'text-foreground')}>{price(q)}</span>
+                <span role="cell" className="min-w-0 text-muted-foreground">{lead(q)}</span>
+                <span role="cell" className="min-w-0 text-muted-foreground">{warranty(q)}</span>
+                <span role="cell" className={cn('text-end tabular-nums', best ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{value(q)}</span>
               </div>
             );
           })}
         </div>
       </div>
     </div>
-  );
+    <ul className="sm:hidden" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
+      {quotes.map((q) => {
+        const best = q.id === bestId;
+        const cell = (label, v, strong = false) => (<div className="min-w-0">
+          <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
+          <dd className={cn('tabular-nums', strong ? 'font-semibold text-foreground' : 'text-foreground')}>{v}</dd>
+        </div>);
+        return (
+          <li key={q.id} className={cn('qd-row block', best && 'qd-row-best')}>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{name(q)}</div>
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+              {cell(t(lang, 'lv_price'), price(q), best)}
+              {cell(t(lang, 'q_value'), value(q), best)}
+              {cell(t(lang, 'q_lead'), lead(q))}
+              {cell(t(lang, 'q_warranty'), warranty(q))}
+            </dl>
+          </li>
+        );
+      })}
+    </ul>
+  </>);
 }
 // A CODE IS NOT A SENTENCE. `note` is written by quote_compare FOR the customer ("not enough quotes
 // to compare yet") and is rendered as-is. `error` is written for us — and quote_compare's own catch
@@ -88,13 +119,13 @@ function Comparison({ inqId, token, lang }) {
   if (!a) return note ? (<div className="rounded-lg border border-border bg-secondary/20 p-3" title={code || undefined}><div className={S.sub}>{note}</div></div>) : null;
   return (<M.div initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.3 }} className="qd-panel p-3.5">
     <div className="mb-1 flex flex-wrap items-center gap-2">
-      <div className={cn(S.sub, 'font-bold text-primary')}>{t(lang, degraded ? 'cmp_title_rules' : 'cmp_title') + (a.trade ? ' · ' + a.trade : '')}</div>
+      <div className={cn(S.sub, 'font-bold text-primary')}>{t(lang, degraded ? 'cmp_title_rules' : 'cmp_title')}{a.trade ? <> · <bdi>{a.trade}</bdi></> : null}</div>
       {degraded ? <span className="rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-[10.5px] font-semibold text-warn-fg">{t(lang, 'cmp_badge_rules')}</span> : null}
     </div>
-    {a.disclaimer ? <div className={cn(S.sub, 'mb-1.5')}>{a.disclaimer}</div> : null}
-    {a.bottom_line ? <div className={cn(S.sub, 'text-foreground font-semibold mb-1.5')}>{a.bottom_line}</div> : null}
-    {a.overview ? <div className={cn(S.sub, 'mb-2')}>{a.overview}</div> : null}
-    {arr(a.top3).length ? <div className="mb-2"><div className={cn(S.sub, 'font-semibold text-foreground')}>{t(lang, 'cmp_top')}</div>{arr(a.top3).map((r, i) => (<div key={i} className={cn(S.sub, 'mt-0.5')}><span className="text-primary font-semibold">#{r.rank} {supLabel(r.label, lang)}</span> — {r.why}{r.tradeoff ? (' (' + t(lang, 'cmp_catch') + ': ' + r.tradeoff + ')') : ''}</div>))}</div> : null}
+    {a.disclaimer ? <div dir="auto" className={cn(S.sub, 'mb-1.5')}>{a.disclaimer}</div> : null}
+    {a.bottom_line ? <div dir="auto" className={cn(S.sub, 'text-foreground font-semibold mb-1.5')}>{a.bottom_line}</div> : null}
+    {a.overview ? <div dir="auto" className={cn(S.sub, 'mb-2')}>{a.overview}</div> : null}
+    {arr(a.top3).length ? <div className="mb-2"><div className={cn(S.sub, 'font-semibold text-foreground')}>{t(lang, 'cmp_top')}</div>{arr(a.top3).map((r, i) => (<div key={i} className={cn(S.sub, 'mt-0.5')}><span className="text-primary font-semibold"><bdi dir="ltr">#{r.rank}</bdi> {supLabel(r.label, lang)}</span> — <bdi>{r.why}</bdi>{r.tradeoff ? <> ({t(lang, 'cmp_catch')}: <bdi>{r.tradeoff}</bdi>)</> : null}</div>))}</div> : null}
     {arr(a.quotes).map((q, i) => (<div key={i} className="mt-2 border-t border-border/60 pt-2"><div className={cn(S.sub, 'font-semibold text-foreground')}>{supLabel(q.label, lang)}{q.price != null ? (' — ' + aed(q.price)) : ''}</div>
       {/* §10 per-dimension scores, relative to the other shortlisted quotes; unstated scores 1. */}
       {(q.price_score != null || q.delivery_score != null || q.quality_score != null) ? (
@@ -116,9 +147,9 @@ function Comparison({ inqId, token, lang }) {
             })}
         </div>
       ) : null}
-      {q.score_reason ? <div className={cn(S.sub, 'text-muted-foreground')}>{q.score_reason}</div> : null}
-      {q.getting ? <div className={S.sub}>{q.getting}</div> : null}{arr(q.missing_from_request).length ? <div className={cn(S.sub, 'text-warn-fg')}>{t(lang, 'cmp_missing') + arr(q.missing_from_request).join('; ')}</div> : null}{arr(q.spec_deviation).length ? <div className={cn(S.sub, 'text-warn-fg')}>{t(lang, 'cmp_dev') + arr(q.spec_deviation).join('; ')}</div> : null}{arr(q.flags).length ? <div className={cn(S.sub, 'text-danger')}>{arr(q.flags).join('; ')}</div> : null}</div>))}
-    {arr(a.watch_outs).length ? <div className={cn(S.sub, 'text-danger mt-2')}>{t(lang, 'cmp_watch') + arr(a.watch_outs).join(' · ')}</div> : null}
+      {q.score_reason ? <div dir="auto" className={cn(S.sub, 'text-muted-foreground')}>{q.score_reason}</div> : null}
+      {q.getting ? <div dir="auto" className={S.sub}>{q.getting}</div> : null}{arr(q.missing_from_request).length ? <div className={cn(S.sub, 'text-warn-fg')}>{t(lang, 'cmp_missing')}<bdi>{arr(q.missing_from_request).join('; ')}</bdi></div> : null}{arr(q.spec_deviation).length ? <div className={cn(S.sub, 'text-warn-fg')}>{t(lang, 'cmp_dev')}<bdi>{arr(q.spec_deviation).join('; ')}</bdi></div> : null}{arr(q.flags).length ? <div className={cn(S.sub, 'text-danger')}><bdi>{arr(q.flags).join('; ')}</bdi></div> : null}</div>))}
+    {arr(a.watch_outs).length ? <div className={cn(S.sub, 'text-danger mt-2')}>{t(lang, 'cmp_watch')}{arr(a.watch_outs).map((w, i) => <span key={i}>{i ? ' · ' : ''}<bdi>{w}</bdi></span>)}</div> : null}
     {/* THE QUALITY CHECK (ledger 1018, 29 Sep 2026): quotes held while the supplier corrects them, and the points a
         quote released after its wait did not correct, beside its label. Codes from quote_compare, words in portalText. */}
     {a.quality_check && (Number(a.quality_check.held) > 0 || arr(a.quality_check.notes).length) ? (<div className="mt-2 border-t border-border/60 pt-2">
@@ -126,7 +157,7 @@ function Comparison({ inqId, token, lang }) {
       {Number(a.quality_check.held) > 0 ? <div className={S.sub}>{tf(lang, 'qq_held', { n: Number(a.quality_check.held), h: Number(a.quality_check.hours) || 24 })}</div> : null}
       {arr(a.quality_check.notes).map((n, i) => (<div key={i} className={cn(S.sub, 'text-warn-fg')}>{supLabel(n.label, lang)}: {arr(n.flags).map((f) => qualityReason(f, lang)).filter(Boolean).join('; ')} ({tf(lang, 'qq_uncorrected', { h: Number(a.quality_check.hours) || 24 })})</div>))}
     </div>) : null}
-    {a.advice ? <div className={cn(S.sub, 'mt-2 text-foreground')}>{a.advice}</div> : null}
+    {a.advice ? <div dir="auto" className={cn(S.sub, 'mt-2 text-foreground')}>{a.advice}</div> : null}
     {/* §10 EXPORT: customer_api compare_pdf, ownership-checked; the document goes to the meeting. */}
     <ExportComparison inqId={inqId} token={token} lang={lang} />
     <div className={cn(S.sub, 'mt-2 text-muted-foreground/70 text-[11px]')}>{t(lang, 'cmp_guidance')}</div>
@@ -167,9 +198,11 @@ function ExportComparison({ inqId, token, lang }) {
   };
   return (<div className="mt-2">
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="secondary" disabled={busy} onClick={go(mine)}>{busy ? t(lang, 'cmp_saving') : t(lang, 'cmp_save')}</Button>
-      <Button size="sm" variant="ghost" lang={other} disabled={busy} onClick={go(other)}>{other === 'ar' ? 'التقرير بالعربية (PDF)' : 'Report in English (PDF)'}</Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={csv}>{t(lang, 'cmp_csv')}</Button>
+      {/* One style for the three document actions (review of 3 Dec 2026, C11): the other-language report was a ghost
+          button that read as unstyled text beside two outlined ones. 44 px tall below sm, the mobile tap target. */}
+      <Button size="sm" variant="outline" className="h-11 sm:h-9" disabled={busy} onClick={go(mine)}>{busy ? t(lang, 'cmp_saving') : t(lang, 'cmp_save')}</Button>
+      <Button size="sm" variant="outline" className="h-11 sm:h-9" lang={other} disabled={busy} onClick={go(other)}>{other === 'ar' ? 'التقرير بالعربية (PDF)' : 'Report in English (PDF)'}</Button>
+      <Button size="sm" variant="outline" className="h-11 sm:h-9" disabled={busy} onClick={csv}>{t(lang, 'cmp_csv')}</Button>
     </div>
     {err ? <div className={cn(S.err, 'mt-1')} role="alert">{err}</div> : null}
   </div>);

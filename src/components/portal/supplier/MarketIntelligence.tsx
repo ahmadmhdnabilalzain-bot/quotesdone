@@ -103,9 +103,9 @@ function Bars({ rows, lang }: { rows: { name: string; count: number }[]; lang: L
             <span className="opacity-70 truncate pe-2">{r.name}</span>
             <span className="tabular-nums opacity-60">{num(r.count)}</span>
           </div>
-          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
             <div
-              className="h-full rounded-full bg-linear-to-r from-indigo-400 to-sky-400 transition-all duration-700"
+              className="h-full rounded-full bg-primary transition-all duration-700"
               style={{ width: Math.max(2, (r.count / max) * 100) + '%' }}
             />
           </div>
@@ -119,7 +119,7 @@ function Bars({ rows, lang }: { rows: { name: string; count: number }[]; lang: L
 // decided in exactly one place on the surface, the same way the routine decides it in one place.
 function Figure({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/2 px-3 py-2.5">
+    <div className="rounded-xl border border-border bg-secondary/40 px-3 py-2.5">
       <div className="text-[11px] opacity-60 mb-1">{label}</div>
       {children}
     </div>
@@ -129,7 +129,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
 // A figure the platform cannot compute yet. Shown, not hidden — and never filled in.
 function Unavailable({ label, b, lang }: { label: string; b?: Blocked; lang: Lang }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/2 px-3 py-2.5">
+    <div className="rounded-xl border border-border bg-secondary/40 px-3 py-2.5">
       <div className="flex justify-between items-baseline gap-2">
         <span className="text-[11px] opacity-60">{label}</span>
         <span className="text-[11px] opacity-40">{t(lang, 'notAvailable')}</span>
@@ -164,7 +164,7 @@ export default function MarketIntelligence({ token, lang = 'en' }: { token?: str
   const trend = m.demand_trend;
   const arrow = trend?.direction === 'up' ? '↑' : trend?.direction === 'down' ? '↓' : '→';
   const dirTone = trend?.direction === 'up' ? 'text-ok-fg'
-    : trend?.direction === 'down' ? 'text-danger-fg' : 'text-white/60';
+    : trend?.direction === 'down' ? 'text-danger-fg' : 'text-muted-foreground';
 
   return (
     <div className="space-y-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -175,7 +175,7 @@ export default function MarketIntelligence({ token, lang = 'en' }: { token?: str
           {t(lang, 'demoBanner')}
         </p>
       )}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <div className="flex justify-between items-baseline mb-3">
           <h3 className="text-xs uppercase tracking-wide opacity-60">{t(lang, 'title')}</h3>
           {(m.trades || []).length > 0
@@ -203,11 +203,11 @@ export default function MarketIntelligence({ token, lang = 'en' }: { token?: str
         )}
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <h3 className="text-xs uppercase tracking-wide opacity-60 mb-3">{t(lang, 'composition')}</h3>
         <Bars rows={byEm} lang={lang} />
         {segs.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-white/10">
+          <div className="mt-4 pt-3 border-t border-border">
             <Bars rows={segs} lang={lang} />
           </div>
         )}
@@ -217,7 +217,7 @@ export default function MarketIntelligence({ token, lang = 'en' }: { token?: str
           Each figure renders its real value when the routine computed one, and its reason when the
           routine refused. The decision is the routine's `available` flag in every case: the surface
           never decides for itself that a number is good enough to show. */}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4 space-y-2">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4 space-y-2">
         {trend?.available ? (
           <Figure label={t(lang, 'demandTrend') + (trend.category ? ' · ' + trend.category : '')}>
             <div className="flex items-baseline gap-2">
@@ -238,7 +238,7 @@ export default function MarketIntelligence({ token, lang = 'en' }: { token?: str
               </span>
             </div>
             {!!(trend.series || []).length && (
-              <div className="mt-2.5 pt-2 border-t border-white/10">
+              <div className="mt-2.5 pt-2 border-t border-border">
                 <div className="text-[10px] uppercase tracking-wide opacity-40 mb-1.5">{t(lang, 'perWeek')}</div>
                 <Bars rows={(trend.series || []).map((w) => ({ name: w.week, count: w.count }))} lang={lang} />
               </div>

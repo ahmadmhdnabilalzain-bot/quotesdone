@@ -19,7 +19,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { Kicker, Seal, Stepper } from '@/components/ui/sealed';
+import { Kicker, Stepper } from '@/components/ui/sealed';
+import { SealedCustomer } from './SealedCustomer';
 
 type Lang = 'en' | 'ar';
 
@@ -41,7 +42,6 @@ const T = {
     ],
     honest: 'QuotesDone is new. There are no completed jobs on the platform yet, so nothing here promises you a pipeline — only that when work arrives, it is matched on fit.',
     sealCustomer: 'Customer',
-    sealPlaceholder: 'Customer name',
     sealNote: 'Every request reaches you sealed. The customer is named only if they choose your quote.',
   },
   ar: {
@@ -59,8 +59,6 @@ const T = {
     ],
     honest: 'QuotesDone منصة جديدة، ولا توجد أعمال منجزة عليها بعد؛ لذا لا نعدكم هنا بتدفق مستمر للأعمال، بل بأن يُطابَق ما يصل وفق الملاءمة.',
     sealCustomer: 'العميل',
-    sealPlaceholder: 'اسم العميل',
-    sealNote: 'يصلكم كل طلب محجوب الهوية، ولا يُكشف اسم العميل إلا إذا اختار عرض سعركم.',
   },
 };
 const t = (lang: Lang) => T[lang] || T.en;
@@ -72,7 +70,9 @@ export default function SupplierEntryHero({ lang = 'en', onStart }:
 
   return (
     <section className="mx-auto w-full max-w-3xl px-4 pt-10 text-center sm:pt-14" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <Kicker className="max-w-full justify-center text-balance">{L.kicker}</Kicker>
+      {/* Below sm the kicker wraps to two centred lines and its node hung beside them, mid-height (review of 3 Dec 2026, S12):
+          the node is dropped there; from sm up the line is one row and keeps it. */}
+      <Kicker className="max-w-full justify-center text-balance max-sm:before:hidden">{L.kicker}</Kicker>
 
       <motion.h1
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
@@ -87,9 +87,11 @@ export default function SupplierEntryHero({ lang = 'en', onStart }:
       <div className="qd-panel mx-auto mt-6 flex max-w-md flex-col items-center gap-2 px-5 py-4">
         <span className="flex items-center gap-2.5 font-mono text-label uppercase tracking-caps text-muted-foreground">
           {L.sealCustomer}
-          <span aria-hidden><Seal>{L.sealPlaceholder}</Seal></span>
+          {/* The sealed name, drawn and labelled the same way everywhere in the supplier portal (SealedCustomer.tsx). */}
+          <SealedCustomer />
         </span>
-        <span className="text-small text-muted-foreground">{L.sealNote}</span>
+        {/* English only (founder ruling 1008; round-4 review R8): the Arabic copy of this line was removed, so it reads T.en. */}
+        <span className="text-small text-muted-foreground">{T.en.sealNote}</span>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

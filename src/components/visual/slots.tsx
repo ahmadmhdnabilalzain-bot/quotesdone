@@ -30,7 +30,7 @@
  */
 import dynamic from 'next/dynamic';
 import { useRef, useState, useEffect, type ComponentType } from 'react';
-import { HeroPoster, MapPoster, SheetPoster } from './posters';
+import { HeroPoster, MapPoster, AnonymityPoster } from './posters';
 import { canRun3D, useSceneGate, type SceneProps } from './gate';
 import { onFirstInteraction } from '@/lib/firstInteraction';
 
@@ -54,9 +54,9 @@ function gated(Scene: ComponentType<SceneProps>, Poster: ComponentType<SceneProp
 }
 
 const hero = () => <HeroPoster />;
-const sheet = () => <SheetPoster />;
+const anonymity = ({ locale }: SceneProps) => <AnonymityPoster locale={locale} />;
 const map = ({ locale }: SceneProps) => <MapPoster locale={locale} />;
 
 export const HeroScene = gated(dynamic(() => import('./HeroScene'), { ssr: false, loading: hero }), hero, true);
 export const EmiratesMap = gated(dynamic(() => import('./EmiratesMap'), { ssr: false, loading: () => <MapPoster locale="en" /> }), map);
-export const AnonymityFlow = gated(dynamic(() => import('./AnonymityFlow'), { ssr: false, loading: sheet }), sheet);
+export const AnonymityFlow = gated(dynamic(() => import('./AnonymityFlow'), { ssr: false, loading: () => <AnonymityPoster locale="en" /> }), anonymity);

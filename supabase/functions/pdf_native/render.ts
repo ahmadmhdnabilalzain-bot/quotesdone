@@ -44,14 +44,15 @@ export type RenderResult =
 
 const CO_AR = { city: 'دبي، الإمارات العربية المتحدة', signer: 'أحمد الزين', title: 'المؤسس والمدير الإداري' };
 // The brand hues come from ONE place, _shared/brand.ts BRAND, the edge-side copy of public.company_brand's
-// colour.* rows (the same file mail uses). 22 Sep 2026 (audit finding 6): this file drew navy #0A1720 while the brand table says
-// #0C2330, and the brand guide calls an off-table colour a defect. The greys below are neutral tints for
-// hairlines, zebra rows and body text on white, not brand colours.
+// colour.* rows (the same file mail uses). 22 Sep 2026 (audit finding 6): this file drew navy #0A1720 while the brand table said
+// #0C2330, and the brand guide calls an off-table colour a defect. 3 Dec 2026: the brand is ink #10151C and paper #F4F6F8, so
+// every accent on a light ground is ink (NAVY) and every accent on the ink band is paper or white. The greys below are neutral
+// tints for hairlines, zebra rows and body text on white, not brand colours.
 const C = (r: number, g: number, b: number) => rgb(r / 255, g / 255, b / 255);
 const H = (hex: string) => C(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
-const NAVY = H(BRAND.navy), TEAL = H(BRAND.teal), TEAL_L = H(BRAND.tealLight), TEAL_D = H(BRAND.tealDeep), GOLD = H(BRAND.gold);
+const NAVY = H(BRAND.navy), TEAL = H(BRAND.teal), TEAL_L = H(BRAND.tealLight), TEAL_D = H(BRAND.tealDeep), GOLD = H(BRAND.gold), FAINT = H(BRAND.faint);
 const INK = C(22, 29, 37), MUT = C(88, 99, 113), HAIR = C(222, 227, 233), ZEBRA = C(246, 248, 250), WHITE = rgb(1, 1, 1), BANDTXT = C(196, 211, 220);
-const TINT_T = C(230, 247, 244), TINT_G = C(251, 244, 224), TINT_N = C(237, 241, 245), AMBER_D = C(128, 96, 10), MISS = C(160, 170, 182), LINE = HAIR;
+const TINT_T = C(244, 246, 248), TINT_N = C(237, 241, 245), MISS = C(160, 170, 182), LINE = HAIR;
 export function isArCode(c: number) { return (c >= 0x600 && c <= 0x6FF) || (c >= 0x750 && c <= 0x77F) || (c >= 0x8A0 && c <= 0x8FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF); }
 // deno-lint-ignore no-explicit-any
 export function hasAr(s: any) { const t = String(s == null ? '' : s); for (const ch of t) { if (isArCode(ch.codePointAt(0) || 0)) return true; } return false; }
@@ -288,13 +289,13 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   }
   // deno-lint-ignore no-explicit-any
   function hline(yy: number, color: any = HAIR, t = 0.5, x0 = M, x1 = PW - M) { page.drawLine({ start: { x: x0, y: yy }, end: { x: x1, y: yy }, thickness: t, color }); }
-  function rule(yy: number) { hline(yy, HAIR, 0.6); const gx = px(0, 40); page.drawLine({ start: { x: gx, y: yy }, end: { x: gx + 40, y: yy }, thickness: 1.8, color: GOLD }); }
+  function rule(yy: number) { hline(yy, HAIR, 0.6); const gx = px(0, 40); page.drawLine({ start: { x: gx, y: yy }, end: { x: gx + 40, y: yy }, thickness: 1.8, color: NAVY }); }
   // deno-lint-ignore no-explicit-any
   function pill(x: number, yb: number, w: number, h: number, color: any) { const r = h / 2; page.drawRectangle({ x: x + r, y: yb, width: Math.max(0, w - 2 * r), height: h, color }); page.drawEllipse({ x: x + r, y: yb + r, xScale: r, yScale: r, color }); page.drawEllipse({ x: x + w - r, y: yb + r, xScale: r, yScale: r, color }); }
   // ✓ matches · ≠ differs · — not stated · ○ N/A — drawn, so no font has to carry the glyph.
   function marker(flag: Flag, cx: number, cy: number, r = 4.3) {
     if (flag === 'na') { page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, borderColor: MISS, borderWidth: 0.8 }); return; }
-    page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, color: flag === 'match' ? TEAL : flag === 'differs' ? GOLD : MISS });
+    page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, color: flag === 'match' ? NAVY : flag === 'differs' ? FAINT : MISS });
     // deno-lint-ignore no-explicit-any
     const ln = (a: number, b: number, c: number, d: number, col: any = WHITE, t = 1.15) => page.drawLine({ start: { x: cx + a, y: cy + b }, end: { x: cx + c, y: cy + d }, thickness: t, color: col });
     if (flag === 'match') { ln(-2.1, 0.1, -0.6, -1.5); ln(-0.6, -1.5, 2.2, 1.7); }
@@ -305,7 +306,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     const s = 7.4; const f = fontFor(text, true); const tw = meas(text, f, s); const cw = tw + 14, ch = 13;
     const phys = align === 'c' ? 'c' : ((align !== 'e') !== RTL ? 'l' : 'r');
     const x0 = phys === 'l' ? x : phys === 'r' ? x + w - cw : x + (w - cw) / 2;
-    const [bg, fg] = kind === 'short' ? [TINT_T, TEAL_D] : kind === 'hold' ? [TINT_G, AMBER_D] : [TINT_N, NAVY];
+    const [bg, fg] = kind === 'short' ? [TINT_T, NAVY] : kind === 'hold' ? [NAVY, TEAL] : [TINT_N, NAVY];
     const yb = baseY - 3.4; pill(x0, yb, cw, ch, bg); txt(text, x0, cw, yb + 4.1, s, { bold: true, color: fg, align: 'c' });
   }
 
@@ -325,7 +326,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     const ctl = safeText(control);
     pages.forEach((p, i) => {
       page = p;
-      hline(64, HAIR, 0.5); const gx = px(0, 34); page.drawLine({ start: { x: gx, y: 64 }, end: { x: gx + 34, y: 64 }, thickness: 1.6, color: GOLD });
+      hline(64, HAIR, 0.5); const gx = px(0, 34); page.drawLine({ start: { x: gx, y: 64 }, end: { x: gx + 34, y: 64 }, thickness: 1.6, color: NAVY });
       const pn = RTL ? `صفحة ${i + 1} من ${pages.length}` : `Page ${i + 1} of ${pages.length}`; const pw = 74;
       txt(pn, px(CW - pw, pw), pw, 51, 7.4, { bold: true, color: NAVY, align: 'e' });
       txt(letterhead ? fl1 : 'QuotesDone · quotesdone.com', px(0, CW - pw - 8), CW - pw - 8, 51, 6.6, { color: MUT });
@@ -413,7 +414,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   }
   // deno-lint-ignore no-explicit-any
   function callout(b: any) {
-    const tone = b.tone || 'teal'; const fill = tone === 'gold' ? TINT_G : tone === 'grey' ? TINT_N : TINT_T; const edge = tone === 'gold' ? GOLD : tone === 'grey' ? HAIR : TEAL; const dark = tone === 'gold' ? AMBER_D : tone === 'grey' ? NAVY : TEAL_D;
+    const tone = b.tone || 'teal'; const fill = tone === 'gold' ? TINT_N : tone === 'grey' ? TINT_N : TINT_T; const edge = tone === 'gold' ? NAVY : tone === 'grey' ? HAIR : TEAL_D; const dark = NAVY;
     const pad = 13, iw = CW - 2 * pad; const tl = lines(b.title, 10.2, true, iw); const bl = lines(b.text, 9, false, iw);
     const h = pad * 2 + tl.length * 13.5 + (bl.length ? 5 + bl.length * 13 : 0) - 3;
     ensure(h + 10); y -= 4;
@@ -442,7 +443,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     const drawHead = () => {
       ensure(22 + 26); page.drawRectangle({ x: M, y: y - 20, width: CW, height: 20, color: NAVY });
       head.forEach((h, i) => { const x = px(sxs[i], colW[i]); txt(lines(h.text, 7.6, true, colW[i] - 2 * PX)[0] || '', x + PX, colW[i] - 2 * PX, y - 13.2, 7.6, { bold: true, color: WHITE, align: align[i] || 's' }); });
-      y -= 20; hline(y, GOLD, 1.2);
+      y -= 20; hline(y, NAVY, 1.2);
     };
     if (head.length) drawHead();
     // deno-lint-ignore no-explicit-any
@@ -465,7 +466,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
         if (c.chip) { chip(c.text, c.chip, x + PX, colW[i] - 2 * PX, yy, a); return; }
         let tx = x + PX; let tw = colW[i] - 2 * PX;
         if (c.flag) { marker(c.flag, RTL ? x + colW[i] - PX - 4.3 : x + PX + 4.3, yy + 2.9); if (!RTL) tx += MK; tw -= MK; }
-        const color = c.link ? TEAL_D : (c.bold ? NAVY : INK);
+        const color = c.link ? NAVY : (c.bold ? NAVY : INK);
         for (const ln of main) { txt(ln, tx, tw, yy, FS, { bold: !!c.bold, color, link: c.link, align: a }); yy -= LH; }
         if (sub.length) { yy -= 1; for (const ln of sub) { txt(ln, x + PX, colW[i] - 2 * PX, yy + (FS - SFS), SFS, { color: MUT, align: a }); yy -= SLH; } }
       });
@@ -483,16 +484,16 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     // deno-lint-ignore no-explicit-any
     rows.forEach((r: any) => {
       const cy = y - rowH / 2;
-      txt(`#${r.rank}`, px(0, 22), 22, cy - 3, 8, { bold: true, color: TEAL_D });
+      txt(`#${r.rank}`, px(0, 22), 22, cy - 3, 8, { bold: true, color: NAVY });
       txt(r.label, px(24, labelW - 24), labelW - 24, cy - 3.2, 9, { bold: true, color: NAVY });
       (r.scores || []).forEach((s: number, i: number) => {
         const bx = px(labelW + i * dw, dw); const sw = 9.5, gap = 2;
-        for (let k = 0; k < 5; k++) { const x = RTL ? bx + dw - (k + 1) * sw - k * gap : bx + k * (sw + gap); page.drawRectangle({ x, y: cy - 3, width: sw, height: 6, color: k < s ? TEAL : HAIR }); }
+        for (let k = 0; k < 5; k++) { const x = RTL ? bx + dw - (k + 1) * sw - k * gap : bx + k * (sw + gap); page.drawRectangle({ x, y: cy - 3, width: sw, height: 6, color: k < s ? NAVY : HAIR }); }
         const nx = RTL ? bx + dw - 5 * (sw + gap) - 22 : bx + 5 * (sw + gap) + 3; txt(String(s), nx, 18, cy - 3, 8, { bold: true, color: NAVY, align: RTL ? 'e' : 's' });
       });
       const ox = px(labelW + 3 * dw, dw); const tw = dw - 30; const tx = RTL ? ox + dw - tw : ox;
       page.drawRectangle({ x: tx, y: cy - 3.5, width: tw, height: 7, color: HAIR });
-      const fw = tw * Math.max(0, Math.min(5, Number(r.overall) || 0)) / 5; page.drawRectangle({ x: RTL ? tx + tw - fw : tx, y: cy - 3.5, width: fw, height: 7, color: TEAL_D });
+      const fw = tw * Math.max(0, Math.min(5, Number(r.overall) || 0)) / 5; page.drawRectangle({ x: RTL ? tx + tw - fw : tx, y: cy - 3.5, width: fw, height: 7, color: NAVY });
       txt(String(r.overall), RTL ? ox : ox + tw + 4, 24, cy - 3.2, 8.4, { bold: true, color: NAVY, align: RTL ? 'e' : 's' });
       y -= rowH; hline(y);
     });
@@ -515,7 +516,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
       const ll = lines(l, ls, !!strong, Math.max(40, inner - vw - GAP)); const lh = ls * 1.3;
       const h = Math.max(strong ? 28 : 20, (strong ? 12 : 8) + ll.length * lh + (strong ? 4 : 2));
       ensure(h);
-      if (strong) { page.drawRectangle({ x, y: y - h, width: bw, height: h, color: NAVY }); page.drawRectangle({ x, y: y - 2, width: bw, height: 2, color: GOLD }); }
+      if (strong) { page.drawRectangle({ x, y: y - h, width: bw, height: h, color: NAVY }); page.drawRectangle({ x, y: y - 2, width: bw, height: 2, color: NAVY }); }
       let ly = y - (strong ? 18.5 : 13.5);
       const lx = RTL ? x + 12 + vw + GAP : x + 12; // the label box lies on the start side of the value
       for (const ln of ll) { txt(ln, lx, inner - vw - GAP, ly, ls, { bold: !!strong, color: strong ? WHITE : MUT }); ly -= lh; }
@@ -523,7 +524,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
       txt(vStr, vx, vw, y - (strong ? 19 : 13.5), vs, { bold: true, color: strong ? WHITE : INK, align: 'e' });
       y -= h; if (!strong) hline(y, HAIR, 0.5, x, x + bw);
     });
-    y -= 8; if (b.note) para(b.note, { size: 8, color: AMBER_D }); y -= 4;
+    y -= 8; if (b.note) para(b.note, { size: 8, color: NAVY }); y -= 4;
   }
   // deno-lint-ignore no-explicit-any
   function checks(b: any) {
@@ -580,7 +581,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     }
     y -= 20;
   }
-  function bullet(t: string, link?: unknown) { ensure(14); page.drawRectangle({ x: RTL ? PW - M - 4 : M + 1, y: y - 7.2, width: 3.2, height: 3.2, color: TEAL }); para(t, { sx: 12, w: CW - 12, link }); }
+  function bullet(t: string, link?: unknown) { ensure(14); page.drawRectangle({ x: RTL ? PW - M - 4 : M + 1, y: y - 7.2, width: 3.2, height: 3.2, color: NAVY }); para(t, { sx: 12, w: CW - 12, link }); }
   // deno-lint-ignore no-explicit-any
   function renderBlocks(blocks: any[]) {
     for (const b of blocks) {
@@ -604,7 +605,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
       else if (t === 'total') totals({ rows: [[RTL ? 'الإجمالي' : 'Total', b.value || '', true]] });
       else if (t === 'totals') totals(b);
       else if (t === 'note') { para(b.text || '', { size: 8, color: MUT, link: b.link, lh: 1.45 }); y -= 3; }
-      else if (t === 'link') { para(b.text || '', { size: 9.2, bold: true, color: TEAL_D, link: b.link }); y -= 4; }
+      else if (t === 'link') { para(b.text || '', { size: 9.2, bold: true, color: NAVY, link: b.link }); y -= 4; }
       else if (t === 'callout') callout(b);
       else if (t === 'party') party(b);
       else if (t === 'scores') scores(b);

@@ -39,7 +39,7 @@ export interface SupplyChainMapProps {
 }
 
 const STAGE_TONE: Record<ChainStage, string> = {
-  placed: 'bg-slate-400',
+  placed: 'bg-muted-foreground',
   approved: 'bg-info',
   in_transit: 'bg-warn',
   arrived: 'bg-ok',
@@ -50,7 +50,7 @@ export function SupplyChainMap({ orders, lang = 'en', onOpenRfq }: SupplyChainMa
   const legs = useMemo(() => chainLegs(orders || []), [orders]);
 
   return (
-    <Card className="p-4 md:p-5 bg-card/70 backdrop-blur-sm border-border">
+    <Card className="p-4 md:p-5 bg-card border-border">
       <div className="text-[15px] font-bold text-foreground">{tx(lang, 'chain_title')}</div>
       <div className="text-[13px] text-muted-foreground">{tx(lang, 'chain_sub')}</div>
 

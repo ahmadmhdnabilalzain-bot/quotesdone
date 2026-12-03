@@ -5,7 +5,7 @@ import { Lock, Check } from 'lucide-react';
 import { trackerOf } from '../requestTracker';
 import { t, tf } from '../portalText';
 import { countPhrase } from '@/lib/countedNoun';
-import { aed, RFQ_STAGES, rfqStageIdx } from '../format';
+import { aed, RFQ_STAGES, rfqStageIdx, supLabel } from '../format';
 import { S } from '../styles';
 
 function Timeline({ inq, quotes, anyRevealed: _anyRevealed, lang }) {
@@ -33,7 +33,7 @@ function RequestTracker({ inq, quotes, lang }) {
           <li key={st.key} aria-current={st.current ? 'step' : undefined} className="flex min-w-0 items-start gap-2 sm:flex-1 sm:flex-col sm:gap-1">
             <div className="flex items-center sm:w-full">
               <span aria-hidden className={cn('h-2.5 w-2.5 shrink-0 rounded-full border transition-colors duration-500',
-                st.done ? 'border-primary bg-primary' : st.current ? (tr.held && st.key === 'specs' ? 'border-warn bg-warn/30' : 'border-primary bg-primary/25 shadow-glow-teal motion-safe:animate-pulse') : 'border-border bg-card')} />
+                st.done ? 'border-primary bg-primary' : st.current ? (tr.held && st.key === 'specs' ? 'border-warn bg-warn/30' : 'border-primary bg-card') : 'border-border bg-card')} />
               {i < tr.stages.length - 1 ? <span aria-hidden className={cn('hidden h-px flex-1 sm:block', st.done ? 'bg-primary' : 'bg-border')} /> : null}
             </div>
             <div className="min-w-0 pe-1">
@@ -81,9 +81,13 @@ function QuoteSpread({ quotes, lang }) {
           <div className="mt-2.5 text-[15px] font-bold text-foreground">
             {tf(lang, 'spread_line', { c: countPhrase(lang, priced.length, 'quote'), avg: aed(roundK(vals.reduce((a, b) => a + b, 0) / vals.length)) })}
           </div>
-          {/* One band. Not one bar per quote. */}
-          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-secondary/70">
-            <div className="h-full w-1/2 rounded-full bg-linear-to-r from-primary/35 via-primary/70 to-primary/35 motion-safe:transition-[width] motion-safe:duration-700" style={{ marginInlineStart: '25%' }} />
+          {/* One band. Not one bar per quote. Its two ends are labelled with the lowest and the highest quote rounded to
+              the nearest 1,000 — the same rounding as "around" above, so the band says nothing the line does not
+              (review of 3 Dec 2026, C6: an unlabelled grey bar read as a scrollbar). One figure when both round alike. */}
+          <div className="mt-2 h-1.5 rounded-full bg-primary/60" aria-hidden />
+          <div className="mt-1 flex items-start justify-between gap-3 text-[11.5px] font-medium tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap">{aed(roundK(lo))}</span>
+            {roundK(hi) !== roundK(lo) ? <span className="whitespace-nowrap">{aed(roundK(hi))}</span> : null}
           </div>
         </>
       ) : (
@@ -92,7 +96,8 @@ function QuoteSpread({ quotes, lang }) {
             const pct = hi === lo ? 100 : Math.max(12, Math.round(((Number(q.price) - lo) / (hi - lo)) * 70) + 30);
             return (
               <div key={q.id} className="flex items-center gap-2">
-                <span className="w-[104px] shrink-0 truncate text-[11.5px] text-muted-foreground">{q.supplier_name || q.label}</span>
+                {/* The bought name wraps rather than truncating (review of 3 Dec 2026, C11), isolated for an Arabic page. */}
+                <span className="w-[104px] shrink-0 text-[11.5px] leading-tight text-muted-foreground [overflow-wrap:anywhere]"><bdi>{q.supplier_name || supLabel(q.label, lang)}</bdi></span>
                 <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary/70">
                   <span className={cn('block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700', i === 0 ? 'bg-primary' : 'bg-primary/45')} style={{ width: pct + '%' }} />
                 </span>

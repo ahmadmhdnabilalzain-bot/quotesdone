@@ -52,7 +52,13 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
   if (!e) return notFound();
   const d = (e as any)[locale] || e.en;
   const t = locale === 'ar' ? L.ar : L.en;
-  const html = closeUnclosedBody(arDoc(d.html, locale));
+  // The terms and supplier agreement files carry their own <style> whose first rule is
+  // `html,body{overflow-x:hidden;max-width:100%}`. Unlayered, it beat globals.css's layered `overflow-x: clip`, made body a
+  // scroll container and switched off every position:sticky on the page: measured 3 Dec 2026 at 1440x900 scrolled 2,500 px,
+  // the header and the contents rail of /terms sat at -2,500 and -1,952 px (on /privacy, which has no such rule, at 0 and 92).
+  // The root guard in globals.css already keeps the page from scrolling sideways, so that one rule is dropped here; the
+  // document's own .body rules and every word of it stay as they are.
+  const html = closeUnclosedBody(arDoc(d.html, locale)).replace(/html\s*,\s*body\s*\{[^}]*\}/g, '');
   const nav = takeByClass(html, 'nav')?.el ?? '';
   const head = takeByClass(html, 'dochead')?.el ?? '';
   const bodyEl = dropFirstH1(takeByClass(html, 'body')?.el ?? html);
@@ -71,7 +77,7 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
           title={<span dangerouslySetInnerHTML={{ __html: title }} />}
         >
           <div className="mt-7 flex flex-col gap-1.5 border-s border-line2 ps-4">
-            {meta.map((m) => <span key={m} className="font-mono text-label text-faint">{m}</span>)}
+            {meta.map((m) => <span key={m} className="font-mono text-body text-faint">{m}</span>)}
           </div>
         </PageHero>
 
@@ -82,14 +88,14 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
               list={list}
               footer={others.length > 1 ? (
                 <div className="mt-6 border-t border-line pt-5">
-                  <div className="mb-2 px-2 font-mono text-label uppercase tracking-caps text-faint">{t.docs}</div>
+                  <div className="mb-2 px-2 font-mono text-body uppercase tracking-caps text-faint">{t.docs}</div>
                   <ul className="flex flex-col gap-0.5">
                     {others.map((o) => (
                       <li key={o.href}>
                         <a href={o.href} aria-current={o.on ? 'page' : undefined}
                           className={o.on
-                            ? 'block rounded-chip bg-teal/10 px-2 py-1.5 text-small font-medium text-teal-light!'
-                            : 'block rounded-chip px-2 py-1.5 text-small text-muted! transition-colors hover:bg-teal-light/5 hover:text-white!'}>
+                            ? 'block rounded-chip bg-teal/10 px-2 py-1.5 text-body font-medium text-teal-light!'
+                            : 'block rounded-chip px-2 py-1.5 text-body text-muted! transition-colors hover:bg-teal-light/5 hover:text-paper!'}>
                           {o.label}
                         </a>
                       </li>

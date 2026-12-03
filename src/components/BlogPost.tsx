@@ -88,13 +88,12 @@ export async function BlogPost({ slug, locale }: { slug: string; locale: string 
     <>
       <SiteHeader />
       <main id="main" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-        <section className="qd-keylight relative overflow-hidden border-b border-line">
-          <span className="grid-tech" aria-hidden />
+        <section className="relative overflow-hidden border-b border-line">
           <div className="container-x relative pb-14 pt-14 md:pb-20 md:pt-20">
             <nav aria-label={T.crumb} className="qd-kicker">
-              <Link href="/" className="transition-colors hover:text-white">{T.home}</Link>
+              <Link href="/" className="transition-colors hover:text-paper">{T.home}</Link>
               <span aria-hidden className="mx-2 text-faint">/</span>
-              <Link href="/blog" className="transition-colors hover:text-white">{T.blog}</Link>
+              <Link href="/blog" className="transition-colors hover:text-paper">{T.blog}</Link>
             </nav>
             {t.category && (
               <p className="mt-8 font-mono text-label uppercase tracking-caps text-teal-light">{t.category}</p>
@@ -102,7 +101,7 @@ export async function BlogPost({ slug, locale }: { slug: string; locale: string 
             {/* oxlint-disable-next-line jsx-a11y/heading-has-content -- false positive: content arrives through the spread (children or dangerouslySetInnerHTML) */}
             <h1
               lang={t.lang} dir={rtl ? 'rtl' : 'ltr'}
-              className="mt-4 max-w-[22ch] text-balance font-head text-display-sm text-white"
+              className="mt-4 max-w-[22ch] text-balance font-head text-display-sm text-paper"
               {...(rtl ? { dangerouslySetInnerHTML: { __html: bidiText(t.title) } } : { children: t.title })}
             />
             {t.excerpt && (

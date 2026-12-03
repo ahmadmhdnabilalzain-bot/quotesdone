@@ -120,7 +120,7 @@ export default function SupplierDocumentImpact({ token, lang = 'en', initial = n
 
       <div className="space-y-1.5">
         {docs.map((x) => (
-          <div key={x.key} className="rounded-lg border border-white/10 bg-white/2 px-3 py-2">
+          <div key={x.key} className="rounded-lg border border-border bg-secondary/40 px-3 py-2">
             <div className="flex justify-between items-start gap-3">
               <span className="text-[13px]">{docLabel(lang, x)}</span>
               <span className={'shrink-0 rounded-full border px-2 py-0.5 text-[10px] '

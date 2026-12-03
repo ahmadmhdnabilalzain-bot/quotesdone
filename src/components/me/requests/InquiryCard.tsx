@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { isClosedRequest } from '../requestStatus';
+import { isClosedRequest, offersRepeat } from '../requestStatus';
 import { categoryLabel } from '@/lib/categoryLabel';
 import { DiscoveryReachPanel } from '@/components/portal/suppliers/SupplierRelationship';
 import { StatusPill } from '../PortalShell';
@@ -28,7 +28,7 @@ import { DetailFacts } from './DetailFacts';
 import { SeparateQuotesAsk } from './SeparateQuotesAsk';
 
 function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, linkQuote }) {
-  if (inq.is_combined && Array.isArray(inq.children)) { return (<Card id={'inq-' + inq.id} className="p-4 mb-3.5 border-primary/30"><div className="flex items-center gap-2 flex-wrap mb-1"><span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">{lang === 'ar' ? 'مشروع متعدد التخصصات' : 'Combined project'}</span><span className={S.sub}>{lang === 'ar' ? ((inq.children.length === 2 ? 'طلبان منفصلان' : inq.children.length + (inq.children.length <= 10 ? ' طلبات منفصلة' : ' طلبًا منفصلًا')) + ' إلى موردين متخصصين') : (inq.children.length + ' separate requests to specialist suppliers')}</span></div>{inq.summary ? <div className={cn(S.sub, 'mb-2')}>{inq.summary}</div> : null}<div className="space-y-2.5">{inq.children.map((c) => <InquiryCard key={c.id} inq={c} token={token} onChange={onChange} lang={lang} terms={terms} focusQuote={focusQuote} focusInq={focusInq} linkQuote={linkQuote} />)}</div></Card>); }
+  if (inq.is_combined && Array.isArray(inq.children)) { return (<Card id={'inq-' + inq.id} className="p-4 mb-3.5 border-foreground/25"><div className="flex items-center gap-2 flex-wrap mb-1"><span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-foreground">{lang === 'ar' ? 'مشروع متعدد التخصصات' : 'Combined project'}</span><span className={S.sub}>{lang === 'ar' ? ((inq.children.length === 2 ? 'طلبان منفصلان' : inq.children.length + (inq.children.length <= 10 ? ' طلبات منفصلة' : ' طلبًا منفصلًا')) + ' إلى موردين متخصصين') : (inq.children.length + ' separate requests to specialist suppliers')}</span></div>{inq.summary ? <div className={cn(S.sub, 'mb-2')}><bdi>{inq.summary}</bdi></div> : null}<div className="space-y-2.5">{inq.children.map((c) => <InquiryCard key={c.id} inq={c} token={token} onChange={onChange} lang={lang} terms={terms} focusQuote={focusQuote} focusInq={focusInq} linkQuote={linkQuote} />)}</div></Card>); }
   // Opened by the quote a payment was for (focusQuote) or by any control that asked to open THIS
   // request by id (focusInq — Dashboard's openRfq). The id is the same inquiries.id every caller holds.
   // linkQuote — the quote a /me?request=&quote= link named — scrolls to its own card (QuoteCard), so
@@ -82,7 +82,7 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
   // A repeat posts through create_inquiry, so it too may go without its drawing pages: its sentence follows "done" (18 Nov 2026).
   const postRepeat = async () => { if (repeating || !rDraft) return; setRepeating(true); setErr(''); try { const j = await call('customer_api', { action: 'repeat_inquiry', inquiry_id: inq.id, edits: rDraft }, token); if (j && j.ok) { setRDraft(null); setRepeated([t(lang, 'rc_repeat_done'), pagesWithheldText(j, lang)].filter(Boolean).join(' ')); onChange(); } else { setErr(j && j.error === 'nothing_to_repeat' ? t(lang, 'rc_repeat_nothing') : errText(j, lang, 'rc_repeat_fail')); } } catch (_e) { setErr(t(lang, 'rc_repeat_fail')); } setRepeating(false); };
   const saveEdit = async () => { setSaving(true); setErr(''); try { const j = await call('customer_api', { action: 'edit_inquiry', inquiry_id: inq.id, patch: { summary: eSummary, budget: eBudget || null, emirate: eEmirate || null, required_by: eDate && eDate !== String(inq.required_by || '').slice(0, 10) ? eDate : null } }, token); if (j && j.ok) { setEditing(false); onChange(); } else { setErr(errText(j, lang, 'rc_save_fail')); } } catch (_e) { setErr(t(lang, 'rc_save_fail')); } setSaving(false); };
-  return (<Card ref={cardRef} id={'inq-' + inq.id} className={cn('scroll-mt-20 p-4 shadow-e1 transition-[border-color,box-shadow] duration-300 hover:border-primary/30 hover:shadow-e2 sm:p-5', open && 'border-primary/25 shadow-e2')}>{dialog}
+  return (<Card ref={cardRef} id={'inq-' + inq.id} className={cn('scroll-mt-20 p-4 transition-colors duration-200 hover:border-foreground/30 sm:p-5', open && 'border-foreground/25')}>{dialog}
     {/* A11Y (5 Aug 2026): role+tabIndex+onKeyDown rather than a <button>, because this wraps <div>
         children and <div> inside <button> is an invalid content model. */}
     <div className="flex justify-between items-center gap-2.5 cursor-pointer rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpen(!open)}
@@ -92,7 +92,7 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill state={stateOf(inq, quotes)} t={(k) => t(lang, k)} />
           <b className="font-head text-[15px] font-semibold tracking-snug">{inq.category ? categoryLabel(inq.category, lang) : t(lang, 'rc_request')}</b>
-          {inq.rfq_no ? <span className="tabular rounded-chip border border-border bg-secondary/40 px-1.5 py-0.5 font-mono text-label text-muted-foreground">{inq.rfq_no}</span> : null}
+          {inq.rfq_no ? <span dir="ltr" className="rounded-chip border border-border bg-secondary/60 px-1.5 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">{inq.rfq_no}</span> : null}
         </div>
         {/* Emirate and the quote count stay separate spans: the Row #4 blueprint asserts each. */}
         <div className={cn(S.sub, 'mt-1 flex flex-wrap items-center gap-x-1.5')}>
@@ -108,12 +108,13 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
         <ChevronDown className={cn('h-4 w-4 transition-transform duration-300', open && 'rotate-180')} aria-hidden />
       </div>
     </div>
-    {inq.summary && !editing && <div className={cn(S.sub, 'mt-1.5')}>{inq.summary}</div>}
+    {/* The customer's own words, in whichever language he wrote them: <bdi> so an English summary on the Arabic page keeps its full stop at the end. */}
+    {inq.summary && !editing && <div className={cn(S.sub, 'mt-1.5')}><bdi>{inq.summary}</bdi></div>}
     {editing && <div className="mt-2">
       <label className="sr-only" htmlFor={'qd-edit-' + inq.id}>{t(lang, 'rc_describe')}</label>
       <textarea id={'qd-edit-' + inq.id} className={S.area} rows={3} value={eSummary} onChange={(e) => setESummary(e.target.value)} placeholder={t(lang, 'rc_describe')} />
       <div className={S.frow}>
-        {/* Theme tokens, not the hard-coded navy this select carried into the light theme. */}
+        {/* Theme tokens, not a hard-coded ground colour. */}
         <select className={cn(S.field, 'bg-background')} aria-label={t(lang, 'rc_emirate_opt')} value={eEmirate} onChange={(e) => setEEmirate(e.target.value)}><option value="">{t(lang, 'rc_emirate_opt')}</option>{EMIRATES.map((em) => <option key={em} value={em}>{emirateName(em, lang)}</option>)}</select>
         <Input aria-label={t(lang, 'rc_budget_opt')} placeholder={t(lang, 'rc_budget_opt')} value={eBudget} onChange={(e) => setEBudget(e.target.value)} />
         <Input type="date" aria-label={t(lang, 'rc_date_opt')} title={t(lang, 'rc_date_opt')} value={eDate} onChange={(e) => setEDate(e.target.value)} />
@@ -131,8 +132,9 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
         same posting door (customer_api repeat_inquiry -> create_inquiry). */}
     {/* Offered only when the repeat door would build the copy (customer_api repeat.ts canRepeat): a button that can only be
         refused was pressed on every viewport of the 077cbbfc crawl and answered 422. A server that predates can_repeat
-        sends nothing, and the button shows as before. */}
-    {!editing && !rDraft && inq.can_repeat !== false && <div className="flex gap-2.5 flex-wrap items-center mt-1">
+        sends nothing, and the button shows as before. And only on a request that has ended (offersRepeat, ../requestStatus.ts):
+        a request still collecting quotes is not one to post again (lead review round 4, R4). */}
+    {!editing && !rDraft && offersRepeat(inq) && inq.can_repeat !== false && <div className="flex gap-2.5 flex-wrap items-center mt-1">
       <Button variant="link" className="px-0 h-auto" disabled={repeating} onClick={openRepeat}>{repeating ? t(lang, 'rc_repeating') : t(lang, 'rc_repeat')}</Button>
       {repeated ? <span className={S.sub} role="status">{repeated}</span> : null}
     </div>}
@@ -176,11 +178,10 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
       {quotes.length > 0
         // THE LEVELLED FRAME. Every quote the request received — not a shortlist — side by side on the
         // same columns, then each one in full with its own reveal. Identities stay sealed until paid.
-        ? <section className="overflow-hidden rounded-card border border-border bg-card shadow-e1" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
+        ? <section className="overflow-hidden rounded-card border border-border bg-card" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
             <div className="flex h-10 items-center gap-2.5 border-b border-border bg-secondary/40 px-3.5">
-              <span className="hidden gap-1.5 sm:flex" aria-hidden><i className="h-2 w-2 rounded-full bg-primary/25" /><i className="h-2 w-2 rounded-full bg-primary/25" /><i className="h-2 w-2 rounded-full bg-primary/25" /></span>
-              <div className="min-w-0 truncate font-mono text-label text-foreground">{tf(lang, 'rc_quotes_received', { n: quotes.length })}</div>
-              <Badge variant={anyRevealed ? 'revealed' : 'sealed'} dot className={cn('ms-auto shrink-0', anyRevealed && 'text-accent!')}>{t(lang, anyRevealed ? 'lv_open' : 'lv_sealed')}</Badge>
+              <div className="min-w-0 truncate text-[13px] font-semibold text-foreground">{tf(lang, 'rc_quotes_received', { n: quotes.length })}</div>
+              <Badge variant={anyRevealed ? 'revealed' : 'sealed'} dot className="ms-auto shrink-0 font-sans">{t(lang, anyRevealed ? 'lv_open' : 'lv_sealed')}</Badge>
             </div>
             <LevelledRows quotes={quotes} vmap={shownValue} bestId={bestId} lang={lang} />
             {/* A quote withheld with no word said is its own defect: my_inquiries counts the ones

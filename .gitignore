@@ -119,6 +119,8 @@ e2e-reports/
 !/tests/
 !/tsconfig.json
 !/vercel.json
+# brand/kit/: the logo files the platform's e-mails and PDFs read from the brand bucket (tracked, shipped)
+!/brand/
 
 # graphify copies the previous graph into a dated folder on every rebuild (graphify/export.py,
 # backup_if_protected): 23 folders, 434 MB, committed until 22 Sep 2026. Nothing reads them; the

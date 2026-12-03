@@ -65,3 +65,10 @@ Deno.test('the recorded hash is the SHA-256 of the exported agreement text, and 
   const src = await Deno.readTextFile(new URL('./supplier_terms.ts', import.meta.url));
   assertEquals(/from '\.\/supplier_agreement\.ts'/.test(src), false, 'supplier_terms.ts imports the 88 KB agreement text again');
 });
+
+Deno.test('under v19 an acceptance of v17 and of v18 both stand, as the carry list v17,v18 says; v16 does not', () => {
+  // 3 Dec 2026: the reissue sets supplier_terms_carries_from = 'v17,v18'.
+  assertEquals(acceptanceStands('v17', 'v19', ['v17', 'v18']), true);
+  assertEquals(acceptanceStands('v18', 'v19', ['v17', 'v18']), true);
+  assertEquals(acceptanceStands('v16', 'v19', ['v17', 'v18']), false, 'v16 was asked once before v17; it is asked again');
+});

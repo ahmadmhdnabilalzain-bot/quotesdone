@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { SectionHeader } from '@/components/SectionHeader';
-import { ProductFrame, Seal } from '@/components/ui/sealed';
+import { ProductFrame, Seal, SealedValue } from '@/components/ui/sealed';
 
 // THE PRODUCT, SHOWN ON ONE SAMPLE JOB.
 //
@@ -16,6 +16,9 @@ type Quote = { id: string; total: string; items: string; days: string };
 
 export function ProductShowcase() {
   const t = useTranslations('show');
+  const pv = useTranslations('productVisuals.sealed');
+  // the withheld supplier names are named for assistive tech from existing copy: "Supplier · Sealed on arrival"
+  const sealedName = `${pv('supplier')} · ${pv('stateSealed')}`;
   const rows = t.raw('rows') as Row[];
   const quotes = t.raw('quotes') as Quote[];
   const steps = t.raw('steps') as string[];
@@ -24,7 +27,6 @@ export function ProductShowcase() {
     <section id="how" className="container-x scroll-mt-20 py-beat-s md:py-beat-l">
       <SectionHeader
         eyebrow={t('eyebrow')}
-        index="01"
         title={t('title')}
         sub={t('sub')}
         aside={
@@ -37,7 +39,7 @@ export function ProductShowcase() {
       <ProductFrame className="reveal mt-14 md:mt-16" title={<span dir="ltr">quotesdone.com/me/requests/QD-24-0917</span>} sampleLabel={t('sample')}>
         {/* the brief */}
         <div className="flex flex-col gap-1 border-b border-line px-5 py-5 md:flex-row md:items-center md:justify-between md:px-7">
-          <p className="font-head text-[17px] font-semibold tracking-snug text-white">{t('job')}</p>
+          <p className="font-head text-[17px] font-semibold tracking-snug text-paper">{t('job')}</p>
           <p className="text-small text-faint">{t('jobMeta')}</p>
         </div>
 
@@ -45,31 +47,31 @@ export function ProductShowcase() {
           {/* 01 — the drawing is read and its contact block sealed */}
           <li className="border-b border-line p-5 md:p-7 lg:border-b-0 lg:border-e">
             <StepLabel n="01" label={steps[0]} />
-            <div className="relative mt-5 h-[210px] overflow-hidden rounded-panel bg-navy-deep shadow-[inset_0_0_0_1px_rgba(110,231,212,.1)]">
+            <div className="relative mt-5 h-[210px] overflow-hidden rounded-panel bg-navy-deep shadow-[inset_0_0_0_1px_rgba(244,246,248,.1)]">
               <svg viewBox="0 0 320 210" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-                <g stroke="rgba(110,231,212,.55)" strokeWidth="1.2">
+                <g stroke="rgba(244,246,248,.55)" strokeWidth="1.2">
                   <rect x="18" y="16" width="200" height="150" />
                   <path d="M18 86h86M104 16v70M104 118v48M150 86h68M150 86v30M18 128h40" />
                 </g>
-                <g stroke="rgba(110,231,212,.22)" strokeWidth="1">
+                <g stroke="rgba(244,246,248,.22)" strokeWidth="1">
                   <path d="M28 26h66v50H28zM114 26h94v50h-94zM160 96h48v60h-48zM28 96h66v24H28z" strokeDasharray="3 3" />
                   <path d="M18 176h200M18 172v8M218 172v8" />
                 </g>
                 <text x="118" y="190" fill="rgba(129,153,163,.9)" fontSize="9" fontFamily="monospace" textAnchor="middle">18.40 m</text>
                 {/* title block: the contact fields are sealed */}
-                <rect x="232" y="16" width="72" height="150" stroke="rgba(110,231,212,.3)" />
-                <path d="M232 60h72M232 104h72M232 136h72" stroke="rgba(110,231,212,.2)" />
-                <rect x="240" y="26" width="52" height="7" rx="1" fill="#1B3445" />
-                <rect x="240" y="38" width="36" height="7" rx="1" fill="#1B3445" />
-                <rect x="240" y="70" width="48" height="7" rx="1" fill="#1B3445" />
-                <rect x="240" y="82" width="30" height="7" rx="1" fill="#1B3445" />
-                <text x="240" y="122" fill="rgba(110,231,212,.7)" fontSize="8" fontFamily="monospace">GF · 1:100</text>
+                <rect x="232" y="16" width="72" height="150" stroke="rgba(244,246,248,.3)" />
+                <path d="M232 60h72M232 104h72M232 136h72" stroke="rgba(244,246,248,.2)" />
+                <rect x="240" y="26" width="52" height="7" rx="1" fill="#262e3a" />
+                <rect x="240" y="38" width="36" height="7" rx="1" fill="#262e3a" />
+                <rect x="240" y="70" width="48" height="7" rx="1" fill="#262e3a" />
+                <rect x="240" y="82" width="30" height="7" rx="1" fill="#262e3a" />
+                <text x="240" y="122" fill="rgba(244,246,248,.7)" fontSize="8" fontFamily="monospace">GF · 1:100</text>
                 <text x="240" y="152" fill="rgba(129,153,163,.9)" fontSize="8" fontFamily="monospace">A-101</text>
               </svg>
               <span className="qd-scan border-b border-teal-light/60" aria-hidden />
             </div>
             <p className="mt-4 flex items-center gap-2 text-small text-muted">
-              <span className="redact redact-line w-8!" aria-hidden />
+              <SealedValue className="w-8! shrink-0" />
               {t('sealedNote')}
             </p>
           </li>
@@ -115,22 +117,22 @@ export function ProductShowcase() {
                   <li
                     key={q.id}
                     className={`rounded-[14px] px-4 py-3.5 ${
-                      chosen ? 'bg-gold/5 shadow-[inset_0_0_0_1px_rgba(227,192,101,.45)]' : 'bg-navy-deep/50 shadow-[inset_0_0_0_1px_rgba(110,231,212,.1)]'
+                      chosen ? 'bg-gold/5 shadow-[inset_0_0_0_1px_rgba(223,228,234,.45)]' : 'bg-navy-deep/50 shadow-[inset_0_0_0_1px_rgba(244,246,248,.1)]'
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-label ${chosen ? 'bg-gold text-[#2a2107]' : 'text-faint shadow-[inset_0_0_0_1px_rgba(110,231,212,.2)]'}`}>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-label ${chosen ? 'bg-gold text-[#10151c]' : 'text-faint shadow-[inset_0_0_0_1px_rgba(244,246,248,.2)]'}`}>
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
                         {chosen ? (
                           <Seal loop className="qd-revealed text-[13.5px] font-semibold">{t('revealed')}</Seal>
                         ) : (
-                          <span className="redact redact-line w-[150px]! text-[18px]" aria-hidden />
+                          <SealedValue label={sealedName} className="h-[13px] w-[150px] max-w-full" />
                         )}
                         <span className="mt-1 block font-mono text-[11.5px] text-faint" dir="ltr">{q.id} · {q.items} · {q.days}</span>
                       </div>
-                      <span className={`shrink-0 font-mono text-[15px] font-medium tabular ${chosen ? 'text-white' : 'text-muted'}`} dir="ltr">AED {q.total}</span>
+                      <span className={`shrink-0 font-mono text-[15px] font-medium tabular ${chosen ? 'text-paper' : 'text-muted'}`} dir="ltr">AED {q.total}</span>
                     </div>
                   </li>
                 );
@@ -142,7 +144,7 @@ export function ProductShowcase() {
               <span className="mt-[3px] shrink-0 rounded-[4px] bg-gold/10 px-1.5 font-mono text-[11px] text-gold" dir="ltr">2</span>
               {t('rejected')}
             </p>
-            <span className="mt-5 flex w-full items-center justify-center rounded-full bg-gold px-5 py-3 text-[14px] font-bold text-[#2a2107]">
+            <span className="mt-5 flex w-full items-center justify-center rounded-full bg-gold px-5 py-3 text-[14px] font-bold text-[#10151c]">
               {t('revealCta')}
             </span>
           </li>
@@ -157,7 +159,7 @@ function StepLabel({ n, label }: { n: string; label: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="font-mono text-label tabular text-teal-light">{n}</span>
-      <span className="text-[14px] font-semibold text-white">{label}</span>
+      <span className="text-[14px] font-semibold text-paper">{label}</span>
       <span className="h-px flex-1 bg-linear-to-r from-teal/40 to-transparent rtl:bg-linear-to-l" aria-hidden />
     </div>
   );

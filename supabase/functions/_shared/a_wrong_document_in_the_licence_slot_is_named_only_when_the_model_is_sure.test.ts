@@ -22,7 +22,7 @@ Deno.test('a file the model is sure is not a licence, with no licence field read
     assert(/not a trade licence|rather than your trade licence|does not look like a trade licence/.test(w!.message), w!.message);
   }
   assertEquals(wrongDocumentSentence('company_profile'),
-    'This looks like a company profile, not a trade licence. Please attach your trade licence here. Your company profile goes in the Company profile box below. If this is your trade licence, reply to our e-mail or write to management@quotesdone.com and we will check it.');
+    'This looks like a company profile, not a trade licence. Please attach your trade licence here. Your company profile goes in the Company profile box below. If this is your trade licence, reply to our e-mail or write to info@quotesdone.com and we will check it.');
   // nothing of the file is a licence reading, even a company name the model copied against the instruction
   const d = normaliseLicence({ ...PROFILE, legal_name: 'ZZ DEMO MEP Contracting LLC', confidence: 'high' });
   assertEquals([d.unreadable, d.legal_name, d.license_number, d.expiry_date, d.wrong_document?.kind], [true, '', '', null, 'company_profile']);
@@ -98,7 +98,7 @@ Deno.test('a file called other, sure, with a licence page read goes to the secon
   const one = normaliseLicence({ legal_name: 'ZZ DEMO Oryx Trading FZE', license_number: 'ZZ-88001', license_authority: 'ZZ Free Zone Authority', expiry_date: '',
     confidence: 'medium', document_kind: 'other', document_kind_confidence: 'high', document_kind_why: 'an unusual layout' });
   assertEquals([one.wrong_document?.kind, one.held_for_person, one.license_number], ['other', null, '']);
-  assert(one.wrong_document!.message.endsWith('write to management@quotesdone.com and we will check it.'));
+  assert(one.wrong_document!.message.endsWith('write to info@quotesdone.com and we will check it.'));
   // a company profile whose footer prints the licence number, sure, no authority, no expiry: named, and nothing of it is kept
   const footer = normaliseLicence({ ...PROFILE, license_number: 'ZZ-88001', legal_name: 'ZZ DEMO Oryx Trading FZE' });
   assertEquals([footer.wrong_document?.kind, footer.license_number, footer.legal_name], ['company_profile', '', '']);
@@ -107,7 +107,7 @@ Deno.test('a file called other, sure, with a licence page read goes to the secon
   const coi = { legal_name: 'ZZ DEMO Oryx Trading FZE', license_number: 'ZZ-COI-501', license_authority: 'ZZ Free Zone Authority', expiry_date: '', confidence: 'medium' };
   assertEquals(wrongDocumentOf({ ...coi, document_kind: 'trade_licence', document_kind_confidence: 'high' }), null);
   assertEquals(wrongDocumentOf({ ...coi, document_kind: 'certificate', document_kind_confidence: 'medium' }), null);
-  assertEquals(wrongDocumentSentence('certificate'), 'This looks like a certificate (such as a chamber of commerce membership, ISO, insurance or VAT registration certificate) rather than your trade licence. Please attach your trade licence here. If this is your trade licence, reply to our e-mail or write to management@quotesdone.com and we will check it.');
+  assertEquals(wrongDocumentSentence('certificate'), 'This looks like a certificate (such as a chamber of commerce membership, ISO, insurance or VAT registration certificate) rather than your trade licence. Please attach your trade licence here. If this is your trade licence, reply to our e-mail or write to info@quotesdone.com and we will check it.');
 });
 
 // Second review of #1985, W1: a file the model calls something else but reads licence-like fields from is held for a person.

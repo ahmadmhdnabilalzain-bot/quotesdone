@@ -17,7 +17,7 @@ const waiting = new Set<() => void>();
 function wake() {
   woken = true;
   // CSS hook: globals.css holds the ambient animations on their first frame until this class is set.
-  // NodeField (root layout, every page) always subscribes, so the listeners exist on every page.
+  // The first-interaction listener always subscribes, so the listeners exist on every page.
   document.documentElement.classList.add('qd-awake');
   EVENTS.forEach((e) => removeEventListener(e, wake));
   waiting.forEach((f) => f());

@@ -136,9 +136,10 @@ async function call(path: string, body: unknown, token: string): Promise<History
 /** A stat with no measured value must read as unmeasured, never as zero. */
 function Stat({ label, value, hint }: { label: string; value: string | null; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-white/2 px-3 py-2.5">
+    <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
       <div className={cn('text-[17px] font-extrabold', value == null ? 'text-muted-foreground/50' : 'text-foreground')}>
-        {value ?? '—'}
+        {/* <bdi>: a rating band ("★ 4.5+") has no strong letter, so it is isolated LTR and its "+" stays at the end on an Arabic page. */}
+        <bdi>{value ?? '—'}</bdi>
       </div>
       <div className="text-[11.5px] text-muted-foreground mt-0.5">{label}</div>
       {hint ? <div className={cn(S.note, 'mt-0.5')}>{hint}</div> : null}
@@ -150,7 +151,7 @@ function Stat({ label, value, hint }: { label: string; value: string | null; hin
 function Meter({ label, pct, hint }: { label: string; pct: number; hint?: string }) {
   const w = Math.max(0, Math.min(100, Math.round(pct)));
   return (
-    <div className="rounded-lg border border-border bg-white/2 px-3 py-2.5">
+    <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[11.5px] text-muted-foreground">{label}</span>
         <span className="text-[15px] font-extrabold text-foreground">{w}%</span>

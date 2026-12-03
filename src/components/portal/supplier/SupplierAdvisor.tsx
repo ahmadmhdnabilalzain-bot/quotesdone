@@ -65,7 +65,7 @@ const t = (lang: Lang, k: keyof typeof T.en): string => (T[lang] || T.en)[k] || 
 const SEV: Record<string, string> = {
   high: 'border-danger/40 bg-danger/10 text-danger-fg',
   medium: 'border-warn/40 bg-warn/10 text-warn-fg',
-  low: 'border-white/15 bg-white/5 opacity-80',
+  low: 'border-border bg-secondary/70 opacity-80',
 };
 
 export default function SupplierAdvisor({
@@ -96,13 +96,13 @@ export default function SupplierAdvisor({
   return (
     <div className="space-y-4" dir={ar ? 'rtl' : 'ltr'}>
       {/* §4's actionable assistant line: a concrete gap AND a quantified upside, or nothing to fix. */}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <h3 className="text-xs uppercase tracking-wide opacity-60 mb-2">{t(lang, 'title')}</h3>
         <p className="text-sm leading-relaxed">{(ar && a.headline_ar) || a.headline}</p>
       </section>
 
       {/* §15 — the loss question, asked in the supplier's own words. */}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <div className="text-[13px] font-medium mb-3">{t(lang, 'ask')}</div>
 
         <div className="grid grid-cols-3 gap-4 mb-3">
@@ -121,11 +121,11 @@ export default function SupplierAdvisor({
           </p>
         )}
         {reasons.length === 0 ? (
-          <p className="text-[11px] opacity-60 leading-relaxed border-t border-white/10 pt-3">
+          <p className="text-[11px] opacity-60 leading-relaxed border-t border-border pt-3">
             {t(lang, quoted ? 'noLosses' : 'noHistory')}
           </p>
         ) : (
-          <div className="border-t border-white/10 pt-3 space-y-2">
+          <div className="border-t border-border pt-3 space-y-2">
             <div className="text-[10px] uppercase tracking-wide opacity-50">{t(lang, 'lossTitle')}</div>
             {reasons.map((r) => (
               <div key={r.reason}>
@@ -133,7 +133,7 @@ export default function SupplierAdvisor({
                   <span className="opacity-70">{(ar && r.reason_ar) || r.reason}</span>
                   <span className="tabular-nums">{r.pct}% ({r.count})</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
                   <div className="h-full rounded-full bg-danger/70 transition-all duration-700"
                        style={{ width: Math.max(2, Math.min(100, r.pct)) + '%' }} />
                 </div>
@@ -145,7 +145,7 @@ export default function SupplierAdvisor({
 
       {/* §15's recommendations. Each links to the tab that fixes it — advice you cannot act on is
           a sentence, not an assistant. */}
-      <section className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl p-4">
+      <section className="rounded-2xl border border-border bg-secondary/40 p-4">
         <div className="flex justify-between items-baseline mb-3">
           <h3 className="text-xs uppercase tracking-wide opacity-60">{t(lang, 'recTitle')}</h3>
           {a.impact_basis?.live_inquiries != null && (
@@ -172,7 +172,7 @@ export default function SupplierAdvisor({
                     <button
                       type="button"
                       onClick={() => goTo(r.goes_to as string)}
-                      className="shrink-0 min-h-11 min-w-11 rounded-lg border border-white/20 px-2.5 py-1 text-[11px] hover:bg-white/10"
+                      className="shrink-0 min-h-11 min-w-11 rounded-lg border border-input px-2.5 py-1 text-[11px] hover:bg-secondary"
                     >
                       {t(lang, 'fix')}
                     </button>

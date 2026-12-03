@@ -70,12 +70,11 @@ export function PageHero({ kicker, title, lead, actions, aside, children, center
   kicker?: ReactNode; title: ReactNode; lead?: ReactNode; actions?: ReactNode; aside?: ReactNode; children?: ReactNode; center?: boolean; className?: string;
 }) {
   return (
-    <section className={cn('qd-keylight relative overflow-hidden border-b border-line', className)}>
-      <span className="grid-tech" aria-hidden />
+    <section className={cn('relative overflow-hidden border-b border-line', className)}>
       <div className={cn('container-x relative grid items-center gap-12 pb-16 pt-16 md:pb-20 md:pt-24', aside && 'lg:grid-cols-[1.08fr_.92fr]')}>
         <div className={cn('min-w-0', center && 'mx-auto max-w-[860px] text-center')}>
           {kicker ? <Kicker>{kicker}</Kicker> : null}
-          <h1 className={cn('mt-6 text-balance font-head text-display-sm text-white md:text-display', center ? 'mx-auto max-w-[20ch]' : 'max-w-[18ch]')}>{title}</h1>
+          <h1 className={cn('mt-6 text-balance font-head text-display-sm text-paper md:text-display', center ? 'mx-auto max-w-[20ch]' : 'max-w-[18ch]')}>{title}</h1>
           {lead ? <p className={cn('mt-6 max-w-[58ch] text-pretty text-lead text-muted', center && 'mx-auto')}>{lead}</p> : null}
           {actions ? <div className={cn('mt-9 flex flex-wrap gap-3', center && 'justify-center')}>{actions}</div> : null}
           {children}
@@ -93,8 +92,8 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
     <ol className="flex flex-col gap-0.5">
       {list.map((h, i) => (
         <li key={h.id}>
-          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-small leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-white">
-            <span className="tabular w-5 shrink-0 font-mono text-label text-faint group-hover:text-teal-light">{String(i + 1).padStart(2, '0')}</span>
+          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-body leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-paper">
+            <span className="tabular w-6 shrink-0 font-mono text-body text-faint group-hover:text-teal-light">{String(i + 1).padStart(2, '0')}</span>
             <span className="min-w-0">{h.text.replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span>
           </a>
         </li>
@@ -104,13 +103,17 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
   return (
     <>
       <details className="qd-panel group/rail p-4 lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between font-mono text-label uppercase tracking-caps text-faint">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-mono text-body uppercase tracking-caps text-faint">
           {title}<span aria-hidden className="text-teal-light transition-transform duration-base group-open/rail:rotate-45">+</span>
         </summary>
         <div className="mt-3 border-t border-line pt-3">{links}{footer}</div>
       </details>
-      <nav aria-label={title} className="sticky top-[92px] hidden max-h-[calc(100vh-120px)] overflow-y-auto pe-2 lg:block">
-        <div className="mb-3 px-2 font-mono text-label uppercase tracking-caps text-faint">{title}</div>
+      {/* Long documents (privacy, supplier agreement, terms) have more entries than a 900 px screen holds: the rail scrolls
+          inside the viewport below the 68 px header (dvh, so a mobile toolbar never hides its end), and its own scroll stops
+          at its ends instead of carrying on into the page. The bottom edge fades so a cut entry reads as "more below"; pb-8
+          lets the last entry scroll up clear of the fade. */}
+      <nav aria-label={title} className="sticky top-[92px] hidden max-h-[calc(100dvh-120px)] overflow-y-auto overscroll-contain pb-8 pe-2 mask-[linear-gradient(to_bottom,#000_calc(100%-40px),transparent)] lg:block">
+        <div className="mb-3 px-2 font-mono text-body uppercase tracking-caps text-faint">{title}</div>
         {links}
         {footer}
       </nav>
@@ -122,11 +125,10 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
 export function CtaPanel({ kicker, title, body, children }: { kicker?: ReactNode; title: ReactNode; body?: ReactNode; children?: ReactNode }) {
   return (
     <section className="container-x py-beat-s md:py-beat">
-      <div className="qd-env qd-env-lg qd-grain relative overflow-hidden px-6 py-14 text-center md:px-12 md:py-20">
-        <span className="grid-tech grid-tech-sm opacity-60" aria-hidden />
+      <div className="qd-env qd-env-lg relative overflow-hidden px-6 py-14 text-center md:px-12 md:py-20">
         <div className="relative mx-auto max-w-[680px]">
           {kicker ? <Kicker>{kicker}</Kicker> : null}
-          <h2 className="mt-5 text-balance font-head text-h2 text-white">{title}</h2>
+          <h2 className="mt-5 text-balance font-head text-h2 text-paper">{title}</h2>
           {body ? <p className="mx-auto mt-4 max-w-[52ch] text-lead text-muted">{body}</p> : null}
           {children ? <div className="mt-9 flex flex-wrap justify-center gap-3">{children}</div> : null}
         </div>

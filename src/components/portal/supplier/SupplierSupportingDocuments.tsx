@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import DocActions from '../DocActions';
 import { call } from './api';
 import { PanelError, panelErrorCode } from './PanelState';
-import { ws } from './workspaceCopy';
+import { ws, wsCode } from './workspaceCopy';
 
 type Lang = 'en' | 'ar' | string;
 type Doc = { id: number; label: string; type: string; file_name: string; uploaded_at: string; url: string | null };
@@ -98,7 +98,7 @@ export default function SupplierSupportingDocuments({ token, lang }: { token: st
         <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] font-semibold text-muted-foreground">{ws(lang, 'sd_type')}
           <select value={type} onChange={(e) => setType(e.target.value)} disabled={full}
             className="h-10 rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:text-[16px] pointer-coarse:min-h-11">
-            {types.map((t) => <option key={t} value={t}>{ws(lang, 'sd_t_' + t)}</option>)}
+            {types.map((t) => <option key={t} value={t}>{wsCode(lang, 'sd_t_', t)}</option>)}
           </select>
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] font-semibold text-muted-foreground">{ws(lang, 'sd_file')}
@@ -119,7 +119,7 @@ export default function SupplierSupportingDocuments({ token, lang }: { token: st
               <div className="flex min-w-0 items-start gap-3">
                 <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><b dir="auto" className="text-[13.5px] text-foreground">{d.label}</b><Badge variant="secondary">{ws(lang, 'sd_t_' + d.type)}</Badge></div>
+                  <div className="flex flex-wrap items-center gap-2"><b dir="auto" className="text-[13.5px] text-foreground">{d.label}</b><Badge variant="secondary">{wsCode(lang, 'sd_t_', d.type)}</Badge></div>
                   <div className="mt-0.5 text-[12px] text-muted-foreground"><bdi>{d.file_name}</bdi> · {ws(lang, 'sd_uploaded', { date: new Date(d.uploaded_at).toLocaleDateString(lang === 'ar' ? 'ar-AE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })}</div>
                 </div>
               </div>

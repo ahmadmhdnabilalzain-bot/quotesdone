@@ -205,6 +205,18 @@ const EN_COUNTED: Record<string, Record<string, (v: string | number) => string>>
   price_detail: { n: enNoun('competitive inquiry', 'competitive inquiries') },
 };
 
+// A CODE FROM THE SERVER NEVER REACHES THE SCREEN AS A KEY (3 Dec 2026, review of the supplier captures, S2).
+// `ws` falls back to the key itself, so a hint code or a document type with no row here printed
+// "respond_faster_t" or "sd_t_catalogue" to a supplier. A lookup built from a server code goes through these:
+// `wsHas` lets a list drop an item it has no words for, and `wsCode` names an unknown type in plain words.
+// scripts/checks/the_supplier_portal_never_shows_a_copy_key.test.mjs holds both.
+export const wsHas = (key: string): boolean => EN[key] != null;
+export function wsCode(lang: string, prefix: string, code: string): string {
+  if (EN[prefix + code] != null) return ws(lang, prefix + code);
+  const words = String(code || '').replace(/[_-]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ws(lang, prefix + 'other');
+}
+
 export function ws(lang: string, key: string, params: Record<string, string | number> = {}): string {
   const ar = lang === 'ar' && AR[key] != null;
   const s = ar ? AR[key] : EN[key] ?? key;

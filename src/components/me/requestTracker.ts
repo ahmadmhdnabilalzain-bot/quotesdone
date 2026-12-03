@@ -25,7 +25,9 @@ export type TrackerStage = { key: StageKey; label: string; done: boolean; curren
 export type Tracker = { stages: TrackerStage[]; current: number; held: boolean; closed: boolean; next: string };
 
 const KEYS: StageKey[] = ['posted', 'specs', 'sent', 'quotes', 'compare', 'revealed', 'done'];
-const CLOSED = ['cancelled', 'closed', 'lost'];
+// 'expired' too (lead review round 4, R4): a request that reached no supplier in 14 days wore the "Closed" pill and was
+// told "Next: the matched suppliers send their quotes". 'completed' is not here: it is the done stage (isDone below).
+const CLOSED = ['cancelled', 'closed', 'lost', 'expired'];
 
 const L = {
   en: {

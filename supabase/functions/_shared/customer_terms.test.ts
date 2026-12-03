@@ -18,3 +18,11 @@ Deno.test('the record carries the SHA only when the pin is for the version accep
   assertEquals([r2?.tos_version, r2?.tos_sha256], ['v10', null]);
   assertEquals(await customerTermsRecord(secOf({}), 'x'), null);
 });
+
+Deno.test('a contact-only version carries the acceptance of the version it names, and nothing else', () => {
+  // 3 Dec 2026: Terms v12 differs from v11 in the contact details only; app_secrets customer_terms_carries_from = 'v11'.
+  assertEquals(needsReacceptance({ tos_accepted_at: '2026-10-19', tos_version: 'v11' }, 'v12', ['v11']), false);
+  assertEquals(needsReacceptance({ tos_accepted_at: '2026-09-23', tos_version: 'v9' }, 'v12', ['v11']), true);
+  assertEquals(needsReacceptance({ tos_accepted_at: '2026-10-19', tos_version: 'v11' }, 'v12', []), true);
+  assertEquals(needsReacceptance({ tos_accepted_at: '2026-12-03', tos_version: 'v12' }, 'v12', ['v11']), false);
+});

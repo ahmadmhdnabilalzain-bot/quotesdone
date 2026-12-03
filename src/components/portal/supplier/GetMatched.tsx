@@ -29,18 +29,13 @@ function Ring({ done, total, lang }: { done: number; total: number; lang: Lang }
     <div className="relative h-beat w-beat shrink-0" role="img"
       aria-label={lang === 'ar' ? `اكتملت ${done} من ${total} خطوات` : `${done} of ${total} steps complete`}>
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-        <defs>
-          <linearGradient id="qd-ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgb(45,212,191)" /><stop offset="100%" stopColor="rgb(214,178,94)" />
-          </linearGradient>
-        </defs>
-        <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
-        <motion.circle cx="50" cy="50" r={R} fill="none" stroke="url(#qd-ring)" strokeWidth="8" strokeLinecap="round"
+        {/* Ink on paper (3 Dec 2026): the track is the hairline colour and the arc the text colour; no gradient, no glow. */}
+        <circle cx="50" cy="50" r={R} fill="none" stroke="hsl(var(--border))" strokeWidth="8" />
+        <motion.circle cx="50" cy="50" r={R} fill="none" stroke="hsl(var(--foreground))" strokeWidth="8" strokeLinecap="round"
           strokeDasharray={C}
           initial={reduce ? false : { strokeDashoffset: C }}
           animate={{ strokeDashoffset: C * (1 - frac) }}
-          transition={{ duration: 1.1, ease: EASE }}
-          style={{ filter: 'drop-shadow(0 0 6px rgba(45,212,191,.35))' }} />
+          transition={{ duration: 1.1, ease: EASE }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
@@ -129,7 +124,7 @@ export default function GetMatched({ token, lang, go, initial = null }: { token:
           title: (
             <button type="button" disabled={s.done} onClick={() => go(s.fix)}
               className={cn('inline-flex min-h-11 items-center rounded-sm text-start transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                s.done ? 'cursor-default text-muted-foreground line-through decoration-white/20' : 'hover:text-primary')}>
+                s.done ? 'cursor-default text-muted-foreground line-through decoration-border' : 'hover:text-primary')}>
               {s.label}
               <span className="sr-only">{s.done ? (ar ? ' — مكتمل' : ' — done') : (ar ? ' — مطلوب' : ' — to do')}</span>
             </button>

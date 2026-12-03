@@ -37,11 +37,11 @@ test('only http(s), mailto and our own paths become links', () => {
 });
 
 test('each kind still renders as before', () => {
-  assert.equal(render('mail info@quotesdone.com'), 'mail <bdi><a href="mailto:info@quotesdone.com" style="color:#2DD4BF;font-weight:600">info@quotesdone.com</a></bdi>');
-  assert.equal(render('go to /me today'), 'go to <bdi><a href="/me" style="color:#2DD4BF;font-weight:600">/me</a></bdi> today');
+  assert.equal(render('mail info@quotesdone.com'), 'mail <bdi><a href="mailto:info@quotesdone.com" style="color:#f4f6f8;font-weight:600">info@quotesdone.com</a></bdi>');
+  assert.equal(render('go to /me today'), 'go to <bdi><a href="/me" style="color:#f4f6f8;font-weight:600">/me</a></bdi> today');
   assert.equal(render('call +971 4 123 4567'), 'call <bdi>+971 4 123 4567</bdi>');
   assert.equal(render('a\nb'), 'a<br>b');
-  assert.equal(render('https://quotesdone.com/faq'), '<bdi><a href="https://quotesdone.com/faq" target="_blank" rel="noopener noreferrer" style="color:#2DD4BF;font-weight:600">https://quotesdone.com/faq</a></bdi>');
+  assert.equal(render('https://quotesdone.com/faq'), '<bdi><a href="https://quotesdone.com/faq" target="_blank" rel="noopener noreferrer" style="color:#f4f6f8;font-weight:600">https://quotesdone.com/faq</a></bdi>');
   assert.equal(render('/mexico is not ours'), '/mexico is not ours');
 });
 

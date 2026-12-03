@@ -151,7 +151,11 @@ export default function SupplierSettings({ token, lang = 'en' }: { token?: strin
   const tone = (v?: boolean | null) => (v ? 'text-ok-fg' : 'text-warn-fg');
 
   return (
-    <div className="space-y-4 max-w-[560px]">
+    // TWO COLUMNS FROM lg (review of 3 Dec 2026, S9): at 1440 every panel sat in a 560 px column with the rest of the
+    // canvas empty. The controls keep a readable column (the first track) and the Account facts — a summary, not a
+    // control — stand beside them. Below lg it is one column in the order the panels are written.
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:[&>*]:col-start-1">
+
       <SupplierAvailability token={token} initial={avail} />
 
       {waState && <section className="qd-panel p-5" aria-labelledby="qd-set-wa">
@@ -160,10 +164,11 @@ export default function SupplierSettings({ token, lang = 'en' }: { token?: strin
         <WhatsAppChoice token={token} lang={lang} mode="settings" current={waState} mobile={s.phone} onDone={loadWa} />
       </section>}
 
-      <section className="qd-panel p-5">
-        <div className="flex justify-between items-baseline mb-2">
+      <section className="qd-panel p-5 lg:col-start-2! lg:row-span-5 lg:row-start-1" aria-label={t(lang, 'account')}>
+        {/* stacked heading and note (review of 3 Dec 2026, S6): side by side at 390 px "ACCOUNT" ran straight into the sentence */}
+        <div className="mb-2 flex flex-col gap-0.5">
           <h3 className="text-xs uppercase tracking-wide text-muted-foreground">{t(lang, 'account')}</h3>
-          <span className="text-[11px] text-muted-foreground">{t(lang, 'accountNote')}</span>
+          <span className="text-[11.5px] text-muted-foreground">{t(lang, 'accountNote')}</span>
         </div>
         <Fact k={t(lang, 'email')} tone={tone(s.owner_email_verified)}><bdi dir="ltr">{s.claimed_by || t(lang, 'none')}</bdi> · {yn(s.owner_email_verified)}</Fact>
         <Fact k={t(lang, 'phone')} tone={kycDone ? tone(mobile !== 'unverified') : 'text-muted-foreground'}><bdi dir="ltr">{s.phone || t(lang, 'none')}</bdi> · {kycDone

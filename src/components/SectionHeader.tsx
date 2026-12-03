@@ -1,19 +1,17 @@
 import '@/components/home/sealed.module.css';
 
 /**
- * The homepage section intro: a mono index + eyebrow, one large h2, an optional sub. Start-aligned
- * by default (editorial), centred for the closing sections. Presentational only.
+ * The homepage section intro: a plain label (no numbering: the sections are not a sequence), one
+ * large h2, an optional sub. Start-aligned by default, centred for the closing sections.
  */
 export function SectionHeader({
   eyebrow,
-  index,
   title,
   sub,
   align = 'start',
   aside,
 }: {
   eyebrow: string;
-  index: string;
   title: React.ReactNode;
   sub?: string;
   align?: 'center' | 'start';
@@ -27,11 +25,8 @@ export function SectionHeader({
       }`}
     >
       <div className={centered ? 'flex flex-col items-center' : 'max-w-[760px]'}>
-        <span className="qd-kicker">
-          <span className="font-mono tabular text-faint">{index}</span>
-          {eyebrow}
-        </span>
-        <h2 className={`text-h2 mt-6 text-balance font-head font-semibold text-white`}>{title}</h2>
+        <p className="text-[14px] font-semibold text-faint">{eyebrow}</p>
+        <h2 className={`text-h2 mt-3 text-balance font-head font-semibold text-paper`}>{title}</h2>
         {sub ? <p className="mt-5 max-w-[58ch] text-pretty text-[clamp(15.5px,1.6vw,18px)] leading-relaxed text-muted">{sub}</p> : null}
       </div>
       {aside ? <div className="shrink-0">{aside}</div> : null}

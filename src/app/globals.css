@@ -14,27 +14,27 @@
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-head: var(--font-head), system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-navy: #0a1720;
-  --color-navy-deep: #050c12;
-  --color-navy-light: #132a3a;
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-navy-light: var(--navy-hi);
 
-  --color-teal: #14b8a6;
-  --color-teal-light: #6ee7d4;
-  --color-teal-deep: #0b8276;
+  --color-teal: var(--teal);
+  --color-teal-light: var(--teal-light);
+  --color-teal-deep: var(--teal-deep);
 
-  --color-gold: #e3c065;
-  --color-gold-light: #f6dd8c;
-  --color-gold-deep: #bd8e36;
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-gold-deep: var(--gold-deep);
 
-  --color-ink: #050c12;
-  --color-paper: #eef6f4;
-  --color-faint: #8199a3;
+  --color-ink: #0a0e13;
+  --color-paper: var(--paper);
+  --color-faint: var(--faint);
 
-  --color-surf: #0f2231;
-  --color-surf-hi: #15303f;
+  --color-surf: var(--surf);
+  --color-surf-hi: var(--surf-hi);
 
-  --color-redact: #1b3445;
-  --color-on-teal: #03201c;
+  --color-redact: var(--redact);
+  --color-on-teal: var(--on-teal);
   --color-line: var(--line);
   --color-line2: var(--line2);
   --color-line3: var(--line3);
@@ -66,7 +66,7 @@
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
 
-  --color-muted: #a7b9bb;
+  --color-muted: var(--muted);
   --color-muted-foreground: hsl(var(--muted-foreground));
 
   --color-accent: hsl(var(--accent));
@@ -137,37 +137,37 @@
 
   --background-image-brand-grad: linear-gradient(
     96deg,
-    #eef6f4 0%,
-    #6ee7d4 45%,
-    #eef6f4 64%,
-    #a7f3e6 100%
+    #f4f6f8 0%,
+    #ffffff 45%,
+    #f4f6f8 64%,
+    #ffffff 100%
   );
   --background-image-navy-field: radial-gradient(
     120% 80% at 18% 0%,
-    #163247 0%,
-    #0a1720 46%,
-    #050c12 100%
+    #212936 0%,
+    #10151c 46%,
+    #0a0e13 100%
   );
   --background-image-surf-grad: linear-gradient(
     170deg,
-    rgba(21, 48, 63, 0.78),
-    rgba(10, 23, 32, 0.72)
+    rgba(33, 41, 54, 0.78),
+    rgba(16, 21, 28, 0.72)
   );
   --background-image-teal-glow: radial-gradient(
     closest-side,
-    rgba(20, 184, 166, 0.28),
+    rgba(244, 246, 248, 0.28),
     transparent 72%
   );
   --background-image-gold-glow: radial-gradient(
     closest-side,
-    rgba(227, 192, 101, 0.22),
+    rgba(223, 228, 234, 0.22),
     transparent 72%
   );
   --background-image-unseal: linear-gradient(
     90deg,
-    rgba(227, 192, 101, 0),
-    rgba(246, 221, 140, 0.95),
-    rgba(227, 192, 101, 0)
+    rgba(223, 228, 234, 0),
+    rgba(244, 246, 248, 0.95),
+    rgba(223, 228, 234, 0)
   );
   --background-image-noise: var(--noise);
 
@@ -243,31 +243,31 @@
    Contrast: every text/ground pair below is checked to WCAG AA by the token script (see the PR).
    ══════════════════════════════════════════════════════════════════════ */
   :root {
-    --navy: #0a1720;
-    --navy-deep: #050c12;
-    --navy-hi: #132a3a;
-    --bg: #0a1720;
-    --bg-deep: #050c12;
-    --surf: #0f2231;
-    --surf-hi: #15303f;
-    --teal: #14b8a6;
-    --teal-light: #6ee7d4;
-    --teal-deep: #0b8276;
-    --gold: #e3c065;
-    --gold-light: #f6dd8c;
-    --gold-deep: #bd8e36;
-    --paper: #eef6f4;
-    --muted: #a7b9bb;
-    --faint: #8199a3;
-    --on-teal: #03201c;
-    --line: rgba(110, 231, 212, 0.1);
-    --line2: rgba(110, 231, 212, 0.2);
-    --line3: rgba(110, 231, 212, 0.34);
-    --redact: #1b3445;
+    --navy: #10151c;
+    --navy-deep: #0a0e13;
+    --navy-hi: #1c232d;
+    --bg: #10151c;
+    --bg-deep: #0a0e13;
+    --surf: #171d26;
+    --surf-hi: #212936;
+    --teal: #f4f6f8;
+    --teal-light: #ffffff;
+    --teal-deep: #c5ccd4;
+    --gold: #dfe4ea;
+    --gold-light: #f4f6f8;
+    --gold-deep: #aab2bc;
+    --paper: #f4f6f8;
+    --muted: #aab2bc;
+    --faint: #8791a0;
+    --on-teal: #10151c;
+    --line: rgba(244, 246, 248, 0.1);
+    --line2: rgba(244, 246, 248, 0.2);
+    --line3: rgba(244, 246, 248, 0.34);
+    --redact: #262e3a;
     --e: cubic-bezier(0.16, 1, 0.3, 1);
 
     /* elevation — navy-tinted, stacked. --key is the inner highlight every raised surface wears. */
-    --key: inset 0 1px 0 rgba(110, 231, 212, 0.12);
+    --key: inset 0 1px 0 rgba(244, 246, 248, 0.12);
     --e1:
       var(--key), 0 1px 2px rgba(2, 8, 13, 0.5),
       0 4px 12px -6px rgba(2, 8, 13, 0.7);
@@ -280,11 +280,11 @@
       0 60px 120px -60px rgba(0, 6, 11, 0.98);
     --lift: 0 40px 100px -55px rgba(0, 8, 14, 0.95);
     --glow-teal:
-      0 0 0 1px rgba(110, 231, 212, 0.18),
-      0 18px 50px -18px rgba(20, 184, 166, 0.75);
+      0 0 0 1px rgba(244, 246, 248, 0.18),
+      0 18px 50px -18px rgba(244, 246, 248, 0.75);
     --glow-gold:
-      0 0 0 1px rgba(246, 221, 140, 0.28),
-      0 18px 50px -18px rgba(227, 192, 101, 0.7);
+      0 0 0 1px rgba(244, 246, 248, 0.28),
+      0 18px 50px -18px rgba(223, 228, 234, 0.7);
     --ring: 0 0 0 2px var(--navy), 0 0 0 4px var(--teal-light);
 
     /* grain — a 64px noise PNG tile (no SVG filter, no blend mode: a plain-opacity film) */
@@ -378,15 +378,12 @@
    Self-hosted OFL variable files (scripts/fetch_fonts.mjs). The locale layout preloads only the
    first-screen file for its own locale; everything else swaps in. Readex Pro is ONE family split by
    unicode-range, so Arabic glyphs and the Latin digits in "AED 12,400" each come from their file. */
+  /* Montserrat: the one Latin face of every QuotesDone Technologies product (founder, 3 Dec 2026:
+     "all my apps to have the same colors and font"; MubinFlow's wordmark face). SIL OFL 1.1,
+     variable 100-900, from @fontsource-variable/montserrat 5.3.0. */
   @font-face {
-    font-family: 'Geist';
-    src: url(/fonts/geist-latin.woff2) format('woff2');
-    font-weight: 100 900;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Geist Mono';
-    src: url(/fonts/geist-mono-latin.woff2) format('woff2');
+    font-family: 'Montserrat';
+    src: url(/fonts/montserrat-latin.woff2) format('woff2');
     font-weight: 100 900;
     font-display: swap;
   }
@@ -412,29 +409,30 @@
   }
   /* metric-matched fallback so the swap does not shift the hero headline */
   @font-face {
-    font-family: 'Geist Fallback';
+    font-family: 'Montserrat Fallback';
     src: local('Arial');
-    size-adjust: 104%;
-    ascent-override: 92%;
+    size-adjust: 113%;
+    ascent-override: 86%;
     descent-override: 22%;
     line-gap-override: 0%;
   }
   :root {
-    --font-body: 'Geist', 'Geist Fallback', system-ui, sans-serif;
-    --font-head: 'Geist', 'Geist Fallback', system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --font-body: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
+    --font-head: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
+    /* One typeface (founder, 3 Dec 2026): the labels that used a monospace face are set in Montserrat, with tabular figures. */
+    --font-mono: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
     --font-ar: 'Readex Pro'; /* read by CookieConsent */
   }
-  /* Geist Mono has no Arabic glyphs, so Arabic mono is Readex Pro (tabular figures on) */
+  /* Arabic labels are Readex Pro (tabular figures on) */
   [lang='ar'] {
     --font-body: 'Readex Pro', system-ui, sans-serif;
     --font-head: 'Readex Pro', system-ui, sans-serif;
     --font-mono: 'Readex Pro', ui-monospace, monospace;
   }
   [lang='en']:not(html) {
-    --font-body: 'Geist', 'Geist Fallback', system-ui, sans-serif;
-    --font-head: 'Geist', 'Geist Fallback', system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --font-body: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
+    --font-head: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
+    --font-mono: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
   }
   [lang]:not(html) {
     font-family: var(--font-body);
@@ -442,22 +440,10 @@
 
   /* ── base ──────────────────────────────────────────────────────────── */
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-    background:
-      radial-gradient(
-        90% 60% at 16% -8%,
-        rgba(22, 50, 71, 0.95) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        70% 50% at 100% 0%,
-        rgba(11, 130, 118, 0.1) 0%,
-        transparent 60%
-      ),
-      linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 70%) fixed,
-      var(--navy-deep);
+    background: #f4f6f8;
   }
   html,
   body {
@@ -498,33 +484,18 @@
       padding-bottom: var(--qd-cookie-h, 0px);
     }
   }
-  /* the grain: a fixed, static film over the ground (never over text — it sits at z -1) */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image: var(--noise);
-    background-size: 64px;
-    opacity: 0.035;
+  /* THE CHAT LAUNCHER'S CLEARANCE (ChatWidget.tsx sets html[data-qd-chat] where it shows; 3 Dec 2026, review P4). Below sm
+     the 54 px launcher sits 18 px (or the safe area) above the bottom edge, 72 px in all: the last row of the page keeps that
+     much plus 8 px free, so it always scrolls clear of the launcher. On the footer's last row, not on body, so the footer's
+     own ground runs to the bottom of the page. */
+  @media (max-width: 639.98px) {
+    html[data-qd-chat] .qd-chat-clear {
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
   }
+  /* the grain: a fixed, static film over the ground (never over text — it sits at z -1) */
   [id] {
     scroll-margin-top: 92px;
-  }
-  #qd-field {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0.5;
-  }
-  @media (max-width: 1040px) {
-    #qd-field {
-      opacity: 0.3;
-    }
   }
 
   .container-x {
@@ -553,7 +524,7 @@
     text-wrap: pretty;
   }
   ::selection {
-    background: rgba(20, 184, 166, 0.32);
+    background: rgba(244, 246, 248, 0.32);
     color: #fff;
   }
   .tabular,
@@ -575,7 +546,7 @@
   button,
   a {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgba(20, 184, 166, 0.18);
+    -webkit-tap-highlight-color: rgba(244, 246, 248, 0.18);
   }
   .skip-link {
     position: fixed;
@@ -617,8 +588,8 @@
     isolation: isolate;
     border-radius: 16px;
     background:
-      linear-gradient(180deg, rgba(110, 231, 212, 0.045), transparent 38%),
-      linear-gradient(170deg, rgba(21, 48, 63, 0.78), rgba(10, 23, 32, 0.86));
+      linear-gradient(180deg, rgba(244, 246, 248, 0.045), transparent 38%),
+      linear-gradient(170deg, rgba(33, 41, 54, 0.78), rgba(16, 21, 28, 0.86));
     border: 1px solid var(--line);
     box-shadow: var(--e2);
   }
@@ -632,7 +603,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(110, 231, 212, 0.45),
+      rgba(244, 246, 248, 0.45),
       transparent
     );
   }
@@ -675,7 +646,7 @@
     opacity: 0;
     background: radial-gradient(
       420px circle at var(--mx) var(--my),
-      rgba(110, 231, 212, 0.1),
+      rgba(244, 246, 248, 0.1),
       transparent 45%
     );
     transition: opacity var(--dur-slow) var(--e);
@@ -703,8 +674,8 @@
   .mk .step {
     --fold: 26px;
     --edge: var(--line);
-    --flap: rgba(110, 231, 212, 0.14);
-    --crease: rgba(110, 231, 212, 0.62);
+    --flap: rgba(244, 246, 248, 0.14);
+    --crease: rgba(244, 246, 248, 0.62);
     position: relative;
     isolation: isolate;
     border-radius: 2px;
@@ -712,18 +683,18 @@
     background:
       repeating-linear-gradient(
           90deg,
-          rgba(110, 231, 212, 0.34) 0 1px,
+          rgba(244, 246, 248, 0.34) 0 1px,
           transparent 1px 64px
         )
         bottom/100% 7px no-repeat,
       repeating-linear-gradient(
           90deg,
-          rgba(110, 231, 212, 0.16) 0 1px,
+          rgba(244, 246, 248, 0.16) 0 1px,
           transparent 1px 8px
         )
         bottom/100% 3px no-repeat,
-      linear-gradient(180deg, rgba(110, 231, 212, 0.04), transparent 36%),
-      linear-gradient(170deg, rgba(21, 48, 63, 0.8), rgba(10, 23, 32, 0.9));
+      linear-gradient(180deg, rgba(244, 246, 248, 0.04), transparent 36%),
+      linear-gradient(170deg, rgba(33, 41, 54, 0.8), rgba(16, 21, 28, 0.9));
     box-shadow: inset 0 0 0 1px var(--edge);
     clip-path: polygon(
       0 0,
@@ -771,15 +742,15 @@
     --fold: 44px;
   }
   .qd-env-gold {
-    --edge: rgba(227, 192, 101, 0.45);
-    --flap: rgba(227, 192, 101, 0.2);
-    --crease: rgba(227, 192, 101, 0.85);
+    --edge: rgba(223, 228, 234, 0.45);
+    --flap: rgba(223, 228, 234, 0.2);
+    --crease: rgba(223, 228, 234, 0.85);
   }
   @media (hover: hover) {
     :is(.qd-env-hover, .mk .step):hover {
       --edge: var(--line2);
-      --flap: rgba(227, 192, 101, 0.2);
-      --crease: rgba(227, 192, 101, 0.85);
+      --flap: rgba(223, 228, 234, 0.2);
+      --crease: rgba(223, 228, 234, 0.85);
     }
   }
   .qd-env:focus-within {
@@ -803,7 +774,7 @@
   }
   @media (hover: hover) {
     .qd-ledger > li:hover {
-      background: rgba(110, 231, 212, 0.025);
+      background: rgba(244, 246, 248, 0.025);
     }
   }
   .qd-ledger-row {
@@ -830,7 +801,7 @@
     font-size: clamp(22px, 2.4vw, 32px);
     line-height: 1;
     font-weight: 500;
-    color: rgba(110, 231, 212, 0.8);
+    color: var(--paper);
   }
 
   .qd-stamp {
@@ -847,37 +818,37 @@
     font-variant-numeric: tabular-nums;
     background: radial-gradient(
       circle at 36% 30%,
-      rgba(110, 231, 212, 0.16),
-      rgba(110, 231, 212, 0.03) 62%
+      rgba(244, 246, 248, 0.16),
+      rgba(244, 246, 248, 0.03) 62%
     );
     box-shadow:
-      inset 0 0 0 1px rgba(110, 231, 212, 0.5),
-      inset 0 0 0 4px rgba(10, 23, 32, 0.92),
-      inset 0 0 0 5px rgba(110, 231, 212, 0.22);
+      inset 0 0 0 1px rgba(244, 246, 248, 0.5),
+      inset 0 0 0 4px rgba(16, 21, 28, 0.92),
+      inset 0 0 0 5px rgba(244, 246, 248, 0.22);
     transform: rotate(-9deg);
   }
   [dir='rtl'] .qd-stamp {
     transform: rotate(9deg);
   }
   .qd-stamp-open {
-    color: #e3c065;
+    color: #dfe4ea;
     background: radial-gradient(
       circle at 36% 30%,
-      rgba(227, 192, 101, 0.22),
-      rgba(227, 192, 101, 0.05) 62%
+      rgba(223, 228, 234, 0.22),
+      rgba(223, 228, 234, 0.05) 62%
     );
     box-shadow:
-      inset 0 0 0 1px rgba(227, 192, 101, 0.6),
-      inset 0 0 0 4px rgba(10, 23, 32, 0.92),
-      inset 0 0 0 5px rgba(227, 192, 101, 0.3);
+      inset 0 0 0 1px rgba(223, 228, 234, 0.6),
+      inset 0 0 0 4px rgba(16, 21, 28, 0.92),
+      inset 0 0 0 5px rgba(223, 228, 234, 0.3);
   }
 
   /* legacy material names, re-pointed to the same panel so every consumer inherits Sealed */
   .surface {
     background: linear-gradient(
       170deg,
-      rgba(21, 48, 63, 0.66),
-      rgba(10, 23, 32, 0.62)
+      rgba(33, 41, 54, 0.66),
+      rgba(16, 21, 28, 0.62)
     );
     border: 1px solid var(--line);
     box-shadow: var(--key);
@@ -894,8 +865,8 @@
   .glass {
     background: linear-gradient(
       168deg,
-      rgba(21, 48, 63, 0.86),
-      rgba(10, 23, 32, 0.8)
+      rgba(33, 41, 54, 0.86),
+      rgba(16, 21, 28, 0.8)
     );
     border: 1px solid var(--line2);
     box-shadow: var(--e2);
@@ -916,9 +887,9 @@
     pointer-events: none;
     background: linear-gradient(
       140deg,
-      rgba(110, 231, 212, 0.55),
-      rgba(110, 231, 212, 0) 42%,
-      rgba(110, 231, 212, 0.25)
+      rgba(244, 246, 248, 0.55),
+      rgba(244, 246, 248, 0) 42%,
+      rgba(244, 246, 248, 0.25)
     );
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
@@ -947,12 +918,12 @@
     background:
       radial-gradient(
         60% 90% at 15% 0%,
-        rgba(20, 184, 166, 0.16),
+        rgba(244, 246, 248, 0.16),
         transparent 60%
       ),
       radial-gradient(
         55% 80% at 100% 100%,
-        rgba(11, 130, 118, 0.14),
+        rgba(197, 204, 212, 0.14),
         transparent 62%
       );
   }
@@ -963,7 +934,6 @@
    `.reveal` is deliberately NOT here: pausing a scroll-driven entrance could hold content at 0. */
   html:not(.qd-awake)
     :is(
-      .aurora,
       .qd-float,
       .qd-pulse,
       .qd-scan,
@@ -1022,12 +992,12 @@
     background-color: var(--redact);
     background-image: repeating-linear-gradient(
       115deg,
-      rgba(110, 231, 212, 0.09) 0 2px,
+      rgba(244, 246, 248, 0.09) 0 2px,
       transparent 2px 6px
     );
     box-shadow:
-      inset 0 0 0 1px rgba(110, 231, 212, 0.14),
-      inset 0 1px 0 rgba(110, 231, 212, 0.12);
+      inset 0 0 0 1px rgba(244, 246, 248, 0.14),
+      inset 0 1px 0 rgba(244, 246, 248, 0.12);
   }
   .redact-bar {
     height: 14px;
@@ -1068,10 +1038,10 @@
     background-color: var(--redact);
     background-image: repeating-linear-gradient(
       115deg,
-      rgba(110, 231, 212, 0.09) 0 2px,
+      rgba(244, 246, 248, 0.09) 0 2px,
       transparent 2px 6px
     );
-    box-shadow: inset 0 0 0 1px rgba(110, 231, 212, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(244, 246, 248, 0.14);
     transition: transform 320ms var(--e);
   }
   .qd-seal::after {
@@ -1089,7 +1059,7 @@
       var(--gold-light),
       transparent
     );
-    box-shadow: 0 0 12px 2px rgba(246, 221, 140, 0.7);
+    box-shadow: 0 0 12px 2px rgba(244, 246, 248, 0.7);
   }
   .qd-seal.is-open > * {
     opacity: 1;
@@ -1151,47 +1121,16 @@
   /* the reveal colour, reserved: gold only ever marks an unsealed identity or a done state */
   .qd-revealed {
     color: var(--gold-light);
-    text-shadow: 0 0 24px rgba(227, 192, 101, 0.35);
+    text-shadow: 0 0 24px rgba(223, 228, 234, 0.35);
   }
   .qd-gold-edge {
-    border-color: rgba(227, 192, 101, 0.6) !important;
+    border-color: rgba(223, 228, 234, 0.6) !important;
     box-shadow: var(--e2), var(--glow-gold);
   }
 
   /* ══════════════════════════════════════════════════════════════════════
    3 · LIGHT & GROUND
    ══════════════════════════════════════════════════════════════════════ */
-  /* the ambient drift behind the whole document */
-  .aurora {
-    position: fixed;
-    inset: -25% -12% auto -12%;
-    height: 135vh;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(
-        36% 42% at 18% 20%,
-        rgba(20, 184, 166, 0.2),
-        transparent 60%
-      ),
-      radial-gradient(
-        30% 36% at 86% 12%,
-        rgba(11, 130, 118, 0.18),
-        transparent 62%
-      ),
-      radial-gradient(
-        44% 50% at 64% 86%,
-        rgba(20, 184, 166, 0.1),
-        transparent 64%
-      );
-    opacity: 0.9;
-  }
-  @media (max-width: 1040px) {
-    .aurora {
-      opacity: 0.55;
-    }
-  }
-
   /* the key light: a volumetric teal cone falling from above a section */
   .qd-keylight {
     position: relative;
@@ -1208,15 +1147,15 @@
     background:
       radial-gradient(
         38% 55% at 50% 0%,
-        rgba(110, 231, 212, 0.22),
+        rgba(244, 246, 248, 0.22),
         transparent 70%
       ),
       conic-gradient(
         from 180deg at 50% -10%,
         transparent 160deg,
-        rgba(20, 184, 166, 0.1) 175deg,
-        rgba(110, 231, 212, 0.16) 180deg,
-        rgba(20, 184, 166, 0.1) 185deg,
+        rgba(244, 246, 248, 0.1) 175deg,
+        rgba(244, 246, 248, 0.16) 180deg,
+        rgba(244, 246, 248, 0.1) 185deg,
         transparent 200deg
       );
     -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 90%);
@@ -1227,17 +1166,17 @@
     background:
       radial-gradient(
         40% 60% at 12% 10%,
-        rgba(20, 184, 166, 0.18),
+        rgba(244, 246, 248, 0.18),
         transparent 70%
       ),
       radial-gradient(
         35% 50% at 90% 30%,
-        rgba(11, 130, 118, 0.16),
+        rgba(197, 204, 212, 0.16),
         transparent 70%
       ),
       radial-gradient(
         50% 60% at 50% 110%,
-        rgba(19, 42, 58, 0.9),
+        rgba(28, 35, 45, 0.9),
         transparent 70%
       );
   }
@@ -1257,8 +1196,8 @@
     pointer-events: none;
     background: radial-gradient(
       closest-side,
-      rgba(20, 184, 166, 0.2),
-      rgba(20, 184, 166, 0.07) 45%,
+      rgba(244, 246, 248, 0.2),
+      rgba(244, 246, 248, 0.07) 45%,
       transparent 72%
     );
   }
@@ -1269,8 +1208,8 @@
     z-index: -1;
     background: radial-gradient(
       closest-side,
-      rgba(20, 184, 166, 0.2),
-      rgba(20, 184, 166, 0.07) 50%,
+      rgba(244, 246, 248, 0.2),
+      rgba(244, 246, 248, 0.07) 50%,
       transparent 72%
     );
   }
@@ -1324,7 +1263,7 @@
     transform-origin: left center;
     transform: scaleX(var(--qd-progress, 0));
     background: var(--teal-light);
-    box-shadow: 0 0 10px rgba(110, 231, 212, 0.55);
+    box-shadow: 0 0 10px rgba(244, 246, 248, 0.55);
     transition: transform 0.2s linear;
   }
   [dir='rtl'] .qd-routebar::before {
@@ -1346,8 +1285,8 @@
     z-index: 0;
     pointer-events: none;
     background-image:
-      linear-gradient(rgba(110, 231, 212, 0.055) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(110, 231, 212, 0.055) 1px, transparent 1px);
+      linear-gradient(rgba(244, 246, 248, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244, 246, 248, 0.055) 1px, transparent 1px);
     background-size: 56px 56px;
     -webkit-mask-image: radial-gradient(
       ellipse 80% 74% at 50% 30%,
@@ -1370,10 +1309,10 @@
   }
   .qd-grid-fine {
     background-image:
-      linear-gradient(rgba(110, 231, 212, 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(110, 231, 212, 0.07) 1px, transparent 1px),
-      linear-gradient(rgba(110, 231, 212, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(110, 231, 212, 0.03) 1px, transparent 1px);
+      linear-gradient(rgba(244, 246, 248, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244, 246, 248, 0.07) 1px, transparent 1px),
+      linear-gradient(rgba(244, 246, 248, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244, 246, 248, 0.03) 1px, transparent 1px);
     background-size:
       96px 96px,
       96px 96px,
@@ -1394,19 +1333,19 @@
     background:
       repeating-linear-gradient(
           90deg,
-          rgba(110, 231, 212, 0.38) 0 1px,
+          rgba(244, 246, 248, 0.38) 0 1px,
           transparent 1px 64px
         )
         top/100% 9px no-repeat,
       repeating-linear-gradient(
           90deg,
-          rgba(110, 231, 212, 0.18) 0 1px,
+          rgba(244, 246, 248, 0.18) 0 1px,
           transparent 1px 8px
         )
         top/100% 4px no-repeat;
   }
   .corners {
-    --cc: rgba(110, 231, 212, 0.5);
+    --cc: rgba(244, 246, 248, 0.5);
     --cs: 14px;
     --ct: 1px;
     pointer-events: none;
@@ -1433,14 +1372,14 @@
     height: 7px;
     border-radius: 99px;
     background: var(--teal);
-    box-shadow: 0 0 10px rgba(20, 184, 166, 0.9);
+    box-shadow: 0 0 10px rgba(244, 246, 248, 0.9);
   }
   .node-dot::after {
     content: '';
     position: absolute;
     inset: -4px;
     border-radius: 99px;
-    border: 1px solid rgba(20, 184, 166, 0.5);
+    border: 1px solid rgba(244, 246, 248, 0.5);
     animation: qd-pulse 2.4s ease-out infinite;
   }
   .rail,
@@ -1471,7 +1410,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(110, 231, 212, 0.95),
+      rgba(244, 246, 248, 0.95),
       transparent
     );
     animation: qd-beam 4.6s var(--e) infinite;
@@ -1516,7 +1455,7 @@
     translate: -50% -50%;
     border-radius: 99px;
     background: var(--teal);
-    box-shadow: 0 0 10px rgba(20, 184, 166, 0.9);
+    box-shadow: 0 0 10px rgba(244, 246, 248, 0.9);
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -1529,10 +1468,10 @@
   .qd-grad-text {
     background-image: linear-gradient(
       96deg,
-      #eef6f4 0%,
-      #6ee7d4 45%,
-      #eef6f4 64%,
-      #a7f3e6 100%
+      #f4f6f8 0%,
+      #ffffff 45%,
+      #f4f6f8 64%,
+      #ffffff 100%
     );
     background-size: 200% 100%;
     -webkit-background-clip: text;
@@ -1550,10 +1489,10 @@
   [dir='rtl'] :is(.text-brand-grad, .qd-grad-text) {
     background-image: linear-gradient(
       264deg,
-      #eef6f4 0%,
-      #6ee7d4 45%,
-      #eef6f4 64%,
-      #a7f3e6 100%
+      #f4f6f8 0%,
+      #ffffff 45%,
+      #f4f6f8 64%,
+      #ffffff 100%
     );
     padding-block: 0.2em;
     margin-block: -0.2em;
@@ -1587,7 +1526,7 @@
     height: 6px;
     border-radius: 99px;
     background: var(--teal);
-    box-shadow: 0 0 10px rgba(20, 184, 166, 0.95);
+    box-shadow: 0 0 10px rgba(244, 246, 248, 0.95);
     flex: none;
   }
   html[lang='ar'] .qd-kicker {
@@ -1604,7 +1543,9 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--ls-tight);
     line-height: 1.02;
-    color: #fff;
+    /* was #fff: white figures on the paper ground were invisible (/brand stat numerals, review 3 Dec
+       2026; not a mid-animation frame, the colour itself). --paper is ink on paper and paper on ink. */
+    color: var(--paper);
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -1677,11 +1618,11 @@
   .press:active {
     transform: scale(0.97);
   }
+  /* Paper (3 Dec 2026): a surface step and a hairline, no inset shadow; the shadcn tokens carry both themes. */
   .qd-tabs {
-    background: rgba(5, 12, 18, 0.6);
-    border: 1px solid var(--line);
+    background: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
     border-radius: 12px;
-    box-shadow: inset 0 1px 3px rgba(2, 8, 13, 0.6);
   }
   .qd-tab {
     border-radius: 9px;
@@ -1690,18 +1631,12 @@
       background 0.18s var(--e);
   }
   .qd-tab:hover {
-    color: var(--paper);
+    color: hsl(var(--foreground));
   }
   .qd-tab-on {
-    background: linear-gradient(
-      180deg,
-      rgba(20, 184, 166, 0.24),
-      rgba(20, 184, 166, 0.12)
-    );
-    color: var(--teal-light);
-    box-shadow:
-      inset 0 1px 0 rgba(110, 231, 212, 0.28),
-      0 6px 16px -10px rgba(2, 8, 13, 0.9);
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    box-shadow: 0 0 0 1px hsl(var(--border));
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -1723,13 +1658,13 @@
   }
   @keyframes qd-pulse {
     0% {
-      box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.55);
+      box-shadow: 0 0 0 0 rgba(244, 246, 248, 0.55);
     }
     70% {
-      box-shadow: 0 0 0 9px rgba(20, 184, 166, 0);
+      box-shadow: 0 0 0 9px rgba(244, 246, 248, 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(20, 184, 166, 0);
+      box-shadow: 0 0 0 0 rgba(244, 246, 248, 0);
     }
   }
   .qd-pulse {
@@ -1753,7 +1688,7 @@
     background: linear-gradient(
       180deg,
       transparent,
-      rgba(110, 231, 212, 0.1),
+      rgba(244, 246, 248, 0.1),
       transparent
     );
     animation: qd-scan 5.5s var(--e) infinite;
@@ -1876,7 +1811,7 @@
     border: 1px solid var(--line2);
     background: linear-gradient(
       180deg,
-      rgba(21, 48, 63, 0.9),
+      rgba(33, 41, 54, 0.9),
       rgba(8, 19, 27, 0.94)
     );
     box-shadow:
@@ -1892,16 +1827,17 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(110, 231, 212, 0.6),
+      rgba(244, 246, 248, 0.6),
       transparent
     );
   }
   .qd-frame-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding-inline: 14px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: 40px;
+    padding: 8px 14px;
     border-bottom: 1px solid var(--line);
     background: rgba(5, 12, 18, 0.55);
   }
@@ -1909,8 +1845,8 @@
     width: 9px;
     height: 9px;
     border-radius: 99px;
-    background: rgba(110, 231, 212, 0.16);
-    box-shadow: inset 0 0 0 1px rgba(110, 231, 212, 0.22);
+    background: rgba(244, 246, 248, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(244, 246, 248, 0.22);
   }
   .qd-row {
     display: grid;
@@ -1927,22 +1863,22 @@
   .qd-row-best {
     background: linear-gradient(
       90deg,
-      rgba(20, 184, 166, 0.12),
+      rgba(244, 246, 248, 0.12),
       transparent 70%
     );
-    box-shadow: inset 0 0 0 1px rgba(110, 231, 212, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(244, 246, 248, 0.18);
   }
   [dir='rtl'] .qd-row-best {
     background: linear-gradient(
       270deg,
-      rgba(20, 184, 166, 0.12),
+      rgba(244, 246, 248, 0.12),
       transparent 70%
     );
   }
   .qd-meter {
     height: 4px;
     border-radius: 99px;
-    background: rgba(110, 231, 212, 0.1);
+    background: rgba(244, 246, 248, 0.1);
     overflow: hidden;
   }
   .qd-meter > span {
@@ -1973,7 +1909,7 @@
    8 · BLOG ARTICLE PROSE (CMS HTML)
    ══════════════════════════════════════════════════════════════════════ */
   .qd-prose {
-    color: #c9dbd9;
+    color: var(--paper);
     font-size: 17px;
     line-height: 1.78;
   }
@@ -1985,7 +1921,7 @@
   }
   .qd-prose h2 {
     font-family: var(--font-head);
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
     font-size: clamp(22px, 2.4vw, 28px);
     line-height: 1.2;
@@ -1995,7 +1931,7 @@
   }
   .qd-prose h3 {
     font-family: var(--font-head);
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
     font-size: 19px;
     line-height: 1.3;
@@ -2011,10 +1947,10 @@
     transition: color 0.22s var(--e);
   }
   .qd-prose a:hover {
-    color: #fff;
+    color: var(--teal-deep);
   }
   .qd-prose :is(strong, b) {
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
   }
   .qd-prose :is(ul, ol) {
@@ -2049,15 +1985,15 @@
     font-variant-numeric: tabular-nums;
   }
   .qd-prose th {
-    background: rgba(110, 231, 212, 0.05);
-    color: #fff;
+    background: var(--surf-hi);
+    color: var(--paper);
     font-weight: 600;
     white-space: nowrap;
   }
   .qd-prose code {
     font-family: var(--font-mono);
     font-size: 0.9em;
-    background: rgba(110, 231, 212, 0.06);
+    background: var(--surf-hi);
     padding: 0.15em 0.4em;
     border-radius: 5px;
     color: var(--teal-light);
@@ -2087,17 +2023,23 @@
   }
   :is(.legalx, .mk) :is(h1, h2, h3) {
     font-family: var(--font-head);
-    color: #fff;
+    color: var(--paper);
     font-weight: var(--fw-display);
     text-wrap: balance;
   }
   :is(.legalx, .mk) :is(p, li) {
-    color: #c9dbd9;
+    color: var(--paper);
     line-height: 1.72;
   }
   :is(.legalx, .mk) b {
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
+  }
+  /* links in running text carry an underline: on paper a link and its sentence are the same ink */
+  :is(.legalx article, .mk) :is(p, li, td) a:not(.btn):not(.on) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
   }
   :is(.legalx, .mk) a:not(.btn):not(.on) {
     color: var(--teal-light);
@@ -2105,7 +2047,7 @@
     transition: color var(--dur-base) var(--e);
   }
   :is(.legalx, .mk) a:not(.btn):not(.on):hover {
-    color: #fff;
+    color: var(--teal-deep);
   }
   :is(.legalx, .mk) img {
     max-width: 100%;
@@ -2136,15 +2078,15 @@
     font-size: 13px;
     font-weight: 500;
     color: var(--muted);
-    background: rgba(110, 231, 212, 0.035);
+    background: var(--surf);
     border: 1px solid var(--line);
     border-radius: 999px;
     padding: 8px 14px;
     transition: all var(--dur-base) var(--e);
   }
   .legalx .nav a:hover {
-    color: #fff;
-    border-color: var(--line2);
+    color: var(--paper);
+    border-color: var(--line3);
   }
   .legalx .nav a.on {
     background: var(--teal);
@@ -2157,23 +2099,8 @@
     border-radius: 20px;
     padding: 44px 48px;
     border: 1px solid var(--line);
-    box-shadow: var(--e2);
-    background:
-      linear-gradient(180deg, rgba(110, 231, 212, 0.04), transparent 30%),
-      linear-gradient(170deg, rgba(21, 48, 63, 0.8), rgba(8, 19, 27, 0.86));
-  }
-  .legalx .doc::before {
-    content: '';
-    position: absolute;
-    inset-inline: 20px;
-    top: -1px;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(110, 231, 212, 0.45),
-      transparent
-    );
+    box-shadow: var(--e1);
+    background: var(--surf);
   }
   .legalx .dochead {
     border-block-end: 1px solid var(--line2);
@@ -2226,7 +2153,7 @@
     padding-inline-start: 22px;
   }
   .legalx .note {
-    background: rgba(20, 184, 166, 0.06);
+    background: var(--surf-hi);
     border: 1px solid var(--line2);
     border-radius: 14px;
     padding: 14px 16px;
@@ -2265,11 +2192,6 @@
   .mk .hero {
     position: relative;
     padding-block: 84px 40px;
-    background: radial-gradient(
-      760px 360px at 20% -12%,
-      rgba(20, 184, 166, 0.14),
-      transparent 70%
-    );
   }
   .mk h1 {
     font-size: var(--fs-display-sm);
@@ -2278,26 +2200,10 @@
     margin: 0 0 16px;
   }
   .mk .hero h1 {
-    background-image: linear-gradient(
-      96deg,
-      #eef6f4 0%,
-      #6ee7d4 45%,
-      #eef6f4 64%,
-      #a7f3e6 100%
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--paper);
     padding-block: 0.06em;
   }
   [dir='rtl'] .mk .hero h1 {
-    background-image: linear-gradient(
-      264deg,
-      #eef6f4 0%,
-      #6ee7d4 45%,
-      #eef6f4 64%,
-      #a7f3e6 100%
-    );
     padding-block: 0.2em;
   }
   .mk .lead {
@@ -2312,7 +2218,7 @@
     align-items: center;
     gap: 9px;
     border: 1px solid var(--line2);
-    background: rgba(110, 231, 212, 0.05);
+    background: var(--surf);
     padding: 6px 14px;
     border-radius: 999px;
     font-family: var(--font-mono);
@@ -2329,7 +2235,6 @@
     height: 6px;
     border-radius: 99px;
     background: var(--teal);
-    box-shadow: 0 0 9px rgba(20, 184, 166, 0.95);
     flex: none;
   }
   .mk .crumb a {
@@ -2346,17 +2251,6 @@
   }
   .mk section h2 {
     position: relative;
-    padding-inline-start: 16px;
-  }
-  .mk section h2::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: 0;
-    top: 0.16em;
-    height: 0.8em;
-    width: 3px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, var(--teal-light), var(--teal-deep));
   }
   .mk .btn {
     display: inline-flex;
@@ -2378,21 +2272,26 @@
       background var(--dur-base);
   }
   .mk .btn:hover {
-    background: #1ed0bc;
+    background: var(--teal-deep);
     color: var(--on-teal);
+  }
+  .mk .btn:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
   }
   .mk .btn:active {
     transform: scale(0.97);
   }
   .mk .btn.o {
-    background: rgba(110, 231, 212, 0.04);
-    color: var(--teal-light);
-    border-color: var(--line2);
-    box-shadow: var(--key);
+    background: transparent;
+    color: var(--paper);
+    border-color: var(--line3);
+    box-shadow: none;
   }
   .mk .btn.o:hover {
-    color: #fff;
-    border-color: var(--teal);
+    background: var(--surf);
+    color: var(--paper);
+    border-color: var(--paper);
   }
   .mk .btn.g {
     background: var(--teal);
@@ -2434,16 +2333,20 @@
     min-width: 220px;
     padding: 26px 24px 28px;
   }
-  @media (min-width: 900px) {
-    .mk .step:nth-child(2) {
-      margin-block-start: 24px;
-    }
-    .mk .step:nth-child(3) {
-      margin-block-start: 48px;
-    }
-    .mk .step:nth-child(4) {
-      margin-block-start: 72px;
-    }
+  /* /how-we-verify: the four cards sit side by side at full width, and their copy runs from 4 to 24 lines, so top-aligned
+     they ended at four different heights (review of 3 Dec 2026, P6). They stretch to one height. The content HTML pins
+     align-items:flex-start inline (marketing.json, also on /contact), hence !important, scoped to this page alone. */
+  .mk-how-we-verify .steps {
+    align-items: stretch !important;
+  }
+  .mk .step :is(ul, ol) {
+    margin: 8px 0 0;
+    padding-inline-start: 18px;
+    list-style: disc;
+  }
+  .mk .step li {
+    margin-block: 4px;
+    line-height: 1.55;
   }
   .mk .step b {
     display: block;
@@ -2487,7 +2390,7 @@
   }
   .mk .chips a {
     display: inline-block;
-    background: rgba(110, 231, 212, 0.035);
+    background: var(--surf);
     border: 1px solid var(--line2);
     color: var(--paper);
     border-radius: 999px;
@@ -2498,19 +2401,15 @@
   }
   .mk .chips a:hover {
     border-color: var(--teal);
-    color: #fff;
+    color: var(--paper);
   }
   .mk .tldr {
-    background: linear-gradient(
-      180deg,
-      rgba(20, 184, 166, 0.1),
-      rgba(20, 184, 166, 0.03)
-    );
+    background: var(--surf);
     border: 1px solid var(--line2);
     border-radius: 14px;
     padding: 16px 18px;
     margin-block: 18px;
-    color: #dcefec;
+    color: var(--paper);
     font-size: 15px;
   }
   .mk .tldr a {
@@ -2538,12 +2437,8 @@
     border-radius: 18px;
     overflow: hidden;
     color: inherit;
-    box-shadow: var(--e2);
-    background: linear-gradient(
-      170deg,
-      rgba(21, 48, 63, 0.78),
-      rgba(10, 23, 32, 0.72)
-    );
+    box-shadow: var(--e1);
+    background: var(--surf);
     transition:
       transform var(--dur-slow) var(--e),
       border-color var(--dur-slow) var(--e),
@@ -2577,7 +2472,7 @@
     letter-spacing: var(--ls-wide);
     text-transform: uppercase;
     color: var(--teal-light);
-    background: rgba(20, 184, 166, 0.1);
+    background: var(--surf-hi);
     border: 1px solid var(--line2);
     padding: 4px 10px;
     border-radius: 999px;
@@ -2618,7 +2513,7 @@
   }
   .mk form :is(input, textarea, select):focus {
     border-color: var(--teal);
-    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
+    box-shadow: var(--ring);
     outline: none;
   }
 
@@ -2674,10 +2569,8 @@
   .mk-about .founder {
     position: relative;
     border: 1px solid var(--line);
-    box-shadow: var(--e2);
-    background:
-      linear-gradient(180deg, rgba(110, 231, 212, 0.045), transparent 40%),
-      linear-gradient(170deg, rgba(21, 48, 63, 0.78), rgba(10, 23, 32, 0.72));
+    box-shadow: var(--e1);
+    background: var(--surf);
   }
   .mk-about .flow {
     padding: 28px 26px;
@@ -2725,13 +2618,20 @@
   }
   @media (hover: hover) {
     .mk-about .acard:hover {
-      background: rgba(110, 231, 212, 0.025);
+      background: var(--surf);
     }
   }
   .mk-about .acard .ic {
     grid-row: span 2;
     font-size: 22px;
     margin: 0;
+    color: var(--paper);
+  }
+  /* lucide line icons (inline SVG in the CMS html) replaced the emoji, review 3 Dec 2026 */
+  .mk-about .acard .ic svg {
+    display: block;
+    width: 22px;
+    height: 22px;
   }
   .mk-about .acard h3 {
     font-size: 17px;
@@ -2783,11 +2683,7 @@
     border-radius: 18px;
     overflow: hidden;
     border: 1px solid var(--line);
-    background: radial-gradient(
-      130% 130% at 30% 12%,
-      #1a4058,
-      var(--navy-deep)
-    );
+    background: var(--surf-hi);
     display: grid;
     place-items: center;
   }
@@ -2808,7 +2704,6 @@
     font-weight: 700;
     font-size: 52px;
     color: var(--teal-light);
-    box-shadow: 0 0 55px rgba(20, 184, 166, 0.3);
   }
   .mk-about .fname {
     font-family: var(--font-head);
@@ -2845,7 +2740,7 @@
     border: 1px solid var(--line);
     border-radius: 100px;
     padding: 5px 12px;
-    background: rgba(110, 231, 212, 0.03);
+    background: var(--surf);
   }
   .mk-about .reveal {
     opacity: 1;
@@ -2893,7 +2788,7 @@
     margin: 0 auto 22px;
     padding: 6px 15px;
     border: 1px solid var(--line2);
-    background: rgba(110, 231, 212, 0.05);
+    background: var(--surf);
     border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 12px;
@@ -2923,12 +2818,12 @@
     font-size: 15px;
     font-family: inherit;
     outline: none;
-    background: rgba(5, 12, 18, 0.6);
-    box-shadow: inset 0 1px 3px rgba(2, 8, 13, 0.6);
+    background: var(--surf);
+    box-shadow: var(--e1);
   }
   .mk-faq .search input:focus {
     border-color: var(--teal);
-    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
+    box-shadow: var(--ring);
   }
   .mk-faq .search svg {
     position: absolute;
@@ -2952,21 +2847,10 @@
     letter-spacing: var(--ls-caps);
     color: var(--teal-light);
     margin: 0 0 12px;
-    padding-inline-start: 14px;
   }
   html[lang='ar'] .mk-faq .sec h2 {
     font-size: 14px;
     font-weight: 600;
-  }
-  .mk-faq .sec h2::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: 0;
-    top: 0.1em;
-    height: 1em;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--teal);
   }
   /* Each section's questions are a ledger (§1): ruled rows, no boxes; the open one is lit. */
   .mk-faq .sec h2 + details.qa,
@@ -2979,11 +2863,11 @@
   }
   @media (hover: hover) {
     .mk-faq details.qa:hover {
-      background: rgba(110, 231, 212, 0.025);
+      background: var(--surf);
     }
   }
   .mk-faq details.qa[open] {
-    background: rgba(110, 231, 212, 0.035);
+    background: var(--surf);
   }
   .mk-faq details.qa summary {
     cursor: pointer;
@@ -3101,6 +2985,9 @@
   html[lang='ar'] h2[class*='text-[clamp(30px'] {
     font-size: var(--fs-display-sm);
   }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
   html[lang='ar'] .font-mono.uppercase {
     font-weight: 600;
     font-size: 13px;
@@ -3122,78 +3009,89 @@
    ══════════════════════════════════════════════════════════════════════ */
 }
 @layer base{
+  /* Paper is the ground (founder, 3 Dec 2026). Ink is the text and the one accent; status colours
+     (ok, warn, info, danger) are the only hues. The dark set is the customer's own choice, below. */
   :root{
-    --background:205 52% 8%; --foreground:165 31% 95%;
-    --card:206 53% 13%; --card-foreground:165 31% 95%;
-    --popover:206 54% 10%; --popover-foreground:165 31% 95%;
-    --primary:173 80% 40%; --primary-foreground:172 83% 7%;
-    --secondary:202 48% 17%; --secondary-foreground:165 31% 95%;
-    --muted-foreground:186 13% 69%;
-    --accent:43 69% 64%; --accent-foreground:205 52% 8%;
-    --destructive:7 81% 65%; --destructive-foreground:205 52% 8%;
-    --border:205 39% 20%; --input:201 37% 23%; --ring:172 66% 50%;
+    --background:210 20% 96%; --foreground:213 27% 9%;
+    --card:0 0% 100%; --card-foreground:213 27% 9%;
+    --popover:0 0% 100%; --popover-foreground:213 27% 9%;
+    --primary:213 27% 9%; --primary-foreground:210 20% 96%;
+    --secondary:210 18% 92%; --secondary-foreground:213 27% 9%;
+    --muted-foreground:215 14% 34%;
+    --accent:213 27% 9%; --accent-foreground:210 20% 96%;
+    --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
+    --border:210 14% 86%; --input:210 14% 76%; --ring:213 27% 9%;
     --radius:0.75rem;
-    --chart-1:173 80% 40%; --chart-2:171 72% 67%; --chart-3:174 84% 28%; --chart-4:198 16% 57%; --chart-5:43 69% 64%;
+    --chart-1:213 27% 12%; --chart-2:213 14% 36%; --chart-3:213 11% 52%; --chart-4:213 10% 68%; --chart-5:213 12% 80%;
   }
 }
+
 /* The rest of the portal block joins the site's CSS in the utilities layer. Left unlayered it beats
    every layered rule, so `.osx *` would erase focus:/hover: border utilities inside the portal. */
 @layer utilities {
 .osx{
-  --background:205 52% 8%; --foreground:165 31% 95%;
-  --card:206 53% 13%; --card-foreground:165 31% 95%;
-  --popover:206 54% 10%; --popover-foreground:165 31% 95%;
-  --primary:173 80% 40%; --primary-foreground:172 83% 7%;
-  --secondary:202 48% 17%; --secondary-foreground:165 31% 95%;
-  --muted-foreground:186 13% 69%;
-  --accent:43 69% 64%; --accent-foreground:205 52% 8%;
-  --destructive:7 81% 65%; --destructive-foreground:205 52% 8%;
-  --border:205 39% 20%; --input:201 37% 23%; --ring:172 66% 50%;
+  --background:210 20% 96%; --foreground:213 27% 9%;
+  --card:0 0% 100%; --card-foreground:213 27% 9%;
+  --popover:0 0% 100%; --popover-foreground:213 27% 9%;
+  --primary:213 27% 9%; --primary-foreground:210 20% 96%;
+  --secondary:210 18% 92%; --secondary-foreground:213 27% 9%;
+  --muted-foreground:215 14% 34%;
+  --accent:213 27% 9%; --accent-foreground:210 20% 96%;
+  --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
+  --border:210 14% 86%; --input:210 14% 76%; --ring:213 27% 9%;
+  --ok:152 56% 28%; --ok-fg:152 60% 22%; --warn:38 79% 32%; --warn-fg:38 77% 25%;
+  --info:208 69% 38%; --info-fg:208 71% 31%; --danger:6 63% 45%; --danger-fg:6 65% 38%;
+  --chart-1:213 27% 12%; --chart-2:213 14% 36%; --chart-3:213 11% 52%; --chart-4:213 10% 68%; --chart-5:213 12% 80%;
   --radius:0.75rem;
+  color-scheme:light;
   background:hsl(var(--background));color:hsl(var(--foreground))}
 .osx *{border-color:hsl(var(--border))}
 /* The loading ring keeps its own colours inside the portal (12 Nov 2026, customer_support; review of the registration form,
    finding 1): the rule above painted all four sides of .qd-spin the border colour, so it turned with no gap and could not be seen. */
 .osx .qd-spin{border-color:currentColor;border-inline-end-color:transparent}
 .osx ::-webkit-scrollbar{width:10px;height:10px}
-.osx ::-webkit-scrollbar-thumb{background:rgba(110,231,212,.14);border-radius:8px}
-.osx ::selection{background:hsl(173 80% 33% / .22);color:inherit}
-.osx :is(.rounded-lg.border,.rounded-xl.border){box-shadow:var(--e1)}
-/* The light branch: a customer's per-device choice on the portal root. */
-.osx[data-theme="light"]{
-  color-scheme:light;
-  --background:180 16% 96%; --foreground:205 52% 8%;
-  --card:0 0% 100%; --card-foreground:205 52% 8%;
-  --popover:0 0% 100%; --popover-foreground:205 52% 8%;
-  --primary:174 83% 26%; --primary-foreground:0 0% 100%;
-  --secondary:180 17% 92%; --secondary-foreground:205 52% 8%;
-  --muted-foreground:196 15% 34%;
-  --accent:41 75% 31%; --accent-foreground:0 0% 100%;
-  --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
-  --border:186 14% 85%; --input:189 13% 79%; --ring:174 83% 26%;
-  --ok:174 83% 26%; --ok-fg:174 84% 20%; --warn:39 79% 34%; --warn-fg:38 77% 27%;
-  --info:205 69% 39%; --info-fg:205 71% 32%; --danger:6 63% 45%; --danger-fg:6 65% 38%;
-  --key:inset 0 1px 0 rgba(255,255,255,.9);
-  --e1:0 1px 2px rgba(10,23,32,.06),0 4px 12px -6px rgba(10,23,32,.18);
-  --e2:0 1px 0 rgba(10,23,32,.05),0 14px 32px -22px rgba(10,23,32,.4);
-  --e3:0 1px 0 rgba(10,23,32,.05),0 24px 48px -28px rgba(10,23,32,.45)}
-.osx[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(10,23,32,.22)}
-.osx[data-theme="light"] .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:var(--e2);backdrop-filter:none}
-.osx[data-theme="light"] .qd-panel::before{display:none}
+.osx ::-webkit-scrollbar-thumb{background:rgba(16,21,28,.22);border-radius:8px}
+.osx ::selection{background:rgba(16,21,28,.16);color:inherit}
+.osx :is(.rounded-lg.border,.rounded-xl.border){box-shadow:none}
+/* The dark branch: a customer's per-device choice on the portal root (paper is the default). */
+.osx[data-theme="dark"]{
+  color-scheme:dark;
+  --background:213 27% 9%; --foreground:210 22% 96%;
+  --card:216 25% 12%; --card-foreground:210 22% 96%;
+  --popover:215 27% 10%; --popover-foreground:210 22% 96%;
+  --primary:210 22% 96%; --primary-foreground:213 27% 9%;
+  --secondary:215 23% 14%; --secondary-foreground:210 22% 96%;
+  --muted-foreground:213 10% 70%;
+  --accent:210 22% 96%; --accent-foreground:213 27% 9%;
+  --destructive:7 81% 65%; --destructive-foreground:213 27% 9%;
+  --border:215 21% 19%; --input:215 20% 22%; --ring:210 22% 96%;
+  --ok:152 50% 52%; --ok-fg:152 60% 70%; --warn:40 80% 60%; --warn-fg:40 85% 72%;
+  --info:208 75% 65%; --info-fg:208 80% 76%; --danger:7 81% 65%; --danger-fg:7 85% 75%;
+  --chart-1:210 22% 96%; --chart-2:213 14% 70%; --chart-3:213 11% 52%; --chart-4:213 10% 38%; --chart-5:213 12% 28%;
+  /* The body is .qd-light, whose unlayered .qd-panel rule paints var(--surf); without these the dark
+     choice showed white cards under near-white text (measured 3 Dec 2026, /me dark opt-in). */
+  --surf:#171d26; --surf-hi:#212936; --paper:#f4f6f8; --muted:#aab2bc; --faint:#8791a0;
+  --line:rgba(244,246,248,.1); --line2:rgba(244,246,248,.2); --line3:rgba(244,246,248,.34); --redact:#262e3a;
+  --key:inset 0 1px 0 rgba(244,246,248,.12);
+  --e1:var(--key),0 1px 2px rgba(2,8,13,.5),0 4px 12px -6px rgba(2,8,13,.7);
+  --e2:var(--key),0 18px 40px -22px rgba(2,8,13,.9);
+  --e3:var(--key),0 18px 40px -22px rgba(2,8,13,.9)}
+.osx[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(244,246,248,.14)}
+.osx[data-theme="dark"] ::selection{background:rgba(244,246,248,.22)}
+/* Panels are paper cards on the default ground: a hairline and a surface step, no shadow (3 Dec 2026). */
+.osx .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:none;backdrop-filter:none}
+.osx .qd-panel::before{display:none}
 /* Panels written for the dark ground use text-white for headings; on a white card that is invisible.
-   Inside a panel it follows the foreground — except in a dialog, which keeps its own dark overlay. */
-.osx[data-theme="light"] .qd-panel .text-white:not([role="dialog"] *){color:hsl(var(--foreground))}
+   Inside a panel it follows the foreground — except in a dialog, which keeps its own overlay. */
+.osx .qd-panel .text-white:not([role="dialog"] *){color:hsl(var(--foreground))}
+.osx[data-theme="dark"] .qd-panel{background:hsl(var(--card));box-shadow:none}
 .qd-section + .qd-section{margin-top:26px}
-.qd-topbar{box-shadow:0 1px 0 var(--line),0 18px 40px -34px rgba(2,8,13,.9)}
-.qd-brandbadge{background:linear-gradient(168deg,rgba(20,184,166,.22),rgba(20,184,166,.05));border:1px solid var(--line2);
-  box-shadow:inset 0 1px 0 rgba(110,231,212,.28),0 18px 34px -18px rgba(20,184,166,.7)}
-.qd-login::after{content:'';position:absolute;inset:9px;pointer-events:none;opacity:.5;
-  background:
-   linear-gradient(#6ee7d4,#6ee7d4) 0 0/13px 1px,linear-gradient(#6ee7d4,#6ee7d4) 0 0/1px 13px,
-   linear-gradient(#6ee7d4,#6ee7d4) 100% 0/13px 1px,linear-gradient(#6ee7d4,#6ee7d4) 100% 0/1px 13px,
-   linear-gradient(#6ee7d4,#6ee7d4) 0 100%/13px 1px,linear-gradient(#6ee7d4,#6ee7d4) 0 100%/1px 13px,
-   linear-gradient(#6ee7d4,#6ee7d4) 100% 100%/13px 1px,linear-gradient(#6ee7d4,#6ee7d4) 100% 100%/1px 13px;
-  background-repeat:no-repeat}
+/* Paper (3 Dec 2026): the portal's top bar is a hairline, no cast shadow. The brand badge and the sign-in card's corner
+   brackets were removed with the classes that used them (supplier/core/Login.tsx). */
+.qd-topbar{box-shadow:none}
+/* Supplier portal (round-4 review, R1): while a sticky bottom bar (services Confirm, screen 1, question cards) is on the page, every
+   focus move and scrollIntoView stops above it: its measured height (--qd-sup-bar-h, supplier/stickyBar.ts) + safe area + 12 px. */
+html:has([data-qd-sticky-bar]){scroll-padding-bottom:calc(var(--qd-sup-bar-h,10rem) + env(safe-area-inset-bottom,0px) + 12px)}
 
 /* ══════════════════════════════════════════════════════════════════════
    12 · REDUCED MOTION — the one net under everything (the 3D scenes also stop their loop).
@@ -3222,4 +3120,163 @@
   .mk .chips a { display: inline-flex; align-items: center; min-height: 44px; }
   .mk :is(p, li) a:not(.btn) { position: relative; }
   .mk :is(p, li) a:not(.btn)::after { content: ''; position: absolute; inset-inline: -2px; inset-block: -12px; }
+}
+
+/* ══ Paper ground (founder, 3 Dec 2026: the site was one long dark tunnel) ══════════════════════
+   The brand has two colours and the marketing pages now use both: paper is the main ground and ink
+   is kept for the product moments. `.qd-light` re-points the same tokens every component already
+   reads, so a section changes ground by one class and no component needs a second set of styles.
+   Inside this scope "paper" is the text colour (ink) and "navy" is the ground (paper): the token
+   names describe roles (text, ground), not hues. `.qd-ink` puts a product section back on ink. */
+.qd-light {
+  --navy: #f4f6f8;
+  --navy-deep: #f4f6f8;
+  --navy-hi: #e6eaee;
+  --bg: #f4f6f8;
+  --bg-deep: #f4f6f8;
+  --surf: #ffffff;
+  --surf-hi: #eef1f4;
+  --teal: #10151c;
+  --teal-light: #10151c;
+  --teal-deep: #2a323d;
+  --gold: #10151c;
+  --gold-light: #10151c;
+  --gold-deep: #4a5563;
+  --paper: #10151c;
+  --muted: #4a5563;
+  --faint: #5f6b7a;
+  --on-teal: #f4f6f8;
+  --line: rgba(16, 21, 28, 0.1);
+  --line2: rgba(16, 21, 28, 0.18);
+  --line3: rgba(16, 21, 28, 0.34);
+  --redact: #d5dae0;
+  --key: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --e1: 0 1px 2px rgba(16, 21, 28, 0.06);
+  --e2: 0 1px 2px rgba(16, 21, 28, 0.06), 0 12px 32px -18px rgba(16, 21, 28, 0.22);
+  --e3: 0 1px 2px rgba(16, 21, 28, 0.06), 0 24px 60px -30px rgba(16, 21, 28, 0.3);
+  --lift: 0 24px 60px -36px rgba(16, 21, 28, 0.3);
+  --glow-teal: 0 1px 2px rgba(16, 21, 28, 0.12);
+  --glow-gold: 0 1px 2px rgba(16, 21, 28, 0.12);
+  --ok: 152 56% 28%;
+  --ok-fg: 152 60% 22%;
+  --warn: 38 79% 32%;
+  --warn-fg: 38 77% 25%;
+  --info: 208 69% 38%;
+  --info-fg: 208 71% 31%;
+  --danger: 6 63% 45%;
+  --danger-fg: 6 65% 38%;
+  --ring: 0 0 0 2px #f4f6f8, 0 0 0 4px #10151c;
+  background-color: var(--navy);
+  color: var(--paper);
+}
+.qd-ink {
+  --navy: #10151c;
+  --navy-deep: #0a0e13;
+  --navy-hi: #1c232d;
+  --bg: #10151c;
+  --bg-deep: #0a0e13;
+  --surf: #171d26;
+  --surf-hi: #212936;
+  --teal: #f4f6f8;
+  --teal-light: #ffffff;
+  --teal-deep: #c5ccd4;
+  --gold: #dfe4ea;
+  --gold-light: #f4f6f8;
+  --gold-deep: #aab2bc;
+  --paper: #f4f6f8;
+  --muted: #aab2bc;
+  --faint: #8791a0;
+  --on-teal: #10151c;
+  --line: rgba(244, 246, 248, 0.1);
+  --line2: rgba(244, 246, 248, 0.2);
+  --line3: rgba(244, 246, 248, 0.34);
+  --redact: #262e3a;
+  --key: inset 0 1px 0 rgba(244, 246, 248, 0.12);
+  --e1: var(--key), 0 1px 2px rgba(2, 8, 13, 0.5);
+  --e2: var(--key), 0 18px 40px -22px rgba(2, 8, 13, 0.9);
+  --e3: var(--key), 0 18px 40px -22px rgba(2, 8, 13, 0.9);
+  --lift: 0 40px 100px -55px rgba(0, 8, 14, 0.95);
+  --ok: 152 50% 52%;
+  --ok-fg: 152 60% 70%;
+  --warn: 40 80% 60%;
+  --warn-fg: 40 85% 72%;
+  --info: 208 75% 65%;
+  --info-fg: 208 80% 76%;
+  --danger: 7 81% 65%;
+  --danger-fg: 8 87% 79%;
+  --ring: 0 0 0 2px #10151c, 0 0 0 4px #ffffff;
+  background-color: var(--navy);
+  color: var(--paper);
+}
+
+/* Paper-ground versions of the shared surfaces. */
+.qd-light .text-white:not(.qd-ink *) {
+  color: var(--paper);
+}
+.qd-light .qd-panel:not(.qd-ink *) {
+  background: var(--surf);
+  box-shadow: var(--e1);
+}
+.qd-light .qd-panel:not(.qd-ink *)::before,
+.qd-light .grid-tech:not(.qd-ink *),
+.qd-light .halo:not(.qd-ink *) {
+  display: none;
+}
+.qd-light :is(.qd-env, .mk-about .flow, .mk-about .vision, .mk .step):not(.qd-ink *) {
+  border-radius: 12px;
+  background: var(--surf);
+  box-shadow: inset 0 0 0 1px var(--line);
+  clip-path: none;
+}
+.qd-light :is(.qd-env, .mk-about .flow, .mk-about .vision, .mk .step):not(.qd-ink *)::before {
+  display: none;
+}
+/* The withheld-name bar on paper: its hatching and edge were paper-on-paper (alpha .09 / .14 of #f4f6f8), so the
+   bar read as an empty input beside "CUSTOMER" (review, 3 Dec 2026). Ink hatching and a hairline edge make it a redaction. */
+.qd-light .qd-seal:not(.qd-ink *)::before {
+  background-image: repeating-linear-gradient(115deg, rgba(16, 21, 28, 0.16) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1px var(--line3);
+}
+/* THE SEAL CARRIES A LOCK (review 3 Dec 2026): a hatched grey bar alone read as a missing image. Every
+   .qd-seal bar (<Seal>, <SealedValue>) now draws the lucide "lock" glyph at its inline start, ink on the
+   paper bar, paper-grey on the ink bar; it slides off with the bar on reveal. Skeletons (.redact) are a
+   loading state, not a seal, and carry no lock. */
+.qd-seal {
+  --seal-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c5ccd4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+}
+.qd-light .qd-seal:not(.qd-ink *) {
+  --seal-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+}
+.qd-seal::before {
+  background-image: var(--seal-lock), repeating-linear-gradient(115deg, rgba(244, 246, 248, 0.09) 0 2px, transparent 2px 6px);
+  background-repeat: no-repeat, repeat;
+  background-size: auto min(11px, 78%), auto;
+  background-position: left 5px center, 0 0;
+}
+.qd-light .qd-seal:not(.qd-ink *)::before {
+  background-image: var(--seal-lock), repeating-linear-gradient(115deg, rgba(16, 21, 28, 0.16) 0 2px, transparent 2px 6px);
+}
+[dir='rtl'] .qd-seal::before {
+  background-position: right 5px center, 0 0;
+}
+.qd-sealed-value {
+  width: 9ch;
+  min-height: 0.9em;
+  vertical-align: middle;
+}
+/* A frame that holds real content (a table, a ticket) sits on paper; a product mock-up opts back
+   into ink by carrying .qd-ink itself or sitting inside it. */
+.qd-light .qd-frame:not(.qd-ink, .qd-ink *) {
+  background: var(--surf);
+  box-shadow: var(--e1);
+}
+.qd-light .qd-frame:not(.qd-ink, .qd-ink *)::before {
+  display: none;
+}
+.qd-light .qd-frame-bar:not(.qd-ink *) {
+  background: var(--surf-hi);
+}
+.qd-light .qd-frame-bar:not(.qd-ink *) i {
+  background: var(--line2);
+  box-shadow: none;
 }

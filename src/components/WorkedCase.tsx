@@ -23,7 +23,7 @@ export function WorkedCase() {
     <section className="container-x py-beat-s">
       {/* the quotes are the sealed documents; the case around them is ruled, not boxed */}
       <div className="relative border-t border-(--line2) pt-9">
-        <h2 className="font-head text-[26px] font-semibold tracking-[-0.03em] text-white">{t('caseTitle')}</h2>
+        <h2 className="font-head text-[26px] font-semibold tracking-[-0.03em] text-paper">{t('caseTitle')}</h2>
         <p className="mt-2 text-[14px] text-muted">{t('caseSub')}</p>
         <p className="mt-4 text-[14px] text-paper">
           {c.category}{c.emirate ? ` · ${c.emirate}` : ''} · {t('posted', { month: c.posted_month })}
@@ -35,9 +35,9 @@ export function WorkedCase() {
               <div className="flex items-center gap-2">
                 <span className="redact redact-sq h-5! w-5!" aria-hidden />
                 <span className="text-[13px] text-muted">{t('quote', { n: i + 1 })}</span>
-                {q.chosen && <span className="ms-auto rounded-full bg-gold/90 px-2 py-px text-[12px] font-semibold text-[#2A2000]">{t('chosen')}</span>}
+                {q.chosen && <span className="ms-auto rounded-full bg-teal px-2 py-px text-[12px] font-semibold text-on-teal">{t('chosen')}</span>}
               </div>
-              <div dir="ltr" className="mt-3 text-start font-mono text-[18px] font-semibold text-white rtl:text-end">
+              <div dir="ltr" className="mt-3 text-start font-mono text-[18px] font-semibold text-paper rtl:text-end">
                 {locale === 'ar' ? `${fmtNum(q.amount, locale)} درهم` : `AED ${fmtNum(q.amount, locale)}`}
               </div>
               <div className="mt-3"><QuoteBadges f={q} /></div>
