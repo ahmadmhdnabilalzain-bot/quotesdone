@@ -369,7 +369,8 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         {/* ── 07 CONTRAST ───────────────────────────────────────────────── */}
         <Section id="contrast" title="Contrast" kicker="WCAG AA over every text and ground pair">
           <Card>
-            <Table>
+            {/* tighter cells under sm: the four columns fit 390 px without a sideways scroll (review 3 Dec 2026) */}
+            <Table className="[&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3">
               <TableHeader><TableRow><TableHead>Pair</TableHead><TableHead>Sample</TableHead><TableHead className="text-end">Ratio</TableHead><TableHead className="text-end">AA</TableHead></TableRow></TableHeader>
               <TableBody>
                 {PAIRS.map((p) => {
