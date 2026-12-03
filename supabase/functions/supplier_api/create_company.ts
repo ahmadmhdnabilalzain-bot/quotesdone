@@ -69,13 +69,13 @@ export const VERIFY_EMAIL_FIRST = {
 // refusal then fell to REGISTER_FAILED, "Please try again", and every "Try again" met the same trigger: a loop with no way out.
 // He is told what is wrong and what to do instead. Prevented by: create_company.test.ts "a temporary inbox is told so".
 export const DISPOSABLE_EMAIL = {
-  error: 'This e-mail address is a temporary inbox, and a supplier account needs a permanent one. Please sign out and create your account with your company e-mail, or write to management@quotesdone.com.',
+  error: 'This e-mail address is a temporary inbox, and a supplier account needs a permanent one. Please sign out and create your account with your company e-mail, or write to info@quotesdone.com.',
   code: 'disposable_email',
 } as const;
 /** True when the database refused the write because the address is a temporary inbox (block_disposable_signup). */
 export const isDisposableRefusal = (e: PgError) => !!e && String(e.code ?? '') === '23514' && /temporary inboxes/i.test(`${e.message ?? ''} ${e.details ?? ''}`);
 export const REGISTER_FAILED = {
-  error: 'We could not register your company. Please try again, or write to management@quotesdone.com.',
+  error: 'We could not register your company. Please try again, or write to info@quotesdone.com.',
   code: 'register_failed',
 } as const;
 

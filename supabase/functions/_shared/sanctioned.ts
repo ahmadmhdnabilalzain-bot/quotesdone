@@ -20,7 +20,7 @@ type Admin = { from: (t: string) => any };
 export const SANCTIONED_REFUSAL = {
   error: 'This account is permanently closed and cannot be used.',
   code: 'account_sanctioned',
-  message: 'This account is permanently closed. If you believe this is an error, write to management@quotesdone.com.',
+  message: 'This account is permanently closed. If you believe this is an error, write to info@quotesdone.com.',
 };
 
 // A DIFFERENT SENTENCE FOR A DIFFERENT FACT (security review, 18 Sep 2026). The re-registration
@@ -31,7 +31,7 @@ export const SANCTIONED_REFUSAL = {
 export const SANCTIONED_REGISTRATION_REFUSAL = {
   error: 'We cannot create this account automatically.',
   code: 'registration_refused',
-  message: 'We could not complete this registration. Please write to management@quotesdone.com and we will finish it with you.',
+  message: 'We could not complete this registration. Please write to info@quotesdone.com and we will finish it with you.',
 };
 
 // FAIL CLOSED, LOUDLY (security review, 18 Sep 2026). PostgREST does not THROW on a failed query —

@@ -138,6 +138,9 @@ begin
   if (select value from public.app_secrets where key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 11' then
     raise exception 'GUARD: customer_terms_label is not the expected v11 label; nothing changed';
   end if;
+  if (select value from public.app_secrets where key = 'supplier_terms_label') is distinct from 'Supplier Agreement — Version 18' then
+    raise exception 'GUARD: supplier_terms_label is not the expected v18 label; nothing changed';
+  end if;
   if exists (select 1 from public.app_secrets where key = 'customer_terms_carries_from') then
     raise exception 'GUARD: customer_terms_carries_from already exists but the reissue is not applied; nothing changed';
   end if;
@@ -171,7 +174,7 @@ begin
   update public.app_secrets set value = 'Supplier Agreement — Version 19', updated_at = now() where key = 'supplier_terms_label';
 
   -- 4. Carry lists.
-  insert into public.app_secrets (key, value, updated_at) values ('supplier_terms_carries_from', 'v18', now())
+  insert into public.app_secrets (key, value, updated_at) values ('supplier_terms_carries_from', 'v17,v18', now())
     on conflict (key) do update set value = excluded.value, updated_at = now();
   insert into public.app_secrets (key, value, updated_at) values ('customer_terms_carries_from', 'v11', now())
     on conflict (key) do update set value = excluded.value, updated_at = now();
@@ -193,11 +196,12 @@ begin
   if position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
     raise exception 'PROBE FAILED: a reissued body still prints a phone number or the management address; the reissue is rolled back';
   end if;
-  if (select value from public.app_secrets where key = 'supplier_terms_carries_from') <> 'v18'
+  if (select value from public.app_secrets where key = 'supplier_terms_carries_from') <> 'v17,v18'
      or (select value from public.app_secrets where key = 'customer_terms_carries_from') <> 'v11' then
     raise exception 'PROBE FAILED: a carry list is wrong; the reissue is rolled back';
   end if;
 end
 $qd$;
 
-select 'PROBE OK' as verdict;
+select case when exists (select 1 from public.legal_documents where slug = 'customer-terms' and version = 'v12')
+  then 'ALREADY APPLIED: the 3 Dec 2026 reissue is in place; nothing changed' else 'PROBE OK' end as verdict;

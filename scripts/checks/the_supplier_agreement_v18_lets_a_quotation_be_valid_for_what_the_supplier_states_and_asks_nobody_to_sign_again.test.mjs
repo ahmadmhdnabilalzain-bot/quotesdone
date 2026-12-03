@@ -93,7 +93,7 @@ test('a supplier who accepted v17 is not asked to accept v18; the v17 text stays
   const src = /export function needsReaccept\(me\) \{([\s\S]*?)\n\}/.exec(agreement)?.[1];
   const needs = new Function('me', src);
   assert.equal(needs({ accepted_terms_at: 'x', accepted_terms_version: 'v17', terms_current: 'v18', terms_stands: true }), false, 'v17 stands under v18');
-  assert.match(agreement, /ARCHIVED_AGREEMENTS = \[[^\]]*'v17'[^\]]*\]/); // v17 is listed; v18 follows it (3 Dec 2026)
+  assert.match(agreement, /ARCHIVED_AGREEMENTS = \[[^\]]*'v17', 'v18'\]/); // anchored: the list ends with v17 and v18 (3 Dec 2026)
   assert.match(agreement, /\n  18: \{\n    en: \['A quotation is valid for the period you state in it/);
   // the server's answer: acceptanceStands over the current version and supplier_terms_carries_from (deno: _shared/supplier_terms.test.ts)
   assert.match(read('supabase/functions/_shared/supplier_terms.ts'), /supplier_terms_carries_from/);
