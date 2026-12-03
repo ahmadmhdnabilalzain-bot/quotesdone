@@ -114,14 +114,14 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </section>
 
         {/* ── 01 COLOUR ─────────────────────────────────────────────────── */}
-        <Section id="colour" n="01" title="Colour" kicker="Navy ground · one teal light · gold for the reveal">
+        <Section id="colour" n="01" title="Colour" kicker="Paper ground · ink text · ink for product moments">
           <div className="flex flex-col gap-10">
             {SWATCHES.map((g) => (
               <div key={g.group}>
                 <div className="font-mono text-label uppercase tracking-caps text-faint">{g.group}</div>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
                   {g.items.map((s) => {
-                    const onNavy = contrast(s.hex, '#10151c');
+                    const onNavy = contrast(s.hex, '#f4f6f8');
                     return (
                       <div key={s.token} className="qd-panel overflow-hidden">
                         <div className="h-24 border-b border-line" style={{ background: s.hex }} />
@@ -129,7 +129,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                           <span className="text-small font-medium text-paper">{s.name}</span>
                           <span className="font-mono text-label text-muted" dir="ltr">{s.hex} · {s.token}</span>
                           <span className="text-label text-faint">{s.role}</span>
-                          <span className="font-mono text-label text-faint" dir="ltr">{onNavy.toFixed(2)}:1 on navy</span>
+                          <span className="font-mono text-label text-faint" dir="ltr">{onNavy.toFixed(2)}:1 on paper</span>
                         </div>
                       </div>
                     );
