@@ -31,7 +31,7 @@ Deno.test('a supplier certificate prints the version, hash and user agent the ac
   const row = { accepted_terms_version: 'v12', accepted_terms_sha256: 'aa'.repeat(32), accepted_terms_user_agent: 'Mozilla/5.0 ZZ' };
   const ev = supplierEvidence(row, 'Supplier Agreement — Version 99', 'ff'.repeat(32));
   assertEquals(ev, { terms_label: 'Supplier Agreement — Version 12', hash: 'aa'.repeat(32), ua: 'Mozilla/5.0 ZZ' });
-  const c = certificate({ ...fields, terms_label: ev.terms_label, ua: ev.ua }, 'supplier', ev.hash, 'https://quotesdone.com/supplier-agreement', 'en');
+  const c = certificate({ ...fields, terms_label: ev.terms_label, ua: ev.ua }, 'supplier', ev.hash, 'https://quotesdone.ae/supplier-agreement', 'en');
   assertStringIncludes(c.body_html, 'Browser (user agent)</td><td>Mozilla/5.0 ZZ');
   assertStringIncludes(c.body_html, 'Supplier Agreement — Version 12');
   assertStringIncludes(c.body_html, 'aa'.repeat(32));
@@ -40,7 +40,7 @@ Deno.test('a supplier certificate prints the version, hash and user agent the ac
 
 Deno.test('an older acceptance without stored evidence falls back to the live label and hash; no UA reads Not recorded', () => {
   assertEquals(supplierEvidence({}, 'Supplier Agreement — Version 13', 'bb'), { terms_label: 'Supplier Agreement — Version 13', hash: 'bb', ua: '' });
-  const c = certificate({ ...fields, ua: '' }, 'supplier', 'bb', 'https://quotesdone.com/supplier-agreement', 'en');
+  const c = certificate({ ...fields, ua: '' }, 'supplier', 'bb', 'https://quotesdone.ae/supplier-agreement', 'en');
   assertStringIncludes(c.body_html, 'Browser (user agent)</td><td>Not recorded');
 });
 import { renderPdf } from '../pdf_native/render.ts';
@@ -62,19 +62,19 @@ Deno.test('no signatory entered: the contact is named; a customer has no signato
 
 Deno.test('an Arabic-registered account gets an Arabic certificate; everyone else English', () => {
   assertEquals(certLang(rec), 'ar'); assertEquals(certLang({ locale: 'en' }), 'en'); assertEquals(certLang({}), 'en');
-  const ar = certificate(fields, 'supplier', HASH, 'https://quotesdone.com/supplier-agreement', 'ar');
+  const ar = certificate(fields, 'supplier', HASH, 'https://quotesdone.ae/supplier-agreement', 'ar');
   assertEquals(ar.lang, 'ar');
   assertStringIncludes(ar.title, 'شهادة قبول');
   assertStringIncludes(ar.body_html, 'المفوّض بالتوقيع</td><td>ZZ DEMO Signatory');
   assertStringIncludes(ar.body_html, 'اتفاقية المورّد — الإصدار 12');
-  assertStringIncludes(ar.body_html, 'https://quotesdone.com/ar/supplier-agreement');
+  assertStringIncludes(ar.body_html, 'https://quotesdone.ae/ar/supplier-agreement');
   assertStringIncludes(ar.body_html, HASH);
-  const en = certificate(fields, 'supplier', HASH, 'https://quotesdone.com/supplier-agreement', 'en');
+  const en = certificate(fields, 'supplier', HASH, 'https://quotesdone.ae/supplier-agreement', 'en');
   assert(!/[؀-ۿ]/.test(en.body_html), 'the English certificate carries no Arabic');
 });
 
 Deno.test('the Arabic certificate renders through pdf_native with nothing dropped', async () => {
-  const c = certificate(fields, 'supplier', HASH, 'https://quotesdone.com/supplier-agreement', 'ar');
+  const c = certificate(fields, 'supplier', HASH, 'https://quotesdone.ae/supplier-agreement', 'ar');
   // The brand fonts are committed copies of storage brand/qd_*.ttf (IBM Plex Sans Arabic, Sora — both SIL
   // OFL 1.1). CI runs deno tests with no network (scripts/checks/run.mjs), and a fetch that fell back to
   // Helvetica made this check fail on PR #796 for the wrong reason. A missing fixture now fails the read
@@ -97,7 +97,7 @@ Deno.test('ruling 1672: the certificate names the company as its trade licence w
   const f = { ...fields, ...certFields(row, 'supplier'), ...supplierCompany(row) };
   const rows = identityRows(f, 'supplier', 'en');
   assertEquals(rows.slice(0, 4), [['Full name', 'ZZ DEMO Firstname'], ['Company', 'ZZ DEMO Licensed Real Estate L.L.C.'], ['Trade licence no.', 'ZZ-1672-001'], ['Authorised signatory', 'ZZ DEMO Firstname Lastname']]);
-  assertStringIncludes(certificate(f, 'supplier', 'aa'.repeat(32), 'https://quotesdone.com/supplier-agreement', 'en').body_html, '<td>Trade licence no.</td><td>ZZ-1672-001</td>');
+  assertStringIncludes(certificate(f, 'supplier', 'aa'.repeat(32), 'https://quotesdone.ae/supplier-agreement', 'en').body_html, '<td>Trade licence no.</td><td>ZZ-1672-001</td>');
 });
 
 Deno.test('ruling 1672: before the licence is read the company is said in words, never an empty cell, and no licence row is drawn', () => {

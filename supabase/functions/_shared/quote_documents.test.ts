@@ -222,7 +222,7 @@ async function linksIn(bytes: Uint8Array): Promise<string[]> {
   return out;
 }
 // The deep link format as a literal: src/lib/portalLink.test.mjs expects the same one.
-const deep = (c: CaseKey, lang: Lang, qid: string) => `https://quotesdone.com${lang === 'ar' ? '/ar' : ''}/me?request=${CASES[c].inq.id}&quote=${qid}`;
+const deep = (c: CaseKey, lang: Lang, qid: string) => `https://quotesdone.ae${lang === 'ar' ? '/ar' : ''}/me?request=${CASES[c].inq.id}&quote=${qid}`;
 // deno-lint-ignore no-explicit-any
 const blocksOf = (body: any, t: string) => (body.blocks as any[]).filter((b) => b.t === t);
 // deno-lint-ignore no-explicit-any
@@ -471,8 +471,8 @@ for (const c of ['hvac', 'fitout'] as const) {
 // the required-by date, the customer's four answers, EVERY BOQ line with its quantity and unit, and
 // the attached documents by name; it must mask the contact details the summary carries; in Arabic
 // every primary string is Arabic (file names and codes excepted); and it must render and load back.
-const SUPPLIER_PORTAL = 'https://quotesdone.com/portal';
-function inquiryBody(lang: Lang) { return F.reasoned((arTexts) => inquiryDocument({ inquiry: F.REQUEST, lang, portalUrl: lang === 'ar' ? 'https://quotesdone.com/ar/portal' : SUPPLIER_PORTAL, ...dates(lang) , arTexts })).body; }
+const SUPPLIER_PORTAL = 'https://quotesdone.ae/portal';
+function inquiryBody(lang: Lang) { return F.reasoned((arTexts) => inquiryDocument({ inquiry: F.REQUEST, lang, portalUrl: lang === 'ar' ? 'https://quotesdone.ae/ar/portal' : SUPPLIER_PORTAL, ...dates(lang) , arTexts })).body; }
 const strings = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
 Deno.test('inquiry document: job number, deadline, the four answers, every BOQ line and every attachment — both languages', () => {
   for (const lang of ['en', 'ar'] as Lang[]) {
@@ -503,7 +503,7 @@ Deno.test('inquiry document: job number, deadline, the four answers, every BOQ l
     assertStringIncludes(all, lang === 'ar' ? '24 شهرًا على الأقل' : '24 months minimum', 'the warranty the customer asked for, from the machine field');
     assertNoMachinery(body);
     // deno-lint-ignore no-explicit-any
-    assert((body.blocks as any[]).some((b) => b.t === 'link' && String(b.link).startsWith('https://quotesdone.com/')), 'the portal link');
+    assert((body.blocks as any[]).some((b) => b.t === 'link' && String(b.link).startsWith('https://quotesdone.ae/')), 'the portal link');
   }
 });
 Deno.test('inquiry document: the customer\'s contact details in the summary never reach the page', () => {
@@ -523,7 +523,7 @@ Deno.test('inquiry document: the Arabic page is Arabic (file names and codes exc
   assertEquals(labels, [], 'English in a fixed Arabic label');
   // No half-translated line: the customer's words are reasoned Arabic, and without that Arabic the page is held.
   assertEquals(strings(body.blocks).filter((s) => s.startsWith('النص الأصلي')), []);
-  const unreasoned = inquiryDocument({ inquiry: F.REQUEST, lang: 'ar', portalUrl: 'https://quotesdone.com/ar/portal', ...dates('ar') });
+  const unreasoned = inquiryDocument({ inquiry: F.REQUEST, lang: 'ar', portalUrl: 'https://quotesdone.ae/ar/portal', ...dates('ar') });
   assert(unreasoned.untranslated.some((t) => /90k/.test(t)), 'the budget "around 90k" is a line the page cannot print until it is reasoned');
 });
 Deno.test('inquiry document: a withheld BOQ and no attachments are said, not hidden', () => {
@@ -545,7 +545,7 @@ Deno.test('inquiry document renders to a PDF that loads back, both languages', a
     if (!out) continue;
     assert(strings(out.meta).length >= 0);
     const links = await linksIn(out.bytes);
-    assert(links.some((u) => u.startsWith('https://quotesdone.com/')), 'the portal link is written into the file: ' + JSON.stringify(links));
+    assert(links.some((u) => u.startsWith('https://quotesdone.ae/')), 'the portal link is written into the file: ' + JSON.stringify(links));
   }
 });
 

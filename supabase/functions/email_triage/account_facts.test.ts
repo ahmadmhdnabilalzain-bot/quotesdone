@@ -56,7 +56,7 @@ Deno.test('an invited supplier that has not registered is never told it is regis
   const t = await mailFacts(db, 'sales@example.invalid', 'supplier', { sender_authenticated: true });
   assert(!/REGISTERED SUPPLIER/.test(t), t);
   assert(t.includes('HAVE NOT REGISTERED YET'));
-  assert(t.includes('https://quotesdone.com/portal?t=' + TOKEN));
+  assert(t.includes('https://quotesdone.ae/portal?t=' + TOKEN));
   assert(t.includes('ZZ DEMO Glass LLC'));
   assertEquals(db.matchReads(), 0);   // no jobs are read for a company that has no account
 });
@@ -87,14 +87,14 @@ Deno.test('known-bad control: the facts of #1699 are caught', () => {
 });
 Deno.test('an unregistered lead with no claim token still gets the portal, never a broken link', async () => {
   const t = await mailFacts(leadDb({ id: 6, company_name: 'X', claimed: false, claim_token: null }), 'a@example.invalid', 'supplier', { sender_authenticated: true });
-  assert(t.includes('https://quotesdone.com/portal ') && !t.includes('?t='));
+  assert(t.includes('https://quotesdone.ae/portal ') && !t.includes('?t='));
 });
 Deno.test('a supplier that claimed its listing is still answered as registered', async () => {
   const t = await mailFacts(leadDb({ id: 7, company_name: 'ZZ DEMO Steel', claimed: true, claim_token: TOKEN }), 'a@example.invalid', 'supplier', { sender_authenticated: true });
   assert(t.startsWith('THE SENDER IS A REGISTERED SUPPLIER') && !t.includes(TOKEN));
 });
 Deno.test('an unverified lead is told both routes and gets no personal link', () => {
-  assert(SUPPLIER_SIGN_IN_FACT.includes('quotesdone.com/portal') && /Create account/.test(SUPPLIER_SIGN_IN_FACT) && !SUPPLIER_SIGN_IN_FACT.includes('?t='));
+  assert(SUPPLIER_SIGN_IN_FACT.includes('quotesdone.ae/portal') && /Create account/.test(SUPPLIER_SIGN_IN_FACT) && !SUPPLIER_SIGN_IN_FACT.includes('?t='));
 });
 
 // PREVENTED BY (16 Nov 2026, customer_support; founder ledgers 1711-1713, who-knows-what audit item 6): a registered supplier

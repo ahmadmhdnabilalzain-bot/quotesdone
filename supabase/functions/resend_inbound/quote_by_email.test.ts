@@ -105,7 +105,7 @@ Deno.test('an e-mailed quotation is placed for the supplier to confirm, with the
   assertMatch(r.body, /It has NOT been sent to the customer yet\. Please open the request in the supplier portal and check the figures we read; the same questions are waiting for your answer in the quotation thread there/);
   assertMatch(r.body, /Your Submit sends it/);
   assert(!/It has been sent to the customer/.test(r.body), 'never "sent to the customer" (main\'s words when submit_quote accepted it)');
-  assertMatch(r.body, /quotesdone\.com\/portal/);
+  assertMatch(r.body, /quotesdone\.ae\/portal/);
 });
 
 // main: NOT a quotation either: main's code reader did not price the audit's wording (nor four others, measured 12 Nov). The
@@ -237,7 +237,7 @@ Deno.test('every reply is English and names what happened', () => {
     { kind: 'to_confirm' as const, request: A, file: 'q.pdf', extra: [], result: { ok: true as const, stage: 'review' as const, inquiry_id: A.id, state: 'reviewing', amount: 12000, lines: 2, options: 2, warnings: ['We read 2 options.'] } }]) {
     const r = replyFor(LEAD, o);
     assert(!/[؀-ۿ]/.test(r.subject + r.body), 'suppliers are written in English only');
-    assertMatch(r.body, /quotesdone\.com\/portal/);
+    assertMatch(r.body, /quotesdone\.ae\/portal/);
     assert(!/It has been sent to the customer/.test(r.subject + r.body), 'no reply says a quotation went to the customer');
   }
 });

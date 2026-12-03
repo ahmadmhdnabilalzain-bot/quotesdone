@@ -7,7 +7,7 @@ import { tmpl } from './render.ts';
 import { arabicFrame } from './arabic_frame.ts';
 import { plainTextPart } from './supplier_mail.ts';
 
-const HOSTS = ['quotesdone.com', 'htdblwldjkcgjvmqkbeh.supabase.co'];
+const HOSTS = ['quotesdone.ae', 'quotesdone.com', 'htdblwldjkcgjvmqkbeh.supabase.co'];
 const LINK = 'https://quotesdone.com/en/portal?t=00000000-0000-0000-0000-000000000000';
 const UNSUB = 'https://quotesdone.com/u/unsubscribe?e=zz-demo%40example.invalid&t=abc';
 const PROJECT = 'https://htdblwldjkcgjvmqkbeh.supabase.co';

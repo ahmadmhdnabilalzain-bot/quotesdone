@@ -54,7 +54,7 @@ Deno.test('under a model outage a re-price is told, filed once for a replay, and
   assertEquals(hold.length, 1);
   assertEquals([hold[0].args.p_surface, hold[0].args.p_dedupe_key], [REPRICE_SURFACE, 'wa_reprice:SMzzreprice01']);
   assertEquals(rows.length, 1);
-  assertMatch(String(rows[0].reply), /nothing has changed/); assertMatch(String(rows[0].reply), /quotesdone\.com\/portal/);
+  assertMatch(String(rows[0].reply), /nothing has changed/); assertMatch(String(rows[0].reply), /quotesdone\.ae\/portal/);
   assertEquals((rows[0].meta as Record<string, unknown>).route, 'supplier_directive_outage');
   assertEquals((runs[0] as { s: string }).s, 'error');
 });

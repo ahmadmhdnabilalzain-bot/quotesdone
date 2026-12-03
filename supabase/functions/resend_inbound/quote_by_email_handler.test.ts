@@ -109,7 +109,7 @@ Deno.test({ name: 'an e-mailed quotation from a verified supplier reaches his re
   const d = deliveries();
   assertEquals(d.map((r: { type: string }) => r.type), ['quote_by_email']);
   assertEquals([d[0].to_email, d[0].to_role, d[0].inquiry_id, d[0].lang], [LEAD.claimed_by, 'supplier', REQ.id, 'en']);
-  assertMatch(d[0].body, /RFQ-164810/); assertMatch(d[0].body, /we read AED 8,000\. Is that right\?/); assertMatch(d[0].body, /quotesdone\.com\/portal/);
+  assertMatch(d[0].body, /RFQ-164810/); assertMatch(d[0].body, /we read AED 8,000\. Is that right\?/); assertMatch(d[0].body, /quotesdone\.ae\/portal/);
   assertMatch(d[0].body, /It has NOT been sent to the customer yet/);
   assert(!/add them to your profile/.test(d[0].body));
   assertEquals(calls.filter((c) => /\/storage\/v1\/object\/supplier-docs\//.test(c.url)).length, 0, 'not stored as a profile document');

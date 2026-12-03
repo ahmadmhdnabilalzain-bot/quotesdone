@@ -18,8 +18,8 @@ Deno.test('the lane follows the reasoned intent; a person needed always takes th
 });
 
 Deno.test('the must-carry: the request chat link for a new job, the database answer\'s references for a status', () => {
-  assertEquals(laneMust('app', '', 'en'), ['https://quotesdone.com/me?new=1']);
-  assertEquals(laneMust('app', '', 'ar'), ['https://quotesdone.com/ar/me?new=1']);
+  assertEquals(laneMust('app', '', 'en'), ['https://quotesdone.ae/me?new=1']);
+  assertEquals(laneMust('app', '', 'ar'), ['https://quotesdone.ae/ar/me?new=1']);
   assertEquals(laneMust('status', 'Request #1043 has 2 quotes; Job 2210 is awarded. #1043 again.', 'en'), ['#1043', 'Job 2210']);
   assertEquals(laneMust('status', 'You have 3 quote(s) with us.', 'en'), [], 'a count is not a reference');
   assertEquals(laneMust('conversation', '#1043', 'en'), []);

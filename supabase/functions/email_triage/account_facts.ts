@@ -135,7 +135,7 @@ export function unregisteredSupplierFacts(company: string, link: string, terms =
 export function claimLinkOf(facts: string): string | null {
   const i = facts.indexOf(LINK_LEAD);
   if (i < 0) return null;
-  const m = /^(https:\/\/quotesdone\.com\/portal\S*)/.exec(facts.slice(i + LINK_LEAD.length));
+  const m = /^(https:\/\/quotesdone\.(?:ae|com)\/portal\S*)/.exec(facts.slice(i + LINK_LEAD.length));
   return m ? m[1] : null;
 }
 // THE NEXT STEP IS CODE'S TOO (17 Nov 2026, sales_engineer; Shine Carpets, notification 149799): the link was appended under a bare

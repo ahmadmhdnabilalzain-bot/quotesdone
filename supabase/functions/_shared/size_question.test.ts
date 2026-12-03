@@ -15,7 +15,7 @@ Deno.test('777: the statement carries no count, in both languages, and ends with
     const t = capabilityStatement(lang);
     assert(!/\d/.test(t.replace(/https?:\/\/\S+/g, '')), lang + ': a digit outside the link');
     assert(!/perfect|hundreds|thousands|largest|leading|مئات|آلاف|الأكبر|الرائد/i.test(t), lang + ': an unmeasured claim');
-    assert(t.endsWith(lang === 'ar' ? 'https://quotesdone.com/ar/me?new=1' : 'https://quotesdone.com/me?new=1'), lang);
+    assert(t.endsWith(lang === 'ar' ? 'https://quotesdone.ae/ar/me?new=1' : 'https://quotesdone.ae/me?new=1'), lang);
   }
 });
 
