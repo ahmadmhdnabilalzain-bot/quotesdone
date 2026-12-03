@@ -247,7 +247,9 @@ export function SupplierPortal() {
     // not loaded anywhere (public/fonts holds 11 woff2, none Inter; document.fonts showed 0 faces on
     // /supplier), so the portal rendered in the OS fallback and the Arabic portal lost Tajawal. It now
     // inherits the layout's var(--font-body) / var(--font-head), the same faces as the homepage.
-    <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className="osx min-h-screen bg-background text-foreground">
+    // The dark opt-in also takes .qd-ink (3 Dec 2026): the body is .qd-light, whose older tokens (--paper, --line, --teal) are
+    // ink-on-paper, so without it the Kicker and other legacy-token text drew ink on the dark ground.
+    <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className={theme === 'dark' ? 'osx qd-ink min-h-screen bg-background text-foreground' : 'osx min-h-screen bg-background text-foreground'}>
       <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-card border-b border-border">
         {/* whitespace-nowrap + the sub-label hidden below sm: at 375px "QuotesDone / SUPPLIER / PORTAL"
             wrapped to three lines beside the buttons (audit mobile screenshot). */}
