@@ -81,6 +81,7 @@ Signed-in screens cannot be reached without a live account. They were rendered w
 | Request detail with quote comparison | paper | word only | none | none | `docs/brand/review/2026-12-03/me/request-detail-compare-*` | render (fixture) |
 | Reveal payment dialog | paper | word only | none | none | `docs/brand/review/2026-12-03/me/reveal-dialog-*` | render (fixture) |
 | Revealed request with supplier contact | paper | word only | the supplier's own number after a paid reveal (see report) | none | `docs/brand/review/2026-12-03/me/request-revealed-contact-*` | render (fixture) |
+| Expired request opened ("Request again" is offered only on ended requests) | paper | word only | none | none | `docs/brand/review/2026-12-03/me/request-detail-expired-*` | render (fixture) |
 | New request composer | paper | word only | none | none | `docs/brand/review/2026-12-03/me/new-request-*` | render (fixture) |
 | Account settings | paper | word only | none | none | `docs/brand/review/2026-12-03/me/account-settings-*` | render (fixture) |
 | Assistant panel | paper | word only | none | none | `docs/brand/review/2026-12-03/me/assistant-*` | render (fixture) |
@@ -138,13 +139,23 @@ Same method as section 2 (fixture identity "Fixture Steel Trading LLC" at `examp
 - **Capture artefacts, with evidence:** the 15 px strip at the right edge at 1440 (the portal sets `scrollbar-gutter: stable`; headless Chromium reserves the gutter and draws no bar); the sidebar ending at viewport height in full-page shots (a sticky 100vh sidebar); the sticky action bar apparently leaving dead space under "Check and confirm" (it is sticky; a capture scrolled to the card foot shows no gap).
 - **Pre-existing on main, left alone:** "Request again" above the progress tracker; the assistant drawer has no scrim; "Report in English (PDF)" and the other-language document offers; masculine imperatives in a few Arabic buttons; the alert printing the raw category code and the English emirate (server).
 
+## 4c. Round 4 and known defects that are not in this PR
+
+- **Known pre-existing defect, needs an edge-function deploy (goes to the platform-fixes round, not here):** the server-written alert on the customer dashboard prints the raw category code and the English emirate inside the Arabic title (`customer_portal/index.ts` lines 82 to 86). The client prints `title` and `detail` exactly as served.
+- **"Request again"** is offered only for ended requests (`offersRepeat` in `requestStatus.ts`, with a test); the tracker now treats an expired request as closed. Both were the same on `main`; they are fixed here by the lead's request.
+- **Arabic chart month labels** were already Arabic in the production capture (`me/dashboard-ar-1440-full.png`); what changed is the tooltip (it printed the English month), the list separators, the month/count punctuation and the isolation of amounts.
+- **Supplier Services step:** the Confirm bar is sticky inside its card; the page now keeps the bar's measured height as scroll padding, so no keyboard focus can land under it and the last control sits 42 px above it at the end of the card (measured at 1440 and 390 px, 0 focus stops under the bar). Rows still pass under the bar while scrolling mid-card, which is how a sticky footer works; they fade into the card.
+- **/brand and /ar/brand** show the logo, the two colours with their neutrals and status colours (names and hex values), the typeface and six usage rules. The design-system specification blocks are deleted. `/ar/brand` shows the same English usage text (no new Arabic was written).
+- **Coverage map labels** on /supplier no longer overlap in either language (per-emirate offsets, flipped for Arabic).
+- **About page:** the two unevidenced founder figures are removed in both languages (owner's decision, ledger 176); no other page repeats them.
+
 ## 5. Totals
 
 - Page rows in section 1 (routes and Arabic variants, each rendered at 1440 and 390 px): **51**. Distinct route patterns in `src/app` that serve a page: 38 (`page.tsx` files, including the catch-all that renders the 404 page); all 38 were rendered.
-- Signed-in screens in sections 2 and 3: **34** (13 customer, 21 supplier).
+- Signed-in screens in sections 2 and 3: **35** (14 customer, 21 supplier).
 - Non-page routes and surfaces in section 4: **9 rows** (three are covered by PR #2102, not here).
-- Converted to paper: **all 51 rows in section 1 measured paper**, 0 not paper, 0 with horizontal scroll at 390 px. Signed-in screens: all 34 on paper except the one screen that shows the customer's own dark choice (the supplier portal has a single theme, paper).
-- Verified by render: **85** (section 1 in the real app, sections 2 and 3 from fixtures).
+- Converted to paper: **all 51 rows in section 1 measured paper**, 0 not paper, 0 with horizontal scroll at 390 px. Signed-in screens: all 35 on paper except the one screen that shows the customer's own dark choice (the supplier portal has a single theme, paper).
+- Verified by render: **86** (section 1 in the real app, sections 2 and 3 from fixtures).
 - Verified by code only: the error boundaries, the manifest and icons, the PDF renderer, the API and text routes, (section 4). E-mails, PDFs, the letterhead and the edge-function pages are on PR #2102.
 
 ## 6. Seen and deliberately not changed
