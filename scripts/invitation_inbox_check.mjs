@@ -117,7 +117,7 @@ async function render(c) {
   // A reply to the question must reach resend_inbound: every address on mail.quotesdone.com does; quotesdone.com
   // itself is a Microsoft 365 tenant no code reads (a_supplier_reply_reaches_a_mailbox_that_is_read.sql).
   copy.push({ rule: 'Reply-To is a mailbox resend_inbound reads (@mail.quotesdone.com)', ok: /@mail\.quotesdone\.com$/i.test(reply), detail: `Reply-To ${reply}` });
-  return { mail, lint: [...inboxLint(mail, ['quotesdone.com', `${REF}.supabase.co`]), ...copy] };
+  return { mail, lint: [...inboxLint(mail, ['quotesdone.com', 'quotesdone.ae', `${REF}.supabase.co`]), ...copy] };
 }
 
 async function main() {
