@@ -5,7 +5,7 @@ Branch `claude/all-pages-paper`. The two lists that record "a person has read th
 - `every_arabic_message_is_written_not_translated.test.mjs`, test "every customer- or supplier-facing Arabic line has been reviewed": 14 lines below.
 - `nothing_a_supplier_reads_can_be_arabic.test.mjs`, test for `RfqParts.tsx`: lines 153 and 166 below (the same two lines).
 
-Only **one wording change in customer-facing Arabic** and **two changes to supplier-facing Arabic** were made on purpose (rows 1, 9, 12). Every other line is flagged because the markup around identical Arabic changed (a colour token instead of a hard-coded colour, a removed emoji, a class); the Arabic text on those lines is the same as on `claude/home-redesign`. The English renderings are mine; the owner reads the Arabic.
+Wording was changed on purpose in three rows (1, 11 and 14), and one glyph was removed in row 7. Every other line is flagged because the markup around identical Arabic changed (a colour token instead of a hard-coded colour, a removed emoji, a class); the Arabic text on those lines is the same as on `claude/home-redesign`. The English renderings are mine; the owner reads the Arabic.
 
 Why the markup could not be moved off these lines: in every case the class or colour sits on the same line as the text, so changing it changes the line. Once the owner says yes, the lists are re-recorded with `node scripts/checks/every_arabic_message_is_written_not_translated.test.mjs --write` and the gated check's own `--write`.
 

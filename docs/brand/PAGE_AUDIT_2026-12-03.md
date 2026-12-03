@@ -2,11 +2,13 @@
 
 Order of the owner, 3 Dec 2026: every page, the customer portal and the supplier portal included, carries the new theme and the new logo. Nothing is merged until it is proved page by page. Brand: ink `#10151c`, paper `#f4f6f8`, Montserrat, logo is the word "QuotesDone" only (`src/components/Wordmark.tsx`), no phone number shown, public address info@quotesdone.com.
 
-**What was measured.** A Playwright run (Chromium, `next dev` on port 4700, English and Arabic) opened every route in the first table at 1440 px and at 390 px and recorded, for each: the HTTP status, the computed background colour of `<body>`, `scrollWidth - innerWidth` at 390 px, and whether a country-code prefix, `tel:`, `wa.me` or the hotline number appears in the rendered page. The screenshots were then looked at, not just counted. "Old colours" means a case-insensitive search of `src`, `public`, `messages` and `supabase/functions` for `#0C2330 #14B8A6 #E3C065 #EAF4F2` and near variants, and for teal HSL tokens. Contrast was reasoned from the token values (muted `#4a5563` on paper about 7:1, faint `#5f6b7a` about 5:1, status text 5.1 to 5.8:1 on paper, see `scripts/brand_contrast.mjs`: 18 of 18 pairs pass); it was not measured with a contrast tool in the browser. Keyboard focus was kept on the shared ring token and not walked by hand.
+**What was measured.** Captures are from a production build (`next build`, then `next start` on port 4701), not `next dev`, so no dev badge and no dev-only warnings. Playwright, Chromium, one device scale (1) for every set, reduced motion on, each page scrolled through once so lazy scenes mount, then a **full-page** screenshot at 1440 px and at 390 px. The stored cookie choice is set so the fixed notice does not cut across a full-page capture; viewport shots with the notice in place are kept for a few routes (files ending `-notice`). For each route the run recorded the HTTP status, the computed background colour of `<body>`, `scrollWidth - innerWidth` at 390 px, and whether a country-code number, a `tel:` link other than the Ministry hotline, or a `wa.me` link appears in the rendered page. The screenshots were then looked at, not just counted. "Old colours" means a case-insensitive search of `src`, `public` and `messages` for `#0C2330 #14B8A6 #E3C065 #EAF4F2` and near variants, and for teal HSL tokens. Contrast was reasoned from the token values (muted `#4a5563` on paper about 7:1, faint `#5f6b7a` about 5:1, status text 5.1 to 5.8:1 on paper; `scripts/brand_contrast.mjs`: 18 of 18 pairs pass); it was not measured with a contrast tool in the browser. Keyboard focus was kept on the shared ring token and not walked by hand.
+
+**The 404 pages.** In `next dev` the 404 page showed a red "1 Issue" badge. It is React's development warning "Encountered a script tag while rendering React component": the inline `<script>` tags in the locale layout (the cookie mark and the JSON-LD) are re-rendered on the client when `not-found` renders. They were already there and none of this work touched them; the warning does not exist in a production build.
 
 ## How the old state was found (before this work)
 
-A baseline run of the same 39 routes on the branch as received showed every route except the home page on the old dark ground (body transparent over the ink `html` gradient), the customer and supplier portal headers carrying the Q monogram (`BrandMark`), the portals defaulting to a dark palette with a teal light branch, and `#EAF4F2` in the chat widget on every page.
+A baseline run of 39 routes in `next dev` on the branch as received showed every route except the home page on the old dark ground (body transparent over the ink `html` gradient), the customer and supplier portal headers carrying the Q monogram (`BrandMark`), the portals defaulting to a dark palette with a teal light branch, and `#EAF4F2` in the chat widget on every page.
 
 ## 1. Routes rendered in a browser (English and Arabic)
 
@@ -25,7 +27,7 @@ A baseline run of the same 39 routes on the branch as received showed every rout
 | /blog | everyone | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); marketing.json cover colours | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/blog-1440.png, docs/brand/review/2026-12-03/public/blog-390.png | render |
 | /blog/[slug] | everyone (checked compare-contractor-quotes-uae) | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); marketing.json cover colours | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/blog_compare-contractor-quotes-uae-1440.png, docs/brand/review/2026-12-03/public/blog_compare-contractor-quotes-uae-390.png | render |
 | /complaints | everyone | dark (ink) | word only | yes (legal.json text) | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | removed on PR #2104 (legal texts), still present here | none | docs/brand/review/2026-12-03/public/complaints-1440.png, docs/brand/review/2026-12-03/public/complaints-390.png | render |
-| /complaints/status | a customer or supplier who filed a complaint | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/complaints_status-1440.png, docs/brand/review/2026-12-03/public/complaints_status-390.png | render |
+| /complaints/status | a customer or supplier who filed a complaint | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | the Ministry consumer hotline only (the regulator's number, kept by decision) | none | docs/brand/review/2026-12-03/public/complaints_status-1440.png, docs/brand/review/2026-12-03/public/complaints_status-390.png | render |
 | /brand | team and partners (public URL) | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/brand-1440.png, docs/brand/review/2026-12-03/public/brand-390.png | render |
 | /supplier | suppliers (landing) | dark (ink) | word only | no | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/supplier-1440.png, docs/brand/review/2026-12-03/public/supplier-390.png | render |
 | /terms | everyone | dark (ink) | word only | yes (legal.json text) | ChatWidget #EAF4F2 (all pages); none else | paper; no horizontal scroll at 390 | word only | removed on PR #2104 (legal texts), still present here | none | docs/brand/review/2026-12-03/public/terms-1440.png, docs/brand/review/2026-12-03/public/terms-390.png | render |
@@ -63,7 +65,7 @@ A baseline run of the same 39 routes on the branch as received showed every rout
 | /ar/terms (Arabic, mirrored) | Arabic readers | dark (ink) | word only | yes (legal.json text) | see English row | paper; no horizontal scroll at 390 | word only | removed on PR #2104 (legal texts), still present here | none | docs/brand/review/2026-12-03/public/ar_terms-1440.png, docs/brand/review/2026-12-03/public/ar_terms-390.png | render |
 | /ar/me (Arabic, mirrored) | Arabic readers | dark (ink) | word only | no | see English row | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/ar_me-1440.png, docs/brand/review/2026-12-03/public/ar_me-390.png | render |
 | /ar/portal (Arabic, mirrored) | Arabic readers | dark (ink) | word only | no | see English row | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/ar_portal-1440.png, docs/brand/review/2026-12-03/public/ar_portal-390.png | render |
-| /ar/admin (Arabic, mirrored) | Arabic readers | dark (ink) | word only | no | see English row | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/ar_admin-1440.png, docs/brand/review/2026-12-03/public/ar_admin-390.png | render |
+| /ar/admin (Arabic URL, English page by design) | Arabic readers | dark (ink) | word only | no | see English row | paper; no horizontal scroll at 390; English, left to right, by design (the admin is English-only and /ar/admin redirects to /admin, see admin/page.tsx) | word only | none | none | docs/brand/review/2026-12-03/public/ar_admin-1440.png, docs/brand/review/2026-12-03/public/ar_admin-390.png | render |
 | /ar/this-page-does-not-exist (Arabic, mirrored) | Arabic readers | dark (ink) | word only | no | see English row | paper; no horizontal scroll at 390 | word only | none | none | docs/brand/review/2026-12-03/public/ar_this-page-does-not-exist-1440.png, docs/brand/review/2026-12-03/public/ar_this-page-does-not-exist-390.png | render |
 
 ## 2. Customer portal screens behind the login (`/me`), rendered from fixtures
@@ -96,7 +98,7 @@ Same method as section 2 (fixture identity "Fixture Steel Trading LLC" at `examp
 | Sign up | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/03-signup-*` | render (fixture) |
 | Sign up, code step | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/04-signup-code-*` | render (fixture) |
 | Registration / KYC form | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/05-registration-*` | render (fixture) |
-| Agreement re-accept (screenshots removed: the change note prints phone numbers) | paper | word only | the v17 change note quotes two numbers (versioned agreement text, not edited) | none | removed from the repository (the screen prints phone numbers) | render (fixture) |
+| Agreement re-accept (change-note text replaced on PR #2104; phone numbers masked in the capture) | paper | word only | the v17 change note quotes two numbers (versioned agreement text, not edited) | none | `docs/brand/review/2026-12-03/portal/06-agreement-reaccept-*` | render (fixture) |
 | Services step, pending supplier | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/07-services-pending-*` | render (fixture) |
 | Dashboard, Services | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/08-dashboard-services-*` | render (fixture) |
 | Inquiries | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/09-inquiries-*` | render (fixture) |
@@ -109,7 +111,6 @@ Same method as section 2 (fixture identity "Fixture Steel Trading LLC" at `examp
 | Billing | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/16-billing-*` | render (fixture) |
 | Settings | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/17-settings-*` | render (fixture) |
 | Command palette | paper | word only | none | none | `docs/brand/review/2026-12-03/portal/18-command-palette-*` | render (fixture) |
-| Dark theme (the supplier's own choice) | ink (supplier's opt-in) | word only | none | none | `docs/brand/review/2026-12-03/portal/19-dark-optin-dashboard-*` | render (fixture) |
 
 ## 4. Routes that are not pages, and surfaces outside `src/app`
 
@@ -127,10 +128,10 @@ Same method as section 2 (fixture identity "Fixture Steel Trading LLC" at `examp
 ## 5. Totals
 
 - Page rows in section 1 (routes and Arabic variants, each rendered at 1440 and 390 px): **51**. Distinct route patterns in `src/app` that serve a page: 38 (`page.tsx` files, including the catch-all that renders the 404 page); all 38 were rendered.
-- Signed-in screens in sections 2 and 3: **31** (12 customer, 19 supplier).
+- Signed-in screens in sections 2 and 3: **30** (12 customer, 18 supplier).
 - Non-page routes and surfaces in section 4: **9 rows** (three are covered by PR #2102, not here).
-- Converted to paper: **all 51 rows in section 1 measured paper**, 0 not paper, 0 with horizontal scroll at 390 px. Signed-in screens: all 31 on paper except the two screens that show the customer's or supplier's own dark choice.
-- Verified by render: **82** (section 1 in the real app, sections 2 and 3 from fixtures).
+- Converted to paper: **all 51 rows in section 1 measured paper**, 0 not paper, 0 with horizontal scroll at 390 px. Signed-in screens: all 30 on paper except the one screen that shows the customer's own dark choice (the supplier portal has a single theme, paper).
+- Verified by render: **81** (section 1 in the real app, sections 2 and 3 from fixtures).
 - Verified by code only: the error boundaries, the manifest and icons, the PDF renderer, the API and text routes, (section 4). E-mails, PDFs, the letterhead and the edge-function pages are on PR #2102.
 
 ## 6. Seen and deliberately not changed
