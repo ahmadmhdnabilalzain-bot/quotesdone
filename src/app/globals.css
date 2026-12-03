@@ -3089,6 +3089,9 @@
 /* Paper (3 Dec 2026): the portal's top bar is a hairline, no cast shadow. The brand badge and the sign-in card's corner
    brackets were removed with the classes that used them (supplier/core/Login.tsx). */
 .qd-topbar{box-shadow:none}
+/* Supplier portal (round-4 review, R1): while a sticky bottom bar (services Confirm, screen 1, question cards) is on the page, every
+   focus move and scrollIntoView stops above it: its measured height (--qd-sup-bar-h, supplier/stickyBar.ts) + safe area + 12 px. */
+html:has([data-qd-sticky-bar]){scroll-padding-bottom:calc(var(--qd-sup-bar-h,10rem) + env(safe-area-inset-bottom,0px) + 12px)}
 
 /* ══════════════════════════════════════════════════════════════════════
    12 · REDUCED MOTION — the one net under everything (the 3D scenes also stop their loop).

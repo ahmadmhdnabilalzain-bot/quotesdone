@@ -15,6 +15,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FLOW_COPY as F } from './servicesCopy';
 import { advance, back, canSend, failedIds, splitPrompt, tapAllowed, togglePick, type Answer, type Cards, type Question } from './serviceQuestions';
+import { useStickyBarHeight } from './stickyBar';
 
 // a chip: a 44 px target that shows it is pressed (scale and colour) and shows it is chosen (tick and teal)
 export const chipCls = (on: boolean) => cn(
@@ -40,6 +41,7 @@ export default function ServiceQuestions({ questions, cards, setCards, send, ret
   // the on-screen keyboard is up: the Back/Next bar stops being sticky so it never sits over the field he types in
   const [typing, setTyping] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
+  const barRef = useStickyBarHeight();
   const firstCard = useRef(true);
   // when this card appeared: a tap within serviceQuestions.TAP_GUARD_MS of it is the second half of a double tap on the card before
   const shownAt = useRef(0);
@@ -163,7 +165,7 @@ export default function ServiceQuestions({ questions, cards, setCards, send, ret
 
       {/* BACK AND NEXT TRAVEL WITH THE THUMB (finding C: a card of 18 chips is taller than the screen). The bar comes after the card in
           the flow, so at the bottom the last chip sits fully above it; while the keyboard is up it is not sticky, so it never covers the field. */}
-      <div className={cn('-mx-5 -mb-5 mt-4 flex items-center justify-between gap-3 bg-card px-5 pb-5 pe-16 pt-3 sm:pe-5', !typing && 'sticky bottom-0 shadow-[0_-18px_18px_-6px_hsl(var(--card))]')} data-testid="cards-bar">
+      <div className={cn('-mx-5 -mb-5 mt-4 flex items-center justify-between gap-3 bg-card px-5 pb-5 pe-16 pt-3 sm:pe-5', !typing && 'sticky bottom-0 shadow-[0_-18px_18px_-6px_hsl(var(--card))]')} data-testid="cards-bar" data-qd-sticky-bar={typing ? undefined : ''} ref={barRef}>
         {cards.index > 0 || onBackFirst ? <Button type="button" variant="outline" className="min-h-11 min-w-24" onClick={tap(goBack)}>{F.back}</Button> : <span />}
         {!single && <Button type="button" className="min-h-11 min-w-32" disabled={!canSend(q, draft)} onClick={tap(() => draft && commit(draft))}>{F.next}</Button>}
       </div>

@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { isClosedRequest } from '../requestStatus';
+import { isClosedRequest, offersRepeat } from '../requestStatus';
 import { categoryLabel } from '@/lib/categoryLabel';
 import { DiscoveryReachPanel } from '@/components/portal/suppliers/SupplierRelationship';
 import { StatusPill } from '../PortalShell';
@@ -132,8 +132,9 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
         same posting door (customer_api repeat_inquiry -> create_inquiry). */}
     {/* Offered only when the repeat door would build the copy (customer_api repeat.ts canRepeat): a button that can only be
         refused was pressed on every viewport of the 077cbbfc crawl and answered 422. A server that predates can_repeat
-        sends nothing, and the button shows as before. */}
-    {!editing && !rDraft && inq.can_repeat !== false && <div className="flex gap-2.5 flex-wrap items-center mt-1">
+        sends nothing, and the button shows as before. And only on a request that has ended (offersRepeat, ../requestStatus.ts):
+        a request still collecting quotes is not one to post again (lead review round 4, R4). */}
+    {!editing && !rDraft && offersRepeat(inq) && inq.can_repeat !== false && <div className="flex gap-2.5 flex-wrap items-center mt-1">
       <Button variant="link" className="px-0 h-auto" disabled={repeating} onClick={openRepeat}>{repeating ? t(lang, 'rc_repeating') : t(lang, 'rc_repeat')}</Button>
       {repeated ? <span className={S.sub} role="status">{repeated}</span> : null}
     </div>}

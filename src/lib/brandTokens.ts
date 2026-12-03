@@ -1,33 +1,24 @@
-// Sealed brand tokens as data: the colour list the /brand page renders and the text/ground pairs
-// whose WCAG contrast both the page and scripts/brand_contrast.mjs compute. The values mirror the
+// Brand tokens as data: the colour list the /brand page renders and the text/ground pairs
+// whose WCAG contrast scripts/brand_contrast.mjs computes. The values mirror the
 // CSS variables in src/app/globals.css — change a colour there and here together.
 
-export type Swatch = { name: string; token: string; hex: string; role: string };
+export type Swatch = { name: string; hex: string; role: string };
 export const SWATCHES: { group: string; items: Swatch[] }[] = [
   { group: 'The two brand colours', items: [
-    { name: 'Paper', token: '--navy', hex: '#f4f6f8', role: 'Page ground' },
-    { name: 'Ink', token: '--paper', hex: '#10151c', role: 'Text, primary action, the logo' },
+    { name: 'Paper', hex: '#f4f6f8', role: 'The ground of every page' },
+    { name: 'Ink', hex: '#10151c', role: 'Text, the main action and the logo' },
   ] },
-  { group: 'Surfaces on paper', items: [
-    { name: 'Card', token: '--surf', hex: '#ffffff', role: 'Cards, panels, fields' },
-    { name: 'Step', token: '--surf-hi', hex: '#eef1f4', role: 'Raised step, hover, selected row' },
-    { name: 'Redact', token: '--redact', hex: '#d5dae0', role: 'The seal: withheld identity, loading' },
-  ] },
-  { group: 'Text on paper', items: [
-    { name: 'Ink', token: '--paper', hex: '#10151c', role: 'Primary text' },
-    { name: 'Muted', token: '--muted', hex: '#4a5563', role: 'Secondary text' },
-    { name: 'Faint', token: '--faint', hex: '#5f6b7a', role: 'Labels, metadata' },
-  ] },
-  { group: 'Ink ground (product moments only)', items: [
-    { name: 'Ink', token: '--navy', hex: '#10151c', role: 'The sample job, the closing ask' },
-    { name: 'Ink surface', token: '--surf', hex: '#171d26', role: 'Panels on ink' },
-    { name: 'Muted on ink', token: '--muted', hex: '#aab2bc', role: 'Secondary text on ink' },
+  { group: 'Supporting neutrals', items: [
+    { name: 'Card', hex: '#ffffff', role: 'Cards, panels and fields' },
+    { name: 'Step', hex: '#eef1f4', role: 'Hover and selected rows' },
+    { name: 'Muted', hex: '#4a5563', role: 'Secondary text' },
+    { name: 'Faint', hex: '#5f6b7a', role: 'Labels and small print' },
   ] },
   { group: 'Status (status only)', items: [
-    { name: 'Done', token: '--ok', hex: '#1f7048', role: 'Verified, unlocked, paid' },
-    { name: 'Attention', token: '--warn', hex: '#8f5e11', role: 'Needs a decision, expiring' },
-    { name: 'Notice', token: '--info', hex: '#1d63a3', role: 'Information' },
-    { name: 'Problem', token: '--danger', hex: '#b73a2a', role: 'Error, expired, refused' },
+    { name: 'Done', hex: '#1f7048', role: 'Verified, unlocked, paid' },
+    { name: 'Attention', hex: '#8f5e11', role: 'Needs a decision, expiring' },
+    { name: 'Notice', hex: '#1d63a3', role: 'Information' },
+    { name: 'Problem', hex: '#b73a2a', role: 'Error, expired, refused' },
   ] },
 ];
 
@@ -41,12 +32,6 @@ export function contrast(a: string, b: string) {
   const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 }
-/** `fg` at `alpha` over `bg`, flattened to an opaque hex (for tinted badge grounds). */
-export function blend(fg: string, bg: string, alpha: number) {
-  const f = hex(fg), g = hex(bg);
-  return '#' + f.map((v, i) => Math.round(v * alpha + g[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('');
-}
-
 const PAPER = '#f4f6f8', INK = '#10151c', CARD = '#ffffff', STEP = '#eef1f4', INKSURF = '#171d26';
 /** min: 4.5 body text, 3 large text (>=24px or >=18.66px bold) and UI glyphs. */
 export const PAIRS: { fg: string; bg: string; use: string; min: 4.5 | 3 }[] = [

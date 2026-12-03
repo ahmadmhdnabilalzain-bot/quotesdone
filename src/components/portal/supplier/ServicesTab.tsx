@@ -38,6 +38,7 @@ import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView
 import { answerOrder, profileReading, sameProgress, startReadingPoll, stepALanded } from './servicesPoll';
 import EmirateCheckboxes from './EmirateCheckboxes';
 import ServiceQuestions, { chipCls } from './ServiceQuestions';
+import { useStickyBarHeight } from './stickyBar';
 import { cardsOf, goTo as cardGoTo, liveQuestions, openCards, outcome, readFlow, readKept, selection, settled, unsavedIds, writeFlow, writeKept, type Answer, type Cards, type Question } from './serviceQuestions';
 
 type Service = { key: string; label_en: string; label_ar: string };
@@ -149,6 +150,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const [typing, setTyping] = useState(false);
   const readAt = useRef('');
   const top = useRef<HTMLDivElement>(null);
+  const barRef = useStickyBarHeight();
 
   // Nothing async writes state after the tab is gone (review, 15 Sep 2026): a recording stopped by
   // unmount fires onstop later, and a slow services_state can land after a tab switch.
@@ -554,7 +556,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           {/* the one tap travels with the thumb: a long list (26 rows for the decoration company) never hides it */}
           {/* the footer sits AFTER the list in the flow, so at the bottom the last row and its quote are fully above it; while the list
               scrolls under it, a soft fade (not a hard edge) shows there is more, and the card is opaque so no text shows through half-cut */}
-          <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-2 bg-card px-5 pb-5 pt-3 shadow-[0_-18px_18px_-6px_hsl(var(--card))] pe-16 sm:flex-row sm:pe-5" data-testid="understood-bar">
+          <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-2 bg-card px-5 pb-5 pt-3 shadow-[0_-18px_18px_-6px_hsl(var(--card))] pe-16 sm:flex-row sm:pe-5" data-testid="understood-bar" data-qd-sticky-bar="" ref={barRef}>
             {(s1Own.length + ownStated.length) > 0 && !allProp && (
               <Button type="button" className="min-h-12 text-[16px]" onClick={() => { setPropTicked((cur) => { const n = new Set(cur); if (!allProp) for (const p of proposedOwn) n.add(p.key); return n; }); setReadWordsTicked((cur) => new Set([...cur, ...ownStated])); next(); }}>
                 {F.all_of_these}
@@ -609,8 +611,9 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const partnerCard = cardList.find((q) => q.kind === 'partner');
   const editPartner = partnerCard ? () => { setCards((c) => cardGoTo(c, partnerCard.id)); setStep('questions'); } : undefined;
   return (
-    // scroll-pb keeps a focused control clear of the sticky confirm bar (WCAG 2.4.11).
-    <Card ref={top} className="qd-panel scroll-mt-20 p-5 [&_input]:scroll-mb-36 [&_button]:scroll-mb-36 [&_textarea]:scroll-mb-36" onFocusCapture={typingOn} onBlurCapture={typingOff}>
+    // A focused control stays clear of both sticky bars (WCAG 2.4.11): the Confirm bar below through html's scroll-padding-bottom
+    // (its measured height, stickyBar.ts), the top bar above through scroll-mt-20 on every control a Tab or a tap can land on.
+    <Card ref={top} className="qd-panel scroll-mt-20 p-5 [&_input]:scroll-mt-20 [&_button]:scroll-mt-20 [&_summary]:scroll-mt-20 [&_textarea]:scroll-mt-20" onFocusCapture={typingOn} onBlurCapture={typingOff}>
       <h2 className={h2}>{d.confirmed ? F.confirmed_title : F.check_title}</h2>
       <p className={cn(sub, 'mt-1 flex items-start gap-2')} role={profileState === 'reading' ? 'status' : undefined} data-testid={profileState === 'reading' ? 'profile-reading' : 'check-lead'}>
         {profileState === 'reading' && !d.reading ? <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}<span>{lead}</span>
@@ -886,7 +889,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
       {/* The Confirm bar travels with the thumb (sticky) except while the keyboard is up, so it never covers the field being typed in;
           it is the last thing in the card, so at the bottom it sits below the last control. pe-16 on phones keeps it clear of the
           docked assistant bubble (measured 29px overlap, 14 Sep). */}
-      <div className={cn('mt-4 border-t border-border bg-card px-5 pb-5 pt-3 -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 sm:pe-5')} data-testid="confirm-bar">
+      <div className={cn('mt-4 border-t border-border bg-card px-5 pb-5 pt-3 -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 sm:pe-5')} data-testid="confirm-bar" data-qd-sticky-bar={typing ? undefined : ''} ref={barRef}>
         {/* THE ANSWER TO HIS PRESS, WHERE HIS THUMB IS (review of slice 4, finding 4: "Done" was drawn 490 px below a 844 px screen) */}
         <div role="status" aria-live="polite">
           {note && note.kind === 'ok' ? <p className="mb-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-[14px] font-semibold leading-snug text-foreground" data-testid="confirm-done">{note.text}{note.review ? ' ' + sc(lang, 'review_sent') : ''}</p> : null}

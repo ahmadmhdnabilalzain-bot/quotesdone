@@ -95,6 +95,7 @@ const T = {
     k_requests: 'Requests',
     k_spread: 'Spread',
     recent_note: 'Covers the 25 most recent requests, which is what the portal loads.',
+    list_sep: ', ',
   },
   ar: {
     section: 'تحليلات الإنفاق',
@@ -128,13 +129,18 @@ const T = {
     k_requests: 'الطلبات',
     k_spread: 'الفارق',
     recent_note: 'يشمل أحدث 25 طلبًا، وهي ما تعرضه البوابة.',
+    list_sep: '، ',
   },
 } as const;
 
 const tr = (lang: Lang) => T[lang] ?? T.en;
 
-const aed = (n: number, lang: Lang): string =>
-  'AED ' + n.toLocaleString(lang === 'ar' ? 'ar-AE' : 'en-AE', { maximumFractionDigits: 0 });
+// On the Arabic page the amount sits inside an Arabic sentence (the caption) that is one string, where a <bdi> cannot go:
+// LRI…PDI is the same isolation in text form, as ../../me/format.ts does for its aed (review round 4, R5).
+const aed = (n: number, lang: Lang): string => {
+  const v = 'AED ' + n.toLocaleString(lang === 'ar' ? 'ar-AE' : 'en-AE', { maximumFractionDigits: 0 });
+  return lang === 'ar' ? '\u2066' + v + '\u2069' : v;
+};
 
 /** Bars past this point are dropped from the drawing but stay in the text alternative. */
 const MAX_BARS = 8;
@@ -217,7 +223,9 @@ export function RequestTrendChart({
 
   const dir =
     summary.direction === 'rising' ? t.dir_rising : summary.direction === 'falling' ? t.dir_falling : summary.direction === 'single' ? t.dir_single : t.dir_steady;
-  const months = summary.points.map((p) => `${monthLabel(p.month, lang)} ${p.inquiries}`).join(', ');
+  // "month: count", not "month count": on the Arabic page "يناير 26 0" read as one number run (review round 4, R5). The list
+  // separator is the language's own (، in Arabic), from the copy table.
+  const months = summary.points.map((p) => `${monthLabel(p.month, lang)}: ${p.inquiries}`).join(t.list_sep);
   const config = { inquiries: { label: t.k_requests, color: 'hsl(var(--chart-1))' } } satisfies ChartConfig;
 
   return (
@@ -233,7 +241,8 @@ export function RequestTrendChart({
           <CartesianGrid vertical={false} />
           <XAxis dataKey="month" tickFormatter={(m) => monthLabel(String(m), lang)} tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" />
           <YAxis width={26} allowDecimals={false} tickLine={false} axisLine={false} />
-          <ChartTooltip content={<ChartTooltipContent />} />
+          {/* The tooltip's heading is the raw 'Mon YY' the RPC serves; it is the same month label the axis prints. */}
+          <ChartTooltip content={<ChartTooltipContent labelFormatter={(m) => monthLabel(String(m), lang)} />} />
           <Area
             dataKey="inquiries"
             type="monotone"
@@ -279,7 +288,7 @@ export function CategoryMixChart({
     <Panel
       title={t.cat_title}
       note={t.cat_note}
-      caption={t.cat_alt(all.map((r) => `${r.category} ${r.requests}`).join(', '))}
+      caption={t.cat_alt(all.map((r) => `${r.category} ${r.requests}`).join(t.list_sep))}
       captionId={capId}
       footer={hidden > 0 ? t.more(hidden) : undefined}
       className={className}
@@ -348,7 +357,7 @@ export function QuoteSpreadChart({
     <Panel
       title={t.gap_title}
       note={`${t.gap_note} ${t.recent_note}`}
-      caption={t.gap_alt(all.map((r) => `${r.category} ${aed(r.spread, lang)}`).join(', '), aed(total, lang), counted)}
+      caption={t.gap_alt(all.map((r) => `${r.category} ${aed(r.spread, lang)}`).join(t.list_sep), aed(total, lang), counted)}
       captionId={capId}
       // The caption above already carries the total across the counted requests; a footer repeating it printed the
       // same figure twice under a one-bar chart (review of 3 Dec 2026, C6). The footer is kept for the bars not drawn.

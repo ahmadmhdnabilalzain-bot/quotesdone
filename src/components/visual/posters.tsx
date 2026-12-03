@@ -62,14 +62,20 @@ export function HeroPoster() {
 // first interaction, so a visitor who did not scroll saw an empty box on /supplier. The poster now
 // draws the map itself: a dotted outline of the UAE and the seven emirates at their real positions
 // (lon/lat projected onto the 420x280 box). The scene still replaces it once it mounts.
-const EMIRATES: { x: number; y: number; en: string; ar: string; below?: boolean }[] = [
-  { x: 242, y: 133, en: 'Abu Dhabi', ar: 'أبوظبي', below: true },
-  { x: 312, y: 84, en: 'Dubai', ar: 'دبي', below: true },
-  { x: 322, y: 71, en: 'Sharjah', ar: 'الشارقة' },
-  { x: 331, y: 64, en: 'Ajman', ar: 'عجمان' },
-  { x: 336, y: 55, en: 'Umm Al Quwain', ar: 'أم القيوين' },
-  { x: 362, y: 40, en: 'Ras Al Khaimah', ar: 'رأس الخيمة' },
-  { x: 390, y: 88, en: 'Fujairah', ar: 'الفجيرة', below: true },
+// Each label sits at (x + dx, y + dy) with its own anchor. The four northern emirates are a few units
+// apart along the coast, so their labels run to the left of the markers in a staircase, one line apart,
+// and no label overlaps another or reaches a marker. The map does not mirror, but SVG reads start and
+// end along the text direction, so on the RTL page the anchors are swapped to keep the same side.
+type Anchor = 'start' | 'middle' | 'end';
+const FLIP: Record<Anchor, Anchor> = { start: 'end', middle: 'middle', end: 'start' };
+const EMIRATES: { x: number; y: number; en: string; ar: string; dx: number; dy: number; a: Anchor }[] = [
+  { x: 242, y: 133, en: 'Abu Dhabi', ar: 'أبوظبي', dx: 0, dy: 18, a: 'middle' },
+  { x: 312, y: 84, en: 'Dubai', ar: 'دبي', dx: -10, dy: 6, a: 'end' },
+  { x: 322, y: 71, en: 'Sharjah', ar: 'الشارقة', dx: -10, dy: 5, a: 'end' },
+  { x: 331, y: 64, en: 'Ajman', ar: 'عجمان', dx: -10, dy: 0, a: 'end' },
+  { x: 336, y: 55, en: 'Umm Al Quwain', ar: 'أم القيوين', dx: -10, dy: -3, a: 'end' },
+  { x: 362, y: 40, en: 'Ras Al Khaimah', ar: 'رأس الخيمة', dx: 0, dy: -10, a: 'middle' },
+  { x: 390, y: 88, en: 'Fujairah', ar: 'الفجيرة', dx: 0, dy: 17, a: 'middle' },
 ];
 
 export function MapPoster({ locale }: { locale: Locale }) {
@@ -93,7 +99,7 @@ export function MapPoster({ locale }: { locale: Locale }) {
           <g key={e.en}>
             <circle cx={e.x} cy={e.y} r="6" fill="#f4f6f8" opacity=".18" />
             <circle cx={e.x} cy={e.y} r="2.6" fill="#ffffff" />
-            <text x={e.x} y={e.below ? e.y + 16 : e.y - 9} textAnchor="middle" fontSize="9"
+            <text x={e.x + e.dx} y={e.y + e.dy} textAnchor={ar ? FLIP[e.a] : e.a} fontSize="9"
               fill="rgba(238,246,244,.72)" fontFamily={ar ? 'var(--font-ar), sans-serif' : 'var(--font-body), sans-serif'}>
               {ar ? e.ar : e.en}
             </text>
