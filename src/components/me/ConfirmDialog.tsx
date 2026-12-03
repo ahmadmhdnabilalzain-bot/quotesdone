@@ -12,7 +12,6 @@ import { createPortal } from 'react-dom';
 import * as M from 'motion/react-m';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { t } from './portalText';
 
 export function useConfirm(lang) {

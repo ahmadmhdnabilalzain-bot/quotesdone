@@ -12,7 +12,7 @@
 // For every document: it renders (nothing refused), 0 characters dropped, a body (not only furniture),
 // the letterhead (issuer name, DET licence 1633275, TDRA permit), the licence line in the document's own
 // language, no English interface word on an Arabic page (Latin that is the document's DATA — names,
-// emails, codes — is allowed), and the brand navy #0C2330 is what fills the band.
+// emails, codes — is allowed), and the brand ink #10151C is what fills the band (3 Dec 2026: was navy #0C2330).
 //
 // No network, no database: fonts are the committed copies in fixtures/brand. The lockup PNGs are fetched
 // only when this is run by hand with SUPABASE_URL and net granted, and the PDFs are written only when
@@ -84,9 +84,9 @@ for (const d of docs) {
     } else {
       assert(text.includes('Trader License No. 1633275'), 'the English licence line is missing');
     }
-    // THE BRAND NAVY from the table fills the band, and the old off-table navy is gone.
+    // THE BRAND INK fills the band, and the old off-table navy is gone.
     const pages = await pdfPageContents(r.bytes);
-    assert(fills(pages[0].content, BRAND.navy), `page 1 has no ${BRAND.navy} fill`);
+    assert(fills(pages[0].content, BRAND.ink), `page 1 has no ${BRAND.ink} fill`);
     assert(!pages.some((p) => fills(p.content, '#0A1720')), 'the off-table navy #0A1720 is drawn');
   });
 }

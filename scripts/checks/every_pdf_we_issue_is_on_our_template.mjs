@@ -117,12 +117,15 @@ function* walk(dir) {
 /** _shared/brand.ts's brand hues against the company_brand colour rows the repository writes. */
 export function brandFindings() {
   const brand = fs.readFileSync(path.join(REPO, 'supabase/functions/_shared/brand.ts'), 'utf8');
-  const sql = fs.readFileSync(path.join(REPO, 'scripts/sql/the_company_knows_its_own_brand.sql'), 'utf8');
   const out = [];
-  for (const [row, key] of [['navy', 'navy'], ['teal', 'teal'], ['teal_light', 'tealLight'], ['teal_deep', 'tealDeep'], ['gold', 'gold']]) {
-    const want = (sql.match(new RegExp(`\\('colour\\.${row}',\\s*'colour',\\s*'(#[0-9A-Fa-f]{6})'`)) || [])[1];
+  // 3 Dec 2026 (owner's order): the brand is ink and paper only. brand.ts holds the two hexes; the company_brand seed still
+  // carries the retired navy/teal/gold rows until it is re-issued, so the pin is the owner's two literals, not the seed rows.
+  for (const [key, want] of [['ink', '#10151C'], ['paper', '#F4F6F8']]) {
     const have = (brand.match(new RegExp(`\\b${key}:\\s*'(#[0-9A-Fa-f]{6})'`)) || [])[1];
-    if (!want || !have || want.toUpperCase() !== have.toUpperCase()) out.push(`_shared/brand.ts ${key} ${have} is not company_brand colour.${row} ${want} (brand)`);
+    if (!have || have.toUpperCase() !== want) out.push(`_shared/brand.ts ${key} ${have} is not the brand ${want} (brand)`);
+  }
+  for (const old of ['teal', 'gold', 'navy']) {
+    if (new RegExp(`\\b${old}\\w*:\\s*'#`, 'i').test(brand)) out.push(`_shared/brand.ts still carries the retired ${old} colour (brand)`);
   }
   if (/\bC\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)\s*,\s*TEAL\b|NAVY\s*=\s*C\(/.test(code(fs.readFileSync(path.join(REPO, 'supabase/functions/pdf_native/render.ts'), 'utf8')))) {
     out.push('pdf_native/render.ts draws a brand hue from its own literal, not from _shared/brand.ts (brand)');

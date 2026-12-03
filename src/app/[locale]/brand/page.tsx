@@ -39,7 +39,7 @@ const L = {
   ar: { cover: 'نظام الهوية · الاتجاه أ', idea: 'كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.', sample: 'بيانات نموذجية', note: 'الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.' },
 };
 
-function Section({ n, title, kicker, children, id }: { n: string; title: string; kicker: string; children: ReactNode; id: string }) {
+function Section({ title, kicker, children, id }: { title: string; kicker: string; children: ReactNode; id: string }) {
   return (
     <section id={id} className="border-t border-line py-beat-s md:py-beat">
       <div className="container-x">
@@ -114,7 +114,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </section>
 
         {/* ── 01 COLOUR ─────────────────────────────────────────────────── */}
-        <Section id="colour" n="01" title="Colour" kicker="Paper ground · ink text · ink for product moments">
+        <Section id="colour" title="Colour" kicker="Paper ground · ink text · ink for product moments">
           <div className="flex flex-col gap-10">
             {SWATCHES.map((g) => (
               <div key={g.group}>
@@ -148,7 +148,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 02 TYPE ───────────────────────────────────────────────────── */}
-        <Section id="type" n="02" title="Type" kicker="Montserrat · Readex Pro · Geist Mono — SIL OFL">
+        <Section id="type" title="Type" kicker="Montserrat · Readex Pro · Geist Mono — SIL OFL">
           <div className="grid gap-6">
             <div lang="en" dir="ltr" className="qd-panel p-6 md:p-8">
               <div className="flex items-center justify-between"><Kicker>Latin · Montserrat</Kicker><Spec k="weights" v="100–900 variable" /></div>
@@ -197,7 +197,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 03 THE SEAL ───────────────────────────────────────────────── */}
-        <Section id="seal" n="03" title="The Seal" kicker="Redaction is the motif, the loading state and the promise">
+        <Section id="seal" title="The Seal" kicker="Redaction is the motif, the loading state and the promise">
           <div className="grid gap-4 md:grid-cols-3">
             <Card><CardHeader><Kicker>Sealed</Kicker><CardTitle>Supplier <Seal>Sample Flooring Co.</Seal></CardTitle><CardDescription>The identity is withheld. The bar is drawn, never text-hidden.</CardDescription></CardHeader></Card>
             <Card className="qd-gold-edge"><CardHeader><Kicker>Unsealed</Kicker><CardTitle>Supplier <Seal open className="qd-revealed">Sample Flooring Co.</Seal></CardTitle><CardDescription>Gold appears only here: a hairline sweeps the bar and it slides off toward inline-end, 320 ms expo-out.</CardDescription></CardHeader></Card>
@@ -207,7 +207,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 04 MATERIALS ──────────────────────────────────────────────── */}
-        <Section id="materials" n="04" title="Materials" kicker="Glass · grain · key light · ruled grid">
+        <Section id="materials" title="Materials" kicker="Glass · grain · key light · ruled grid">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="qd-panel qd-grain flex h-48 flex-col justify-end p-5"><Kicker>.qd-panel + .qd-grain</Kicker></div>
             <div className="qd-panel qd-lit qd-panel-hover flex h-48 flex-col justify-end p-5"><Kicker>.qd-lit (hover)</Kicker></div>
@@ -229,7 +229,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 05 CONTROLS ───────────────────────────────────────────────── */}
-        <Section id="controls" n="05" title="Controls" kicker="Every primitive, every state">
+        <Section id="controls" title="Controls" kicker="Every primitive, every state">
           <TooltipProvider delayDuration={150}>
             <div className="flex flex-col gap-6">
               <div className="qd-panel p-6">
@@ -287,7 +287,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 06 RECIPES ────────────────────────────────────────────────── */}
-        <Section id="recipes" n="06" title="Recipes" kicker="Composed pieces for wave 2 · components/ui/sealed">
+        <Section id="recipes" title="Recipes" kicker="Composed pieces for wave 2 · components/ui/sealed">
           <div className="flex flex-col gap-16">
             <SectionHead kicker="Section head" title="Suppliers compete. You stay unseen." lead="Describe the job once. Licence-verified suppliers quote blind. You see the top three, levelled, and pay 3% only to reveal one." />
 
@@ -349,7 +349,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 07 CONTRAST ───────────────────────────────────────────────── */}
-        <Section id="contrast" n="07" title="Contrast" kicker="WCAG AA over every token pair · scripts/brand_contrast.mjs">
+        <Section id="contrast" title="Contrast" kicker="WCAG AA over every token pair · scripts/brand_contrast.mjs">
           <Card>
             <Table>
               <TableHeader><TableRow><TableHead>Pair</TableHead><TableHead>Sample</TableHead><TableHead className="text-end">Ratio</TableHead><TableHead className="text-end">AA</TableHead></TableRow></TableHeader>

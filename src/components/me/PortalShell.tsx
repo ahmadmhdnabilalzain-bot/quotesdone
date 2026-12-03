@@ -28,6 +28,7 @@ import { Sparkles, Bell, Menu, X, Sun, Moon, LogOut, ChevronRight } from 'lucide
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Wordmark } from '@/components/Wordmark';
+import { Link } from '@/i18n/routing';
 import { NAV_GROUPS, MOBILE_PRIMARY } from './shell/navGroups';
 import { AssistantPanel } from './shell/AssistantPanel';
 import { afterEscape, afterMoreToggle, afterNavigate } from '@/lib/portalPanels';
@@ -206,7 +207,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-background">
           <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
-            <a href="/" className="shrink-0 text-[15px] text-foreground no-underline md:hidden"><Wordmark /></a>
+            <Link href="/" className="shrink-0 text-[15px] text-foreground no-underline md:hidden"><Wordmark /></Link>
 
             {/* THE ASSISTANT FIELD — the widest element on the page, by design. In the reference
                 the founder supplied, AI search is the primary surface; ours was a bubble in a

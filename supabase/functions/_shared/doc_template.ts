@@ -133,12 +133,13 @@ export async function docIdentity(admin: SupabaseClient<any, any, any>): Promise
   return out;
 }
 
-/** The two footer lines: the legal line (who issues the document and under which licence and
+/** 3 Dec 2026 (owner's order): no phone number is shown to a recipient, so the contact line carries the email and the web address only.
+ * The two footer lines: the legal line (who issues the document and under which licence and
  * permit), then where to reach us — or, on a document a supplier receives before the reveal (`noContact`), where a
  * question about it goes instead: the supplier portal, never a mailbox or a phone (3 Nov 2026, see SUPPLIER_ASK). */
 export function footerLines(id: DocIdentity, noContact = false): [string, string] {
   if (noContact) return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${SUPPLIER_ASK.en} · ${id.web}`];
-  return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${id.email} · WhatsApp ${id.phone} · ${id.callPhone} · ${id.web}`];
+  return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${id.email} · ${id.web}`];
 }
 
 /** The same two lines for an Arabic document (14 Sep 2026: the founder asked for the Arabic
@@ -165,7 +166,7 @@ export function footerLinesAr(id: DocIdentity, noContact = false): [string, stri
   // it again. The acronym is the English short form of the authority the line has just named in
   // Arabic; the permit NUMBER is the code that identifies the document and stays.
   return [`${id.name} · رخصة تاجر من دائرة الاقتصاد والسياحة في دبي رقم ${no} · خطاب عدم ممانعة هيئة تنظيم الاتصالات والحكومة الرقمية ${permit}`,
-    noContact ? `دبي، الإمارات العربية المتحدة · ${SUPPLIER_ASK.ar} · ${id.web}` : `دبي، الإمارات العربية المتحدة · ${id.email} · واتساب ${id.phone} · ${id.callPhone} · ${id.web}`];
+    noContact ? `دبي، الإمارات العربية المتحدة · ${SUPPLIER_ASK.ar} · ${id.web}` : `دبي، الإمارات العربية المتحدة · ${id.email} · ${id.web}`];
 }
 
 /**
