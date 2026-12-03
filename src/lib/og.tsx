@@ -26,8 +26,8 @@ const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
 
 const FOOT = {
-  en: 'Anonymous quotes from vetted UAE suppliers · quotesdone.com',
-  ar: 'عروض أسعار مجهولة من موردين موثوقين في الإمارات · quotesdone.com',
+  en: 'Anonymous quotes from vetted UAE suppliers · quotesdone.ae',
+  ar: 'عروض أسعار مجهولة من موردين موثوقين في الإمارات · quotesdone.ae',
 };
 
 /** A run of text; Arabic runs are laid out word by word right-to-left (see header). */

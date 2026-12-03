@@ -36,7 +36,7 @@ export function ProductShowcase() {
         }
       />
 
-      <ProductFrame className="reveal mt-14 md:mt-16" title={<span dir="ltr">quotesdone.com/me/requests/QD-24-0917</span>} sampleLabel={t('sample')}>
+      <ProductFrame className="reveal mt-14 md:mt-16" title={<span dir="ltr">quotesdone.ae/me/requests/QD-24-0917</span>} sampleLabel={t('sample')}>
         {/* the brief */}
         <div className="flex flex-col gap-1 border-b border-line px-5 py-5 md:flex-row md:items-center md:justify-between md:px-7">
           <p className="font-head text-[17px] font-semibold tracking-snug text-paper">{t('job')}</p>

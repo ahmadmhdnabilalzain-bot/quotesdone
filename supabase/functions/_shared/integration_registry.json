@@ -306,7 +306,7 @@
       "schema.org": "structured-data vocabulary in page markup", "www.w3.org": "SVG/XML namespace", "www.sitemaps.org": "sitemap XML namespace",
       "schemas.openxmlformats.org": "Office XML namespace in a parser fixture", "www.gaeb.de": "GAEB XML namespace in a parser fixture",
       "zz-noor.example.invalid": "reserved test domain in the drawing bench fixture (bench.fixtures.ts)", "evil.example": "reserved test domain in a fixture", "zzdemo.example.invalid": "reserved test domain: the ZZ DEMO vendor e-mail of pdf_native/every_document_we_issue.fixtures.ts, printed with fetch stubbed for that one call; never reached", "example.invalid": "reserved test domain", "db.invalid": "reserved test domain in a harness", "fn.invalid": "reserved test domain in a harness",
-      "wa.me": "a click-to-chat link shown to people", "x.com": "footer link", "www.instagram.com": "footer link", "www.facebook.com": "footer link",
+      "wa.me": "a click-to-chat link shown to people", "www.instagram.com": "footer link", "www.facebook.com": "footer link", "www.tiktok.com": "footer link", "youtube.com": "footer link",
       "consumerrights.ae": "a link shown to a complainant", "status.supabase.com": "the status page named in this registry", "status.esm.sh": "the status page named in this registry"
     }
   },
