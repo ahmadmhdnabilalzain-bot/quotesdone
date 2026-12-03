@@ -13,7 +13,7 @@ Why the markup could not be moved off these lines: in every case the class or co
 
 | # | File:line | Arabic as it ships | English rendering | What changed versus `claude/home-redesign` |
 |---|---|---|---|---|
-| 1 | `src/app/[locale]/brand/page.tsx:39` (public `/ar/brand`) | `هوية QuotesDone` (the cover label); the same line also holds `كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.` / `بيانات نموذجية` / `الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.` | "QuotesDone identity" (cover label); "Every quote arrives sealed. Only the one you choose is ever opened."; "Sample data"; "Figures on this page are sample data for the design system, not measurements." | **Wording changed**, cover label only. Before: `نظام الهوية · الاتجاه أ` ("Identity system · Direction A"). Changed because "Direction A" is an internal label that visitors should not see. The three other strings are unchanged. |
+| 1 | `src/app/[locale]/brand/page.tsx:20` (public `/ar/brand`; the line was 39 before the page was rewritten in round 4) | `هوية QuotesDone` (the cover label); the same line also holds `كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.` / `بيانات نموذجية` / `الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.` | "QuotesDone identity" (cover label); "Every quote arrives sealed. Only the one you choose is ever opened."; "Sample data"; "Figures on this page are sample data for the design system, not measurements." | **Wording changed**, cover label only. Before: `نظام الهوية · الاتجاه أ` ("Identity system · Direction A"). Changed because "Direction A" is an internal label that visitors should not see. The three other strings are unchanged. |
 | 2 | `src/components/ContactInner.tsx:48` | `جارٍ الإرسال…` | "Sending…" | Markup only: the status colour is the token `var(--muted)` instead of the hard-coded `var(--mut,#9DB2B2)`. |
 | 3 | `src/components/ContactInner.tsx:68` | `تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.` | "Could not send. Please email info@quotesdone.com." | Markup only: the error colour is the token `hsl(var(--danger-fg))` instead of `#ff9a9a`. |
 | 4 | `src/components/ContactInner.tsx:69` | `تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.` | "Could not send. Please email info@quotesdone.com." | Markup only: same colour token. |
@@ -127,3 +127,7 @@ The chart tooltip now prints the Arabic month label (`مايو 26`) where it pri
 | 33 | `src/app/[locale]/brand/page.tsx:20` | `هوية QuotesDone` | "QuotesDone identity" | **Wording unchanged since round 3** (row 1). The line moved when the page was rewritten to its logo, colour, typeface and usage sections. |
 
 With these, the review check flags 18 lines in total: rows 15 to 23, 28 and 32 to 33 above, plus the lines it flagged before in `QuoteDocs.tsx` and `Comparison.tsx` (rows 16 to 20). The other rows in this file (24 to 27, 29 to 31) are changes the check cannot see because they sit inside a larger string.
+
+---
+
+**Independent Arabic review of the 18 flagged lines (reported by the lead, 3 December 2026):** 17 fine, no fixes requested. One optional consistency note (use `مخفية` consistently in `AnonymityDiagram.tsx`) was declined by the lead: the shipped wording stays. `أرسل رسالة` stays (it matches the repository's other buttons). The flagged lines are still not recorded in the two lists; recording them is the lead's step.
