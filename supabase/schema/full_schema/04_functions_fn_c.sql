@@ -9579,8 +9579,8 @@ begin
   || coalesce(' ' || v_reg.owner_share, '') || ' -- he is the founder, Chairman and CEO.' || E'\n'
   || 'Licensing authority: ' || coalesce(v_reg.authority, '(not on record)') || '.'
   || ' Licensed activities: ' || coalesce(v_reg.activities, '(not on record)') || '.' || E'\n'
-  || 'Registered contact: ' || coalesce(v_reg.registered_email, '-')
-  || ' / ' || coalesce(v_reg.registered_mobile, '-') || '.' || E'\n'
+  || 'Contact for customers, suppliers and the public: info@quotesdone.com, or the contact form on the website.'
+  || ' The company publishes no phone number and no other e-mail address: never give one out.' || E'\n'
   || 'Online: ' || coalesce(v_reg.e_stores, '-') || E'\n'
   || 'Vision: ' || coalesce(v_vis.vision, '(not on record)') || E'\n'
   || 'Mission: ' || coalesce(v_vis.mission, '(not on record)') || E'\n\n'

@@ -121,3 +121,47 @@ date, SHA-256 pins and labels in `app_secrets`. The carry lists are `supplier_te
 reads production (knowledge rows), so it was NOT run here. Its output is the registry script still to be written; apply
 with `node scripts/apply_sql.mjs <file> --apply --ddl` after the functions are deployed. Other legal pages (privacy, cookie,
 refund, acceptable use, complaints) are served from the repository only.
+
+## 10. Routines, stored rows and the legal reissue (3 Dec 2026, second round)
+
+### 10a. Routines that print the registry contact (live, lead's probe)
+- `public.fn_company_context(integer, text)`: the "Registered contact" lines in the shared core block (every audience).
+  FIXED in the repo: canonical body `supabase/schema/full_schema/04_functions_fn_c.sql` (~line 9582) now names info@quotesdone.com.
+  Live fix: `scripts/sql/the_company_context_names_the_public_contact_and_never_the_registry_row.sql` (exact replacement on the
+  live definition, asserts both audiences print no registry value, no management address, no phone-shaped string, and info@).
+- Every other public routine whose live definition holds the old "REGISTERED CONTACT" fragment: the exact fragment is replaced
+  by `scripts/sql/the_registry_contact_leaves_every_routine_that_writes_knowledge.sql`, which asserts none remain. The routines
+  named in the repository scripts (not verified against production; the script finds them by their live text):
+  fn_company_self_knowledge_sync (the knowledge writer; the main one), fn_company_org_directory_sync, fn_refund_amount_aed,
+  fn_sales_engineer_acts_on_handoff, fn_customer_terms_accept, fn_refund_founder_decision_only and the refund-ladder and
+  nightly routines in the eleven scripts listed in section 8. Audience: customer-reachable (seats write to customers and suppliers).
+
+### 10b. Stored rows that already hold the registry contact (NOT changed; read-only SELECTs for the lead)
+Run these and report the counts. Do not print the matched text; the rows hold the registry values.
+```sql
+select 'agent_knowledge' t, count(*) from public.agent_knowledge where content ~* 'REGISTERED CONTACT'
+union all select 'company_faq', count(*) from public.company_faq where answer ~* 'REGISTERED CONTACT'
+union all select 'support_knowledge', count(*) from public.support_knowledge where body ~* 'REGISTERED CONTACT'
+union all select 'sales_knowledge', count(*) from public.sales_knowledge where content ~* 'REGISTERED CONTACT'
+union all select 'dept_library', count(*) from public.dept_library where content ~* 'REGISTERED CONTACT'
+union all select 'templates', count(*) from public.templates where content ~* 'REGISTERED CONTACT'
+union all select 'kb_chunks', count(*) from public.kb_chunks where content ~* 'REGISTERED CONTACT'
+union all select 'pages', count(*) from public.pages where html ~* 'REGISTERED CONTACT';
+```
+
+### 10c. Legal reissue (contact-only, 3 Dec 2026): database rows
+The served legal texts are mirrored in the database. The contact-only reissue needs the database updated, and the repo did
+NOT write that script (it would have needed production values). The lead must answer these read-only queries first:
+```sql
+select slug, length(html) len, md5(html) h from public.pages where slug in ('legal_terms_body','legal_supplier_body');
+select slug, version, effective_date, content_sha256 from public.legal_documents where slug in ('customer-terms','supplier-agreement');
+select key, case when key like '%html' then md5(value) else value end v from public.app_secrets
+ where key in ('customer_terms_version','customer_terms_label','terms_version','supplier_terms_version','supplier_terms_label',
+   'terms_sha256_customer_version','terms_sha256_customer','terms_sha256_supplier_version','terms_sha256_supplier',
+   'supplier_terms_carries_from','customer_terms_carries_from','supplier_terms_html');
+```
+Values to confirm before the reissue script can be written: the current versions (`customer_terms_version` should be v11,
+`terms_version` v18), the carry lists (`supplier_terms_carries_from` should be 'v17' and the new v19 must carry 'v18';
+`customer_terms_carries_from` does not yet exist), and whether `pages.legal_terms_body` holds the v11 body. Scripts to copy the
+pattern from: `scripts/sql/the_supplier_agreement_v18_lets_a_quotation_be_valid_for_the_period_the_supplier_states.sql`
+(carry and pins) and `scripts/sql/the_founders_mobile_leaves_the_current_legal_texts.sql` (the contact-only registry move).
