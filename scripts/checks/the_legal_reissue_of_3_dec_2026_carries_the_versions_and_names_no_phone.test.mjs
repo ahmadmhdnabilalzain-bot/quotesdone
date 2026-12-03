@@ -32,7 +32,7 @@ test('the carry lists keep every acceptance that stands today: suppliers v17 and
 test('the guards cover both labels, and a re-run prints a PROBE OK verdict that says it was already applied', () => {
   assert.ok(sql.includes("key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 11'"));
   assert.ok(sql.includes("key = 'supplier_terms_label') is distinct from 'Supplier Agreement — Version 18'"));
-  assert.ok(sql.includes("'PROBE OK: already applied, nothing changed'"), 'a re-run prints a PROBE OK verdict that says it was already applied');
+  assert.ok(sql.includes("'PROBE OK: already applied and verified'"), 'a re-run prints a PROBE OK verdict that says it was already applied');
 });
 
 test('the bodies in the script are the bodies the repository generates from legal.json', () => {

@@ -33,7 +33,7 @@
 -- Between steps 2 and 3 a v18 supplier is still accepted (the old pins), so run 3 straight after 2.
 --
 -- Ends with a verdict row that starts with PROBE OK in both outcomes: 'PROBE OK: applied and verified' on a fresh apply,
--- 'PROBE OK: already applied, nothing changed' on a re-run. apply_sql.mjs counts only verdicts that start with PROBE OK or
+-- 'PROBE OK: already applied and verified' on a re-run (the re-run probes the same state first). apply_sql.mjs counts only verdicts that start with PROBE OK or
 -- PROBE FAILED, and treats an apply with no verdict as failed. The pre-state is recorded before the DO block, in a
 -- transaction-local setting, so the final row reports what THIS apply did.
 
@@ -119,7 +119,22 @@ declare
 begin
   -- Already applied? Then nothing to do (a re-run is a no-op).
   if exists (select 1 from public.legal_documents where slug = 'customer-terms' and version = 'v12') then
-    raise notice 'legal reissue of 3 Dec 2026 is already applied; nothing to do';
+    -- A re-run changes nothing, but it still verifies the state it would have written.
+  if (select body_html from public.legal_documents where slug = 'customer-terms') is distinct from v_terms
+     or (select version from public.legal_documents where slug = 'customer-terms') is distinct from 'v12'
+     or (select content_sha256 from public.legal_documents where slug = 'customer-terms') is distinct from encode(sha256(convert_to(v_terms, 'UTF8')), 'hex')
+     or (select body_html from public.legal_documents where slug = 'supplier-agreement') is distinct from v_supplier
+     or (select version from public.legal_documents where slug = 'supplier-agreement') is distinct from 'v19'
+     or (select content_sha256 from public.legal_documents where slug = 'supplier-agreement') is distinct from encode(sha256(convert_to(v_supplier, 'UTF8')), 'hex')
+     or (select value from public.app_secrets where key = 'supplier_terms_carries_from') is distinct from 'v17,v18'
+     or (select value from public.app_secrets where key = 'customer_terms_carries_from') is distinct from 'v11'
+     or (select count(*) from public.legal_documents where (slug, category, content_sha256) in (
+           ('customer-terms-v11', 'archived', 'b7bf27219950e172f8778bcb8b4ebcb53b0d3ccc14b1f92291160e74c0101a35'),
+           ('supplier-agreement-v18', 'archived', 'c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4'))) <> 2
+     or position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
+    raise exception 'PROBE FAILED: the stored legal state is not the reissued state (or an archive row is not the old text); nothing changed';
+  end if;
+    raise notice 'legal reissue of 3 Dec 2026 is already applied and verified; nothing to do';
     return;
   end if;
 
@@ -194,6 +209,11 @@ begin
      or (select content_sha256 from public.legal_documents where slug = 'supplier-agreement') is distinct from v_pinned_supplier then
     raise exception 'PROBE FAILED: a pin does not match the stored body; the reissue is rolled back';
   end if;
+  if (select count(*) from public.legal_documents where (slug, category, content_sha256) in (
+        ('customer-terms-v11', 'archived', 'b7bf27219950e172f8778bcb8b4ebcb53b0d3ccc14b1f92291160e74c0101a35'),
+        ('supplier-agreement-v18', 'archived', 'c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4'))) <> 2 then
+    raise exception 'PROBE FAILED: an archive row is not the old text byte for byte (on conflict do nothing would hide a collision); rolled back';
+  end if;
   if (select body_html from public.legal_documents where slug = 'supplier-agreement') is distinct from v_supplier
      or (select body_html from public.legal_documents where slug = 'customer-terms') is distinct from v_terms
      or (select value from public.app_secrets where key = 'supplier_terms_html') is distinct from v_supplier then
@@ -210,4 +230,4 @@ end
 $qd$;
 
 select case when current_setting('qd.legal_reissue_already_applied', true) = 'true'
-  then 'PROBE OK: already applied, nothing changed' else 'PROBE OK: applied and verified' end as verdict;
+  then 'PROBE OK: already applied and verified' else 'PROBE OK: applied and verified' end as verdict;

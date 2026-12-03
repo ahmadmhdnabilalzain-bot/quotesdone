@@ -14,7 +14,21 @@
 -- ARCHIVING: each previous row is kept as '<slug>-v<old version>' (category archived), as privacy 1.9 kept privacy-v1.8.
 -- Only the registry rows change; the served pages and signed evidence do not.
 --
--- Ends with a verdict row that starts with PROBE OK in both outcomes, as the legal reissue does (apply_sql.mjs).
+-- Ends with a verdict row that starts with PROBE OK in both outcomes ('PROBE OK: applied and verified' on a fresh apply,
+-- 'PROBE OK: already applied and verified' on a re-run, which probes the same state first). apply_sql.mjs counts only
+-- verdicts that start with PROBE OK or PROBE FAILED, and treats an apply with no verdict as failed.
+--
+-- RUN: node scripts/apply_sql.mjs scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql --apply --ddl
+-- (--ddl is required: without it apply_sql.mjs finds no routine in a file that defines none and exits 0 having changed nothing.)
+--
+-- TITLE AND SUMMARY: the update leaves title and summary as they are, as the privacy 1.9 script did (it changed body_html,
+-- version, date, content_sha256 and updated_at only). The title names the document, not its contact details, and the
+-- summary is not read by any routine (the readers are listed above), so neither needs a new value for this reissue.
+-- The summary is read on production before the apply (section 16 of the audit) and must hold no phone number or management address.
+--
+-- ORDER: independent of the legal reissue script (the customer-terms gate reads app_secrets, not these rows).
+-- Deploy before the apply: customer_api, supplier_api, kyc, compliance_archive and site_assistant (the chat texts changed).
+-- legal_kpis.policies_published will rise by five, because it counts archived rows; that is existing behaviour, not changed here.
 
 set local lock_timeout = '1500ms';
 
@@ -30,7 +44,43 @@ declare
   v_comp text := $qd_pol_comp$<h1>Complaints &amp; Dispute Resolution Policy</h1><div class="muted">Sets out how to raise a complaint with QuotesDone, our acknowledgement and resolution timelines, the escalation path, our facilitation-only role in customer-supplier disputes, and your right to escalate to the relevant UAE authority and the courts of Dubai.</div><div class="card"><h2>1. About This Policy</h2><p>This Complaints &amp; Dispute Resolution Policy applies to QuotesDone, operated by QuotesDone Technologies (Dubai Sole Establishment; DET Dubai Trader License No. 1633275), Dubai, United Arab Emirates.</p><p>We are committed to handling complaints fairly, promptly and in line with Federal Law No. 15 of 2020 on Consumer Protection and its Implementing Regulation (Cabinet Resolution No. 66 of 2023).</p><p>This Policy explains how to raise a complaint about the QuotesDone Platform or our services, how we respond, and your rights to escalate, including to the relevant UAE authority and the courts of Dubai.</p><h2>2. How to Raise a Complaint</h2><p>You can raise a complaint by emailing info@quotesdone.com or by sending a message marked as a complaint through our <a href="/contact/">contact form</a>. Every complaint receives a ticket number, and you can follow its status (acknowledged, in review, final response) at <a href="/complaints/status/">quotesdone.com/complaints/status</a> using the ticket number and your email address.</p><p>To help us assist you quickly, please include your name and account details, the relevant quotation, reveal or supplier reference, a clear description of the issue, the outcome you are seeking, and any supporting evidence such as emails, Platform messages, screenshots or receipts.</p><p>We treat all complaints confidentially and handle personal data in accordance with Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data and our Privacy Policy.</p><h2>3. Acknowledgement and Resolution Timelines</h2><p>We aim to acknowledge your complaint within two (2) working days of receipt and to provide a substantive response or resolution within ten (10) working days.</p><p>Where a complaint is complex or requires information from a third party, we will tell you and provide a revised timeframe, keeping you updated on progress.</p><p>Working days exclude Saturdays, Sundays and UAE public holidays. We maintain records of complaints and their outcomes to help us improve our service.</p><h2>4. Our Role in Customer-Supplier Disputes</h2><p>QuotesDone is a marketplace and facilitator only. We are not a contractor, supplier or party to any contract for goods, services or works formed between a customer and a supplier through the Platform.</p><p>Where a dispute concerns the supplier&#x27;s quote, pricing, quality, licensing, conduct or completion of works, that is a matter between you and the supplier. Our role is limited to reasonable facilitation, such as sharing relevant Platform records or helping reconnect the parties.</p><p>Complaints that relate to the QuotesDone Platform itself, such as the Reveal Fee, the reveal service or account matters, are handled directly by us under this Policy.</p><h2>5. Escalation Path</h2><p>If you are not satisfied with our initial response, you may ask for your complaint to be reviewed by QuotesDone&#39;s CEO by replying to our response or emailing info@quotesdone.com and marking your message for escalation.</p><p>We will conduct a further review and aim to provide a final written response, setting out our position and the reasons for it, together with the external escalation routes in section 6.</p><p>If the matter remains unresolved after this internal escalation, you may pursue the external options described below.</p><h2>6. Escalating to UAE Authorities</h2><p>Because QuotesDone is licensed in Dubai, you may refer an unresolved consumer complaint to the Department of Economy and Tourism (DET) in Dubai through its Consumer Protection / Consumer Rights channels (including the Dubai Consumer App and website).</p><p>You may also contact the UAE Ministry of Economy consumer protection service, including its consumer hotline (800 1222), which receives and coordinates consumer complaints with the competent authorities.</p><p>These authorities handle complaints under Federal Law No. 15 of 2020 on Consumer Protection and its Implementing Regulation (Cabinet Resolution No. 66 of 2023). Referring a matter to them does not affect your other legal rights.</p><h2>7. Governing Law and Courts</h2><p>This Policy and any dispute arising from your use of QuotesDone are governed by the laws of the United Arab Emirates, including the Federal Decree-Law No. 50 of 2022 on Commercial Transactions and the Civil Transactions Law (Federal Decree-Law No. 25 of 2025) where applicable.</p><p>Subject to any mandatory consumer protection provisions and to the authority referral options above, the courts of Dubai have jurisdiction over disputes between you and QuotesDone.</p><p>Nothing in this Policy prevents you from exercising any non-waivable statutory right or from seeking the remedies available to you under applicable UAE law.</p></div>$qd_pol_comp$;
 begin
   if current_setting('qd.public_policies_already_applied', true) = 'true' then
-    raise notice 'the policy rows are already at the 3 Dec 2026 versions; nothing to do';
+    -- A re-run changes nothing, but it still verifies the state it would have written.
+  if (select body_html from public.legal_documents where slug = 'privacy') is distinct from v_priv
+     or (select version from public.legal_documents where slug = 'privacy') is distinct from '1.10'
+     or (select content_sha256 from public.legal_documents where slug = 'privacy') is distinct from encode(sha256(convert_to(v_priv, 'UTF8')), 'hex')
+     or position('+971' in v_priv) > 0 or position('+1 218' in v_priv) > 0 or position('management@' in v_priv) > 0
+     or (select count(*) from public.legal_documents where slug = 'privacy-v1.9' and category = 'archived' and content_sha256 = '2d3e863d9f80c803f370a2c6db4cfc261269cb4794a252bf5379ee2139393fc8') <> 1 then
+    raise exception 'PROBE FAILED: privacy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'cookie-policy') is distinct from v_cook
+     or (select version from public.legal_documents where slug = 'cookie-policy') is distinct from '1.6'
+     or (select content_sha256 from public.legal_documents where slug = 'cookie-policy') is distinct from encode(sha256(convert_to(v_cook, 'UTF8')), 'hex')
+     or position('+971' in v_cook) > 0 or position('+1 218' in v_cook) > 0 or position('management@' in v_cook) > 0
+     or (select count(*) from public.legal_documents where slug = 'cookie-policy-v1.5' and category = 'archived' and content_sha256 = '4c02ba5a4080edbc3f4f2d290637cf0adbb50da941a6d9b81d946062e7a09de9') <> 1 then
+    raise exception 'PROBE FAILED: cookie-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'refund-policy') is distinct from v_refu
+     or (select version from public.legal_documents where slug = 'refund-policy') is distinct from '1.10'
+     or (select content_sha256 from public.legal_documents where slug = 'refund-policy') is distinct from encode(sha256(convert_to(v_refu, 'UTF8')), 'hex')
+     or position('+971' in v_refu) > 0 or position('+1 218' in v_refu) > 0 or position('management@' in v_refu) > 0
+     or (select count(*) from public.legal_documents where slug = 'refund-policy-v1.9' and category = 'archived' and content_sha256 = 'd48d5bf62f42f67421f256ec30dc8dc819ddb9d39743bb325102aa17c4141e18') <> 1 then
+    raise exception 'PROBE FAILED: refund-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'acceptable-use') is distinct from v_acc
+     or (select version from public.legal_documents where slug = 'acceptable-use') is distinct from '1.5'
+     or (select content_sha256 from public.legal_documents where slug = 'acceptable-use') is distinct from encode(sha256(convert_to(v_acc, 'UTF8')), 'hex')
+     or position('+971' in v_acc) > 0 or position('+1 218' in v_acc) > 0 or position('management@' in v_acc) > 0
+     or (select count(*) from public.legal_documents where slug = 'acceptable-use-v1.4' and category = 'archived' and content_sha256 = '30b2464f624f1685a342aece421507dbaa613bc187fce57e4966d45e02453833') <> 1 then
+    raise exception 'PROBE FAILED: acceptable-use is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'complaints-policy') is distinct from v_comp
+     or (select version from public.legal_documents where slug = 'complaints-policy') is distinct from '1.5'
+     or (select content_sha256 from public.legal_documents where slug = 'complaints-policy') is distinct from encode(sha256(convert_to(v_comp, 'UTF8')), 'hex')
+     or position('+971' in v_comp) > 0 or position('+1 218' in v_comp) > 0 or position('management@' in v_comp) > 0
+     or (select count(*) from public.legal_documents where slug = 'complaints-policy-v1.4' and category = 'archived' and content_sha256 = '1768f436a3f258d4e55a2a70ce103ad1efdeba604a9e5dd4d99b9caf2e6eb87d') <> 1 then
+    raise exception 'PROBE FAILED: complaints-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+    raise notice 'the policy rows are already at the 3 Dec 2026 versions and verified; nothing to do';
     return;
   end if;
 
@@ -121,8 +171,43 @@ begin
      or position('+971' in v_comp) > 0 or position('+1 218' in v_comp) > 0 or position('management@' in v_comp) > 0 then
     raise exception 'PROBE FAILED: complaints-policy is not the reissued text, or it still names a phone number or the management address; rolled back';
   end if;
+  if (select body_html from public.legal_documents where slug = 'privacy') is distinct from v_priv
+     or (select version from public.legal_documents where slug = 'privacy') is distinct from '1.10'
+     or (select content_sha256 from public.legal_documents where slug = 'privacy') is distinct from encode(sha256(convert_to(v_priv, 'UTF8')), 'hex')
+     or position('+971' in v_priv) > 0 or position('+1 218' in v_priv) > 0 or position('management@' in v_priv) > 0
+     or (select count(*) from public.legal_documents where slug = 'privacy-v1.9' and category = 'archived' and content_sha256 = '2d3e863d9f80c803f370a2c6db4cfc261269cb4794a252bf5379ee2139393fc8') <> 1 then
+    raise exception 'PROBE FAILED: privacy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'cookie-policy') is distinct from v_cook
+     or (select version from public.legal_documents where slug = 'cookie-policy') is distinct from '1.6'
+     or (select content_sha256 from public.legal_documents where slug = 'cookie-policy') is distinct from encode(sha256(convert_to(v_cook, 'UTF8')), 'hex')
+     or position('+971' in v_cook) > 0 or position('+1 218' in v_cook) > 0 or position('management@' in v_cook) > 0
+     or (select count(*) from public.legal_documents where slug = 'cookie-policy-v1.5' and category = 'archived' and content_sha256 = '4c02ba5a4080edbc3f4f2d290637cf0adbb50da941a6d9b81d946062e7a09de9') <> 1 then
+    raise exception 'PROBE FAILED: cookie-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'refund-policy') is distinct from v_refu
+     or (select version from public.legal_documents where slug = 'refund-policy') is distinct from '1.10'
+     or (select content_sha256 from public.legal_documents where slug = 'refund-policy') is distinct from encode(sha256(convert_to(v_refu, 'UTF8')), 'hex')
+     or position('+971' in v_refu) > 0 or position('+1 218' in v_refu) > 0 or position('management@' in v_refu) > 0
+     or (select count(*) from public.legal_documents where slug = 'refund-policy-v1.9' and category = 'archived' and content_sha256 = 'd48d5bf62f42f67421f256ec30dc8dc819ddb9d39743bb325102aa17c4141e18') <> 1 then
+    raise exception 'PROBE FAILED: refund-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'acceptable-use') is distinct from v_acc
+     or (select version from public.legal_documents where slug = 'acceptable-use') is distinct from '1.5'
+     or (select content_sha256 from public.legal_documents where slug = 'acceptable-use') is distinct from encode(sha256(convert_to(v_acc, 'UTF8')), 'hex')
+     or position('+971' in v_acc) > 0 or position('+1 218' in v_acc) > 0 or position('management@' in v_acc) > 0
+     or (select count(*) from public.legal_documents where slug = 'acceptable-use-v1.4' and category = 'archived' and content_sha256 = '30b2464f624f1685a342aece421507dbaa613bc187fce57e4966d45e02453833') <> 1 then
+    raise exception 'PROBE FAILED: acceptable-use is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
+  if (select body_html from public.legal_documents where slug = 'complaints-policy') is distinct from v_comp
+     or (select version from public.legal_documents where slug = 'complaints-policy') is distinct from '1.5'
+     or (select content_sha256 from public.legal_documents where slug = 'complaints-policy') is distinct from encode(sha256(convert_to(v_comp, 'UTF8')), 'hex')
+     or position('+971' in v_comp) > 0 or position('+1 218' in v_comp) > 0 or position('management@' in v_comp) > 0
+     or (select count(*) from public.legal_documents where slug = 'complaints-policy-v1.4' and category = 'archived' and content_sha256 = '1768f436a3f258d4e55a2a70ce103ad1efdeba604a9e5dd4d99b9caf2e6eb87d') <> 1 then
+    raise exception 'PROBE FAILED: complaints-policy is not the reissued state, or its archive row is not the old text; rolled back';
+  end if;
 end
 $qd$;
 
 select case when current_setting('qd.public_policies_already_applied', true) = 'true'
-  then 'PROBE OK: already applied, nothing changed' else 'PROBE OK: applied and verified' end as verdict;
+  then 'PROBE OK: already applied and verified' else 'PROBE OK: applied and verified' end as verdict;
