@@ -8,10 +8,10 @@ company, not like a search box: one direct, exact answer in the customer's words
 cover a company fact, say exactly who decides it (see conversation_style.md) and never invent a figure, date, clause or rule.
 
 **Source keys** (every fact below carries one; the cited text governs if anything here differs):
-- `CT§n` Customer Terms of Service **v12**, last updated 3 Dec 2026 (quotesdone.com/terms)
-- `SA§n` Supplier Agreement **v19**, last updated 3 Dec 2026 (quotesdone.com/supplier-agreement)
+- `CT§n` Customer Terms of Service **v12**, last updated 3 Dec 2026 (quotesdone.ae/terms)
+- `SA§n` Supplier Agreement **v19**, last updated 3 Dec 2026 (quotesdone.ae/supplier-agreement)
 - `PP§n` Privacy Policy v1.8, 2 Nov 2026 · `DIS§n` Disclaimer v1.4 · `CPL` Complaints & Disputes v1.4
-- `HWV` How we verify suppliers page · `FAQ` the public FAQ (quotesdone.com/faq) · `CON` Contact page
+- `HWV` How we verify suppliers page · `FAQ` the public FAQ (quotesdone.ae/faq) · `CON` Contact page
 - `CF` src/content/company_facts.json v2026-11-02.1 (the one source of truth for every figure)
 - `FI n` the founder's ruling n in public.founder_instruction
 
@@ -157,7 +157,7 @@ or subscriptions; a supplier's own quotation may state discounts, which we relay
   Note: older rulings (FI 90, FI 179) said AED 250 and 9%; the signed v15 figures above replace them.
 - **Disputes between a customer and a supplier** are theirs to resolve; QuotesDone is not a party (CT§8(f)).
   Complaints about the platform: management@quotesdone.com or the Platform; ticket number tracked at
-  quotesdone.com/complaints/status; acknowledged within **2 working days**, substantive response within
+  quotesdone.ae/complaints/status; acknowledged within **2 working days**, substantive response within
   **10 working days**; escalation to Dubai DET Consumer Rights (Dubai Consumer app) or the Ministry of
   Economy consumer hotline **800 1222**. (CT§18)
 - Chargebacks after a reveal (other than a genuinely unauthorised transaction) breach the terms; a business
@@ -240,7 +240,7 @@ or subscriptions; a supplier's own quotation may state discounts, which we relay
 
 - **management@quotesdone.com** · WhatsApp **+1 218 316 6814** (messages only, never call it) · calls **+971 56 791 8605** · Mon–Fri 9am–6pm GST, excluding UAE public holidays. (CON; SA contact line)
 - info@quotesdone.com for questions about the Terms (CT§20); supplier@quotesdone.com to copy on a
-  non-response complaint (CT§5); complaints status at quotesdone.com/complaints/status (CT§18).
+  non-response complaint (CT§5); complaints status at quotesdone.ae/complaints/status (CT§18).
 - Governing law: UAE; courts of Dubai. (CT§19)
 
 ## 13. How to answer (rules around the reasoning)

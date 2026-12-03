@@ -18,7 +18,7 @@ import { personName } from '../_shared/supplier_terms.ts';
 const BRAND = new URL('../pdf_native/fixtures/brand/', import.meta.url);
 const fetchBytes = async (p: string) => /.ttf$/.test(p) ? await Deno.readFile(new URL(p, BRAND)) : null;
 const HASH = 'ab'.repeat(32);
-const AGREEMENT = 'https://quotesdone.com/supplier-agreement';
+const AGREEMENT = 'https://quotesdone.ae/supplier-agreement';
 
 function englishCertificate(signatory: string) {
   const row = { company_name: '', licence_legal_name: 'ZZ DEMO Monday Checklist Trading L.L.C.', trade_license_no: 'ZZ-1692-001',

@@ -4,7 +4,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { ADD_CONTACT_FACT, claimLinkOf, customerFacts, NEXT_STEP_PORTAL, NEXT_STEP_REGISTER, PORTAL_LEAD, PORTAL_URL, registeredSupplierFacts, SUPPLIER_SIGN_IN_FACT, supplierFacts, supplierTermsFact, unregisteredSupplierFacts, withClaimLink, withoutWriteToUs } from './account_facts.ts';
 
-const LINK = 'https://quotesdone.com/portal?t=0f6c1e1e-aaaa-4bbb-8ccc-123456789abc';
+const LINK = 'https://quotesdone.ae/portal?t=0f6c1e1e-aaaa-4bbb-8ccc-123456789abc';
 const FACTS = unregisteredSupplierFacts('ZZ DEMO Audit Co', LINK);
 const onOwnLine = (t: string) => t.split('\n').some((l) => l.trim() === LINK);
 
@@ -14,7 +14,7 @@ const C8 = 'The only mandatory document to upload is your valid UAE trade licenc
 
 Deno.test('the facts name the link the reply must carry', () => {
   assertEquals(claimLinkOf(FACTS), LINK);
-  assertEquals(claimLinkOf(unregisteredSupplierFacts('', 'https://quotesdone.com/portal')), 'https://quotesdone.com/portal');
+  assertEquals(claimLinkOf(unregisteredSupplierFacts('', 'https://quotesdone.ae/portal')), 'https://quotesdone.ae/portal');
 });
 for (const [name, body] of [['c2 (cost, reasoned)', C2], ['c5 (Arabic, direct)', C5], ['c8 (documents, reasoned)', C8]]) {
   Deno.test(`audit case ${name}: the reply that dropped the link now carries it on its own line`, () => {

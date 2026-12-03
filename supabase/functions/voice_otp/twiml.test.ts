@@ -1,39 +1,21 @@
-// A UAE caller hears quotesdone.ae; everyone else hears quotesdone.com.
+// Every caller hears quotesdone.ae, whatever country they ring from.
 //
-// The founder's TDRA rule of 14 Sep applied to a phone call. Twilio posts FromCountry on every
-// voice webhook, so the country is a fact about the call and not a guess — but it is occasionally
-// absent, which is why the E.164 number is a second reading of the same thing.
+// Owner decision of 3 Dec 2026: quotesdone.ae is the ONE web address (it replaces the TDRA split of
+// 14 Sep, where a UAE caller heard .ae and everyone else .com).
 //
 //   deno test supabase/functions/voice_otp/twiml.test.ts
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
-import { inUae, twiml } from './twiml.ts';
+import { twiml } from './twiml.ts';
 
-Deno.test('the caller country decides the domain, by FromCountry or by the number', () => {
-  assert(inUae('AE', ''));
-  assert(inUae('ae', ''));
-  assert(inUae('', '+971509319355'));
-  assert(inUae('', 'whatsapp:+971 50 931 9355'), 'punctuation and a scheme prefix must not hide a UAE number');
-  assert(!inUae('GB', '+447700900000'));
-  assert(!inUae('', '+14155550100'));
-  assert(!inUae('', ''), 'unknown caller is not assumed to be in the UAE; .com redirects them itself');
-  // The country wins when the two disagree: a UAE roamer calling from a foreign SIM is still here.
-  assert(inUae('AE', '+447700900000'));
-});
-
-Deno.test('both languages carry the same domain, and only one of the two domains appears', () => {
-  const ae = twiml(true);
-  assertStringIncludes(ae, 'contact page on quotesdone.ae;');
-  assertStringIncludes(ae, 'موقعنا quotesdone.ae،');
-  assertEquals(ae.includes('quotesdone.com'), false, 'a UAE caller must not hear the .com host');
-
-  const com = twiml(false);
-  assertStringIncludes(com, 'contact page on quotesdone.com;');
-  assertStringIncludes(com, 'موقعنا quotesdone.com،');
-  assertEquals(com.includes('quotesdone.ae'), false);
+Deno.test('both languages carry the one domain, quotesdone.ae, and never the old .com host', () => {
+  const x = twiml();
+  assertStringIncludes(x, 'contact page on quotesdone.ae;');
+  assertStringIncludes(x, 'موقعنا quotesdone.ae،');
+  assertEquals(x.includes('quotesdone.com'), false, 'no caller may hear the .com host');
 });
 
 Deno.test('it is TwiML that hangs up, and it is no longer the 410', () => {
-  for (const x of [twiml(true), twiml(false)]) {
+  for (const x of [twiml()]) {
     assert(x.startsWith('<?xml version="1.0" encoding="UTF-8"?><Response>'));
     assertStringIncludes(x, '<Say language="en-US" loop="2">');
     assertStringIncludes(x, 'Send a WhatsApp message to this same number');

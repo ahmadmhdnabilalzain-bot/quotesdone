@@ -300,7 +300,7 @@ Deno.test('menu_choice: a typed option is REASONED to that option; held, it is n
 
 Deno.test('every option routes to its own flow', async () => {
   const cases: Array<[string, RegExp, Partial<MenuContext>]> = [
-    ['qd_new', /quotesdone\.com\/me\?new=1/, {}],
+    ['qd_new', /quotesdone\.ae\/me\?new=1/, {}],
     ['qd_follow', /Request 1042: Quotes received/, { audience: 'customer', name: 'ZZ DEMO', requests: [{ rfq_no: 1042, status: 'quoted', created_at: '2026-09-20T10:00:00Z' }] }],
     ['qd_supplier', /register|Register/, {}],
     ['qd_general', /type your question/, {}],
@@ -322,7 +322,7 @@ Deno.test('follow-up: an unknown number is told plainly nothing is registered on
   const h = harness({ ctx: { audience: 'unknown', requests: [] }, history: [{ route: 'menu_welcome', await: null, lang: 'en' }] });
   await menuTurn(h.d, msg('Follow up my request'));
   assertMatch(h.sent[0].body, /There is no request registered under this mobile number \(or its email\)/);
-  assertMatch(h.sent[0].body, /https:\/\/quotesdone\.com\/me\?new=1/);
+  assertMatch(h.sent[0].body, /https:\/\/quotesdone\.ae\/me\?new=1/);
   assert(!h.sent[0].body.includes('9'));
 });
 
@@ -516,13 +516,13 @@ Deno.test('763/2 links go to the right portal: customers and strangers to /me, o
     for (const lang of ['en', 'ar'] as Lang[]) {
       const t = optionReply(id, lang, ctx);
       assert(!t.includes('/portal'), id + ' ' + lang + ' must not send a customer to the supplier portal: ' + t);
-      assert(t.includes(lang === 'ar' ? 'https://quotesdone.com/ar/me?new=1' : 'https://quotesdone.com/me?new=1'), id + ' ' + lang);
+      assert(t.includes(lang === 'ar' ? 'https://quotesdone.ae/ar/me?new=1' : 'https://quotesdone.ae/me?new=1'), id + ' ' + lang);
     }
   }
   const listed = optionReply('qd_follow', 'en', { audience: 'customer', name: 'ZZ DEMO', requests: [
     { id: '00000000-0000-4000-8000-000000000001', rfq_no: 1042, status: 'quoted', created_at: '2026-09-20T10:00:00Z' }] });
-  assertMatch(listed, /Request 1042: Quotes received \(opened 2026-09-20\)\nhttps:\/\/quotesdone\.com\/me\?request=00000000-0000-4000-8000-000000000001/);
-  assertMatch(optionReply('qd_supplier', 'en', { audience: 'supplier', name: 'ZZ DEMO Co', approved: true }), /https:\/\/quotesdone\.com\/portal$/);
+  assertMatch(listed, /Request 1042: Quotes received \(opened 2026-09-20\)\nhttps:\/\/quotesdone\.ae\/me\?request=00000000-0000-4000-8000-000000000001/);
+  assertMatch(optionReply('qd_supplier', 'en', { audience: 'supplier', name: 'ZZ DEMO Co', approved: true }), /https:\/\/quotesdone\.ae\/portal$/);
   assertMatch(optionReply('qd_follow', 'en', { audience: 'supplier', name: 'ZZ DEMO Co', approved: true }), /\/portal$/);
 });
 
@@ -605,8 +605,8 @@ Deno.test('271: the founder\'s exact message after the menu gets the grouped cov
   assertMatch(body, /• MEP & Building Systems: HVAC & air conditioning, Electrical/);
   assert(body.indexOf('• Construction & Building') < body.indexOf('• MEP & Building Systems'), 'groups in their sort order');
   assert(!/• MEP: |• Fit-out & finishes|• Services & tech/.test(body), 'none of the five retired groups');
-  assertMatch(body, /only to suppliers of that exact trade\. New trades are welcome: https:\/\/quotesdone\.com\/supplier/);
-  assertMatch(body, /Request a quotation: https:\/\/quotesdone\.com\/me\?new=1/);
+  assertMatch(body, /only to suppliers of that exact trade\. New trades are welcome: https:\/\/quotesdone\.ae\/supplier/);
+  assertMatch(body, /Request a quotation: https:\/\/quotesdone\.ae\/me\?new=1/);
   assert(body.length <= 1700, 'fits one WhatsApp message: ' + body.length);
   assert(!INTERNAL.test(body), 'internal wording: ' + body.match(INTERNAL));
   assertEquals(h.rows[0].route, 'faq_answer');
@@ -620,8 +620,8 @@ Deno.test('a reasoned coverage question gets the list, in English and formal Ara
   const ar = coverageReply('coverage:list', TRADES, 'ar')!;
   assertMatch(ar, /^نطابق طلبات عروض الأسعار مع موردين موثّقين في الإمارات/);
   accountsForEveryTrade(ar, 'ar');
-  assertMatch(ar, /\nhttps:\/\/quotesdone\.com\/ar\/supplier\n/); // a link on its own line in RTL text
-  assertMatch(ar, /\nhttps:\/\/quotesdone\.com\/ar\/me\?new=1$/);
+  assertMatch(ar, /\nhttps:\/\/quotesdone\.ae\/ar\/supplier\n/); // a link on its own line in RTL text
+  assertMatch(ar, /\nhttps:\/\/quotesdone\.ae\/ar\/me\?new=1$/);
   assert(ar.length <= 1500, 'Arabic fits one WhatsApp message: ' + ar.length);
   assertMatch(coverageReply('trade:mep_general', TRADES, 'en')!, /^Yes, MEP \(combined\) is one of the trades we match quotation requests to\./);
   assertMatch(coverageReply('trade:landscaping', TRADES, 'ar')!, /^نعم، تنسيق الحدائق والمسابح من التخصصات/);
@@ -760,9 +760,9 @@ Deno.test('777: a size question from ANY number gets the capability answer, neve
       assertEquals(h.asked.length, 0, aud + ': ' + q + ' must not even read the figures');
       // a supplier is answered in English whatever he wrote in (founder ruling 1008; replyLang, 10 Nov 2026)
       if (lang === 'ar' && aud !== 'supplier') {
-        assertMatch(body, /نطابق كل طلب عرض سعر مع موردين موثّقين[\s\S]*لطلب عرض سعر:\nhttps:\/\/quotesdone\.com\/ar\/me\?new=1[\s\S]*«قائمة»/);
+        assertMatch(body, /نطابق كل طلب عرض سعر مع موردين موثّقين[\s\S]*لطلب عرض سعر:\nhttps:\/\/quotesdone\.ae\/ar\/me\?new=1[\s\S]*«قائمة»/);
       } else {
-        assertMatch(body, /We match each quotation request to verified suppliers across the UAE in the exact trade[\s\S]*To request a quotation: https:\/\/quotesdone\.com\/me\?new=1\n\nReply MENU/);
+        assertMatch(body, /We match each quotation request to verified suppliers across the UAE in the exact trade[\s\S]*To request a quotation: https:\/\/quotesdone\.ae\/me\?new=1\n\nReply MENU/);
       }
     }
   }

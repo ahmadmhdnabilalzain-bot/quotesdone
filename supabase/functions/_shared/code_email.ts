@@ -1,4 +1,5 @@
 import { BRAND } from './brand.ts';
+import { LEGACY_ORIGIN } from './site_origins.ts';
 
 // THE ONE-TIME CODE EMAIL, in the person's registered language (14 Sep 2026, agent: customer_support).
 // login_otp (sign-in) and kyc (email confirmation) each carried a near-identical copy of this; one
@@ -12,7 +13,7 @@ import { BRAND } from './brand.ts';
 // quotesdone.com (the /m/brand proxy), not the storage host, for the reason above. This card is white, so the
 // on-light artwork is the one that reads on it.
 const LOGO_H = 26;
-const LOGO = 'https://quotesdone.com/m/brand/' + BRAND.lockupLightTrimmed;
+const LOGO = LEGACY_ORIGIN + '/m/brand/' + BRAND.lockupLightTrimmed;
 const LOGO_W = Math.round(LOGO_H * BRAND.lockupTrimmedAspect);
 
 const COPY = {

@@ -223,7 +223,7 @@ Deno.test('the case records the reply that was delivered, once; a reply Twilio r
 Deno.test('an Arabic reply that carried the trade sentence is marked said too', async () => {
   const w = world({ audience: 'customer', name: 'ZZ DEMO Customer', requests: [] });
   w.state = { ...STATE, language: 'ar' };
-  const ar = 'شكرًا لكم. نعمل حاليًا على اعتماد موردين موثّقين لهذا النشاط، لذا الطلبات فيه غير مفتوحة بعد. سجّلوا هنا وسنبلغكم فور فتحه: https://quotesdone.com/ar/me?new=1';
+  const ar = 'شكرًا لكم. نعمل حاليًا على اعتماد موردين موثّقين لهذا النشاط، لذا الطلبات فيه غير مفتوحة بعد. سجّلوا هنا وسنبلغكم فور فتحه: https://quotesdone.ae/ar/me?new=1';
   w.tradeGate = { state: 'not_open', codes: ['staff_transport'], closed: [{ code: 'staff_transport', verified: 0, open_at: 10 }], message: ar, waitlisted: true };
   w.script = Array(12).fill(ar + '\nكم عدد الموظفين؟');
   await inbound(w, C, 'ZZ DEMO أحتاج باص لأربعين موظف من الشارقة إلى جافزا كل يوم');

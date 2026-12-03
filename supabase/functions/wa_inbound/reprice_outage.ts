@@ -18,9 +18,10 @@
 // A message with no amount cannot be a re-price (directive_gate.ts), so it takes the ordinary path as before.
 // prevented by: wa_inbound/reprice_outage.test.ts
 import { amountsInOwnWords } from './directive_gate.ts';
+import { CANONICAL_ORIGIN } from '../_shared/site_origins.ts';
 
 export const REPRICE_SURFACE = 'wa_inbound.supplier_reprice';
-export const PORTAL = 'https://quotesdone.com/portal';
+export const PORTAL = CANONICAL_ORIGIN + '/portal';
 
 /** The directive reading's answer: a reading, or an outage (no model read the message). */
 // instruction (16 Nov 2026, sales_engineer): the same reading also says whether the message is one of the supplier's instructions

@@ -29,6 +29,7 @@
 // scripts/checks/every_admin_door_requires_a_two_step_session.test.mjs (no function reads admin_emails
 // to grant power without this module).
 import { signedInUser, AUTH_TIMEOUT_MS } from './signed_in_user.ts';
+import { CANONICAL_ORIGIN } from './site_origins.ts';
 
 type AuthUser = { id: string; email?: string | null; factors?: { factor_type?: string; status?: string }[] | null };
 type AuthLike = {
@@ -37,7 +38,7 @@ type AuthLike = {
 export type SecretReader = (key: string) => Promise<string | null | undefined>;
 
 /** Where the second factor is set up and entered. Named in every refusal so the step is never a guess. */
-export const TWO_STEP_URL = 'https://quotesdone.com/admin';
+export const TWO_STEP_URL = CANONICAL_ORIGIN + '/admin';
 
 /** app_secrets.admin_emails, parsed the way every one of the ten sites parsed it before. */
 export function adminList(raw: string | null | undefined): string[] {

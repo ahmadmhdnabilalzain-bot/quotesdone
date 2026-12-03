@@ -20,6 +20,7 @@
 //                       cannot read after three days goes to the ceo seat, never to the 14-day close.
 // Prevented by: _shared/licence_read_state.test.ts.
 import { licenceNeedsModel } from './document_expiry.ts';
+import { CANONICAL_ORIGIN } from './site_origins.ts';
 
 /** What happened when the model was (or was not) asked to read the licence. */
 export type LicenceModelOutcome =
@@ -222,7 +223,7 @@ export async function tellWrongDocument(
   if (!email) return;
   const what = wrong.message.replace(/^This (looks like|does not look like)/, (_m, v) => `The file you attached as your trade licence ${v === 'looks like' ? 'looks like' : 'does not look like'}`)
     .replace(/ Please attach your (company's )?trade licence here\..*$/, '');
-  const body = `${what} Please attach your current UAE trade licence in the Trade licence step of your registration at https://quotesdone.com/portal; we read it as soon as it arrives. Nothing from the other file was recorded as your licence.`;
+  const body = `${what} Please attach your current UAE trade licence in the Trade licence step of your registration at ${CANONICAL_ORIGIN}/portal; we read it as soon as it arrives. Nothing from the other file was recorded as your licence.`;
   try {
     const { error } = await admin.rpc('fn_sales_engineer_writes', { p_msg_type: 'licence_wrong_document', p_role: 'supplier', p_email: email, p_lead: Number(supplierId),
       p_customer: null, p_inquiry: null, p_quote: null, p_subject_en: 'Your QuotesDone registration: please attach your trade licence', p_body_en: body,

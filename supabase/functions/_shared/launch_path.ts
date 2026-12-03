@@ -36,6 +36,8 @@
 // A FAILED PROBE IS RETRIED ONCE after RETRY_MS before it counts: a single dropped packet on an hourly
 // check is not an incident, and every false alarm here costs the founder an email (263 in four days).
 
+import { CANONICAL_ORIGIN } from './site_origins.ts';
+
 export type Probe = {
   id: string;
   url: string;
@@ -48,7 +50,9 @@ export type LaunchPathResult = { ok: boolean; failed: ProbeResult[]; results: Pr
 
 export const SUPABASE_URL = 'https://htdblwldjkcgjvmqkbeh.supabase.co';
 export const FN_REGION = 'ap-southeast-1';
-export const HOSTS = ['https://www.quotesdone.com', 'https://quotesdone.ae'];
+// www.quotesdone.com stays on the list on purpose: since 3 Dec 2026 it redirects to the canonical host, and
+// this probe proves the redirect still lands on a working page.
+export const HOSTS = ['https://www.quotesdone.com', CANONICAL_ORIGIN];
 // A reserved fixture mobile (+971 50 000 00xx): _shared/demo_identity.ts isDemoPhone.
 export const PROBE_MOBILE = '+971500000099';
 const TIMEOUT_MS = 12_000;

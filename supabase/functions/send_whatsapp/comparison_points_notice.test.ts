@@ -16,5 +16,5 @@ Deno.test('its variables are the subject and the supplier portal: nothing of the
   assertEquals(Object.keys(v).sort(), ['1', '2']);
   assertEquals(v['1'], subject.slice(0, 90));
   assertEquals(v['2'], linkFor('supplier_account_notice'));
-  assertEquals(v['2'], 'https://quotesdone.com/portal');
+  assertEquals(v['2'], 'https://quotesdone.ae/portal');
 });
