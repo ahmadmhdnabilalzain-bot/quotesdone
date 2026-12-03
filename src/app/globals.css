@@ -2029,7 +2029,7 @@
     font-weight: 600;
   }
   /* links in running text carry an underline: on paper a link and its sentence are the same ink */
-  :is(.legalx, .mk) :is(p, li, td) a:not(.btn):not(.on) {
+  :is(.legalx .body, .legalx .note, .mk) :is(p, li, td) a:not(.btn):not(.on) {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
