@@ -98,3 +98,26 @@ registry SQL is applied.
    It is an operating mailbox, not the owner's personal or management address, and changing it changes the evidence
    route. Left unchanged; the owner's "one public e-mail is info@" rule may apply to it too.
 6. Fallback recipients that default to the management e-mail (section 4).
+
+## 8. Private registry row (company_registration) — decision of 3 Dec 2026
+
+The row holds the private registration record: `registered_email` (local part "management") and `registered_mobile`.
+It STAYS AS IT IS in the database. Nothing displayed reads it for contact any more.
+
+| Where it is read | Audience | Status |
+|---|---|---|
+| `_shared/doc_template.ts` `docIdentity` (every generated PDF footer and letterhead) | customers, suppliers | DONE: reads only trade name, licence and number; the e-mail is `PUBLIC_CONTACT_EMAIL` (`_shared/brand.ts`, info@quotesdone.com). Test: `_shared/doc_identity_public_email.test.ts` |
+| `pdf_native/render.ts` letterhead | customers, suppliers | DONE: takes the identity from doc_template (info@) |
+| `public.fn_company_context(…, 'public')` (canonical body at `supabase/schema/full_schema/04_functions_fn_c.sql` ~line 9582) | the site assistant and the WhatsApp model prompt, both answering strangers | OPEN: prints "Registered contact: <registry e-mail> / <registry mobile>". Must switch to info@quotesdone.com. Needs a CREATE OR REPLACE script with a probe, not written here |
+| "REGISTERED CONTACT" lines in nightly refund-ladder and routine knowledge (scripts/sql: every_employee_knows_the_refund_ladder, every_routine_that_still_addressed_a_seat_nobody_holds, no_rival_price_can_be_worked_out…, the_company_knowledge…, the_company_knows_its_own_brand, the_company_renderers…, the_founder_alert…, the_live_routines…, the_nonresponse_charge…, the_sanctions_screen…, the_company_knows_its_own_licence…, the_company_records…) | seat knowledge read by agents, one of which answers customers | OPEN: audience not verified. Treat as customer-reachable until read. Switch to info@ unless the reader is an internal or authority record |
+| Internal company blocks (`every_seat_carries…`, `internal_seats_read…`, `the_company_block_default_budget…`) | internal seats | internal, not displayed to the public: leave, listed here |
+
+## 9. Do the legal reissues need database rows?
+
+Yes. The signed and served texts are mirrored into the database: `pages.legal_terms_body` and `pages.legal_supplier_body`
+(trigger `trg_pages_legal_sync` carries them to `legal_documents` and `app_secrets.supplier_terms_html`), with version,
+date, SHA-256 pins and labels in `app_secrets`. The carry lists are `supplier_terms_carries_from` = 'v18' and the new
+`customer_terms_carries_from` = 'v11'. The generator is `node scripts/legal/sync_company_facts.mjs --emit-sql <file>`, which
+reads production (knowledge rows), so it was NOT run here. Its output is the registry script still to be written; apply
+with `node scripts/apply_sql.mjs <file> --apply --ddl` after the functions are deployed. Other legal pages (privacy, cookie,
+refund, acceptable use, complaints) are served from the repository only.

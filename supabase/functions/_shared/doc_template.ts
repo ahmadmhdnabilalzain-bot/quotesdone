@@ -22,6 +22,7 @@
 // TRIMMED 1612x180 derivative sized by height. Nothing here is invented; every field below names
 // the row it comes from. FALLBACK exists only so a database blip degrades a letterhead rather than
 // blanking one — it is today's measured values, not a guess.
+import { PUBLIC_CONTACT_EMAIL } from './brand.ts';
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
 export type DocIdentity = {
@@ -52,7 +53,7 @@ export const FALLBACK: DocIdentity = {
   name: 'QuotesDone Technologies',
   licence: 'DET Trader License No. 1633275',
   city: 'Dubai, United Arab Emirates',
-  email: 'info@quotesdone.com',
+  email: PUBLIC_CONTACT_EMAIL,
   // 21 Sep 2026 (customer audit, finding 12): the documents print the TDRA-permitted host the company
   // trades under in the UAE (NOL-26-100000665 is issued for www.quotesdone.ae; UAE visitors are served
   // there). The email is info@quotesdone.com, the one public address (owner's decision, 3 Dec 2026).
@@ -106,14 +107,15 @@ export async function docIdentity(admin: SupabaseClient<any, any, any>): Promise
   const out: DocIdentity = { ...FALLBACK };
   try {
     const { data: reg } = await admin.from('company_registration')
-      .select('trade_name,license_type,license_no,registered_email')
+      .select('trade_name,license_type,license_no')
       .order('recorded_at', { ascending: false }).limit(1).maybeSingle();
     if (reg?.license_no) {
       out.name = titleCase(String(reg.trade_name || '')) || FALLBACK.name;
       // 'Trader License No. 1633275' — the class the licence itself carries, prefixed with the
       // issuing authority's initials the way a UAE letterhead reads.
       out.licence = 'DET ' + String(reg.license_type || 'Licence') + ' No. ' + String(reg.license_no);
-      out.email = String(reg.registered_email || FALLBACK.email);
+      // The displayed e-mail is the public address, never registered_email (owner's decision, 3 Dec 2026).
+      out.email = PUBLIC_CONTACT_EMAIL;
       out.source = 'company_registration';
     }
   } catch (_e) { /* fallback stands */ }

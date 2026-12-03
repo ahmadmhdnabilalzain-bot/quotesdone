@@ -6,6 +6,10 @@
 // hexes below are the kit's own (WHERE_TO_USE.txt) and the same values sit in src/app/globals.css. Change
 // a colour here only when public.company_brand changes — this file is the edge-side copy, not a second
 // palette.
+// The ONE public contact address for display (owner's decision, 3 Dec 2026). Every printed or sent document
+// reads this, never the private company_registration row (registered_email / registered_mobile are the DET record).
+export const PUBLIC_CONTACT_EMAIL = 'info@quotesdone.com';
+
 export const BRAND = {
   teal: '#14B8A6', tealLight: '#6EE7D4', tealDeep: '#0B8276',
   gold: '#E3C065', goldLight: '#F6DD8C', goldDeep: '#BD8E36',
