@@ -34,7 +34,7 @@ import { call, REASONING_TIMEOUT_MS } from './api';
 import { panelErrorText } from './PanelState';
 import { srvMsg, vocabLabel, emirateLabel } from './serverCopy';
 import { asksWhatHeDoes, countServices, FLOW_COPY as F, listedProfileState, profileStateOf, PROPOSED_COPY, sc, scCount, stateLine, VERIFY_COPY } from './servicesCopy';
-import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView, confirmedRoles } from './servicesRead';
+import { arrivedTicks, packPhrases, reloadRoles, reloadSet, reloadText, roleView, confirmedRoles, servicesStatusLine } from './servicesRead';
 import { answerOrder, profileReading, sameProgress, startReadingPoll, stepALanded } from './servicesPoll';
 import EmirateCheckboxes from './EmirateCheckboxes';
 import ServiceQuestions, { chipCls } from './ServiceQuestions';
@@ -511,6 +511,8 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   const micNote = !micOn ? '' : voxBusy ? sc(lang, 'mic_busy') : voxMsg;
   // nothing of his is listed yet: the two ways to add are open by themselves
   const nothingListed = statedKeys.length === 0 && rwOwnWords.length === 0;
+  // the title, lead and button say "confirmed" only over a list that holds something (servicesRead.servicesStatusLine, round-5 V3)
+  const isConfirmed = servicesStatusLine(statedKeys.length + rwOwnWords.length, d.confirmed) === 'confirmed';
   // "Your role": what the reading read, his own choice, or the complete list only when he asks (servicesRead.roleView, ruling 1670)
   const rv = roleView({ roles, confirmed: confirmedRoles(d), read: d.reading?.roles || [], editing: roleEdit });
   const roleName = (c: string) => vocabLabel(lang, 'role', c, d.vocabulary.roles.find((r) => r.code === c)?.label ?? c);
@@ -583,7 +585,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
 
   // ── SCREEN 3 ──────────────────────────────────────────────────────────────────────────────────
   const failed = cards.ids.filter((id) => cards.saving[id] === 'failed');
-  const lead = d.confirmed ? F.confirmed_lead : !d.reading || (s1Count === 0 && cardList.length === 0) ? stateLine(profileState) : F.check_lead;
+  const lead = isConfirmed ? F.confirmed_lead : !d.reading || (s1Count === 0 && cardList.length === 0) ? stateLine(profileState) : F.check_lead;
   const listed = (title: string, keys: string[], edit?: () => void) => keys.length > 0 && (
     <div className="border-t border-border py-3">
       <div className="flex items-center justify-between gap-3"><h3 className={h3}>{title}</h3>
@@ -614,7 +616,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
     // A focused control stays clear of both sticky bars (WCAG 2.4.11): the Confirm bar below through html's scroll-padding-bottom
     // (its measured height, stickyBar.ts), the top bar above through scroll-mt-20 on every control a Tab or a tap can land on.
     <Card ref={top} className="qd-panel scroll-mt-20 p-5 [&_input]:scroll-mt-20 [&_button]:scroll-mt-20 [&_summary]:scroll-mt-20 [&_textarea]:scroll-mt-20" onFocusCapture={typingOn} onBlurCapture={typingOff}>
-      <h2 className={h2}>{d.confirmed ? F.confirmed_title : F.check_title}</h2>
+      <h2 className={h2}>{isConfirmed ? F.confirmed_title : F.check_title}</h2>
       <p className={cn(sub, 'mt-1 flex items-start gap-2')} role={profileState === 'reading' ? 'status' : undefined} data-testid={profileState === 'reading' ? 'profile-reading' : 'check-lead'}>
         {profileState === 'reading' && !d.reading ? <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}<span>{lead}</span>
       </p>
@@ -900,7 +902,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
         {!canSave ? <p className="mb-2 text-[14px] text-warn-fg">{roles.length ? F.need_service : nothingListed ? F.need_service + ' ' + F.need_role : F.need_role}</p>
           : note?.kind === 'ok' ? null : <p className={cn(sub, 'mb-2')}>{scCount(lang, svcCount, roles.length)}</p>}
         <Button className={cn('min-h-12 w-full text-[16px] sm:w-auto', offLegible)} disabled={busy || !canSave} aria-busy={busy} onClick={save} data-testid="confirm">
-          {busy ? <><Spinner />{F.confirming}</> : d.confirmed ? F.update : F.confirm}
+          {busy ? <><Spinner />{F.confirming}</> : isConfirmed ? F.update : F.confirm}
         </Button>
       </div>
     </Card>

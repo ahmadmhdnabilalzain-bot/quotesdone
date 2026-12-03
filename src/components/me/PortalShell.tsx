@@ -68,6 +68,22 @@ export function PortalShell({
   const [seed, setSeed] = useState('');
   const [q, setQ] = useState('');
   const searchRef = useRef(null);
+  // THE ASSISTANT FIELD FOLDS TO ONE BUTTON BELOW 640px (lead's review, round 5, V1). At 390 the field had about 90px
+  // for text beside the wordmark, the bell and the account button, so the placeholder was cut mid-word: "Ask your
+  // sales e", "اسأل مهندس المب". Below sm the header shows a 44px button named with the full placeholder; a tap opens
+  // the field across the whole header (the wordmark, bell and account step aside) and focuses it; X, Escape, a
+  // submit or leaving it empty folds it back. The form itself stays in the DOM, so the dashboard's "Ask your sales
+  // engineer" quick action still submits it (Dashboard.tsx, qa_ask).
+  const [askOpen, setAskOpen] = useState(false);
+  const askBtn = useRef(null);
+  const askFocus = useRef('');   // where focus goes after askOpen changes: 'field', 'button' or nowhere
+  useEffect(() => {
+    const to = askFocus.current; askFocus.current = '';
+    if (to === 'field' && searchRef.current) searchRef.current.focus();
+    if (to === 'button' && askBtn.current) askBtn.current.focus();
+  }, [askOpen]);
+  const openAsk = () => { askFocus.current = 'field'; setAskOpen(true); };
+  const foldAsk = (focusButton) => { askFocus.current = focusButton ? 'button' : ''; setAskOpen(false); };
   // The three panels move together through src/lib/portalPanels.ts: on a phone a tab, the More sheet or Escape never
   // leaves the full-width assistant covering what was chosen (measured 10 Nov 2026, e2e run b9d7d1d5).
   const panelsNow = useRef({ asst: false, more: false, bell: false });
@@ -108,7 +124,8 @@ export function PortalShell({
     wasOpen.current = {
       more: back(wasOpen.current.more, moreOpen, moreBtn.current),
       bell: back(wasOpen.current.bell, bellOpen, bellBtn.current),
-      asst: back(wasOpen.current.asst, asstOpen, searchRef.current),
+      // Below sm the field is folded once the assistant opens, so focus returns to the button that stands for it.
+      asst: back(wasOpen.current.asst, asstOpen, window.matchMedia('(max-width: 639px)').matches ? askBtn.current : searchRef.current),
     };
   }, [moreOpen, bellOpen, asstOpen]);
 
@@ -128,8 +145,8 @@ export function PortalShell({
   // primary way to use the portal, not a search box bolted onto one.
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (searchRef.current) searchRef.current.focus(); }
-      if (e.key === 'Escape') setPanels(afterEscape(panelsNow.current));
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); askFocus.current = 'field'; setAskOpen(true); if (searchRef.current) searchRef.current.focus(); }
+      if (e.key === 'Escape') { setPanels(afterEscape(panelsNow.current)); if (searchRef.current && document.activeElement === searchRef.current) { askFocus.current = 'button'; setAskOpen(false); } }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -139,7 +156,7 @@ export function PortalShell({
   const submitAsk = (e) => {
     e.preventDefault();
     const text = q.trim(); if (!text) { setAsstOpen(true); return; }
-    setSeed(text); setQ(''); setAsstOpen(true);
+    setSeed(text); setQ(''); setAsstOpen(true); setAskOpen(false);
   };
 
   const isActive = (id) => view === id || (id === 'home' && (view === '' || view === 'home'));
@@ -207,12 +224,22 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-background">
           <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
-            <Link href="/" className="shrink-0 text-[15px] text-foreground no-underline md:hidden"><Wordmark /></Link>
+            <Link href="/" className={cn('shrink-0 text-[15px] text-foreground no-underline md:hidden', askOpen && 'max-sm:hidden')}><Wordmark /></Link>
+
+            {/* Below sm: the folded assistant field. Its name is the field's full placeholder; no ⌘K hint here. */}
+            {!askOpen ? (
+              <button type="button" ref={askBtn} onClick={openAsk} aria-label={t('ask_ph')} title={t('ask_ph_short')}
+                className="ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-btn border border-input bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
+                <Sparkles className="h-[18px] w-[18px]" aria-hidden />
+              </button>
+            ) : null}
 
             {/* THE ASSISTANT FIELD — the widest element on the page, by design. In the reference
                 the founder supplied, AI search is the primary surface; ours was a bubble in a
                 corner, which is half of why he called it a chat bot. */}
-            <form onSubmit={submitAsk} className="min-w-0 flex-1" role="search">
+            <form onSubmit={submitAsk} role="search"
+              className={cn('min-w-0 flex-1', !askOpen && 'max-sm:hidden')}
+              onBlur={(e) => { if (askOpen && !q.trim() && !e.currentTarget.contains(e.relatedTarget)) foldAsk(false); }}>
               <label className="sr-only" htmlFor="qd-ask">{t('ask_ph')}</label>
               <div className="group relative flex items-center">
                 <Sparkles className="pointer-events-none absolute inset-s-3.5 h-4 w-4 text-muted-foreground" aria-hidden />
@@ -229,12 +256,18 @@ export function PortalShell({
                 <kbd className="pointer-events-none absolute inset-e-3 hidden rounded border border-border bg-secondary/60 px-1.5 py-0.5 text-[11px] text-muted-foreground sm:block">⌘K</kbd>
               </div>
             </form>
+            {askOpen ? (
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(''); foldAsk(true); }} aria-label={t('close')}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
+                <X className="h-[18px] w-[18px]" aria-hidden />
+              </button>
+            ) : null}
 
             {/* A BELL MUST SHOW WHAT IT COUNTS. customer_portal returns the alerts themselves, not
                 only alerts_count, so the dot has a list behind it. A notification control that
                 opens something other than the notifications is the same defect this codebase keeps
                 finding: an instrument reporting on a different subject to the one it names. */}
-            <div className="relative shrink-0">
+            <div className={cn('relative shrink-0', askOpen && 'max-sm:hidden')}>
               <button type="button" ref={bellBtn} onClick={() => setBellOpen((v) => !v)}
                 aria-label={t('alerts_label')} aria-expanded={bellOpen}
                 className="relative grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
@@ -276,7 +309,7 @@ export function PortalShell({
             {/* Its name is the customer's INITIAL below lg, where the name span is hidden — one
                 letter, for a control that opens Account (a11y review, 18 Sep 2026). */}
             <button type="button" onClick={() => go('account')} aria-label={t('mod_account')}
-              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl py-1 ps-1 pe-2 transition-colors hover:bg-secondary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+              className={cn('flex min-h-11 shrink-0 items-center gap-2 rounded-xl py-1 ps-1 pe-2 transition-colors hover:bg-secondary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', askOpen && 'max-sm:hidden')}>
               <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-[12px] font-bold text-foreground">
                 {String(customerName || '?').trim().charAt(0).toUpperCase()}
               </span>
