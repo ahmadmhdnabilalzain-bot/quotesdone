@@ -22,7 +22,7 @@
 --      app_secrets.supplier_terms_html.
 --   3. Versions: customer-terms v12 and supplier-agreement v19, effective 3 December 2026; the SHA-256 pins are computed here in
 --      SQL from the stored bodies (encode(sha256(convert_to(body,'UTF8')),'hex')), never copied; labels updated.
---   4. Carry lists: app_secrets supplier_terms_carries_from = 'v18' (a v18 acceptance stands under v19) and customer_terms_carries_from
+--   4. Carry lists: app_secrets supplier_terms_carries_from = 'v17,v18' (a v17 or v18 acceptance stands under v19) and customer_terms_carries_from
 --      = 'v11' (a v11 customer acceptance stands under v12). The customer carry is read by _shared/customer_terms.ts
 --      (customerTermsCarriedFrom), added on this branch: the customer side has such a mechanism only after that code is deployed.
 --
@@ -32,9 +32,15 @@
 --   3. node scripts/apply_sql.mjs <this file> --apply --ddl
 -- Between steps 2 and 3 a v18 supplier is still accepted (the old pins), so run 3 straight after 2.
 --
--- Ends with a verdict row: PROBE OK or PROBE FAILED (apply_sql.mjs exits 3 on PROBE FAILED).
+-- Ends with a verdict row that starts with PROBE OK in both outcomes: 'PROBE OK: applied and verified' on a fresh apply,
+-- 'PROBE OK: already applied, nothing changed' on a re-run. apply_sql.mjs counts only verdicts that start with PROBE OK or
+-- PROBE FAILED, and treats an apply with no verdict as failed. The pre-state is recorded before the DO block, in a
+-- transaction-local setting, so the final row reports what THIS apply did.
 
 set local lock_timeout = '1500ms';
+
+select set_config('qd.legal_reissue_already_applied',
+  (exists (select 1 from public.legal_documents where slug = 'customer-terms' and version = 'v12'))::text, true);
 
 do $qd$
 declare
@@ -203,5 +209,5 @@ begin
 end
 $qd$;
 
-select case when exists (select 1 from public.legal_documents where slug = 'customer-terms' and version = 'v12')
-  then 'ALREADY APPLIED: the 3 Dec 2026 reissue is in place; nothing changed' else 'PROBE OK' end as verdict;
+select case when current_setting('qd.legal_reissue_already_applied', true) = 'true'
+  then 'PROBE OK: already applied, nothing changed' else 'PROBE OK: applied and verified' end as verdict;

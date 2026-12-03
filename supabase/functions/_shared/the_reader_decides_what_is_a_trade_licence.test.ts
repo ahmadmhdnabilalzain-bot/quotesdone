@@ -34,7 +34,7 @@ Deno.test('the page rule: more than 8 pages that cannot be cut is answered by co
   for (const n of [null, 1, 4, 8]) assertEquals(tooManyPagesForALicence(n), null, String(n));
   const long = tooManyPagesForALicence(23)!;
   assertEquals(long.kind, 'long_file');
-  assertEquals(long.message, 'This file has 23 pages, and we could not open it to read its first pages. A trade licence is a short document, usually 1 to 4 pages. Please attach your trade licence here on its own. If this is your company profile, it goes in the Company profile box below. If your licence is inside this file, please attach just the licence pages. If this is your trade licence, reply to our e-mail or write to management@quotesdone.com and we will check it.');
+  assertEquals(long.message, 'This file has 23 pages, and we could not open it to read its first pages. A trade licence is a short document, usually 1 to 4 pages. Please attach your trade licence here on its own. If this is your company profile, it goes in the Company profile box below. If your licence is inside this file, please attach just the licence pages. If this is your trade licence, reply to our e-mail or write to info@quotesdone.com and we will check it.');
   assertEquals(longFileSentence(9).startsWith('This file has 9 pages,'), true);
   // the finding carries no licence field: the doors treat it exactly as a wrong document (put back, Submit blocked when nothing restored)
   const doc = { ...normaliseLicence({}), wrong_document: long };

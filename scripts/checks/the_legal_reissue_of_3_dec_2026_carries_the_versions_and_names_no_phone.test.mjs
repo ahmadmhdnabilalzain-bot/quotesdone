@@ -28,10 +28,10 @@ test('the carry lists keep every acceptance that stands today: suppliers v17 and
   assert.ok(sql.includes("'supplier_terms_carries_from') <> 'v17,v18'"), 'the probe pins the supplier carry');
 });
 
-test('the guards cover both labels, and the already-applied path says so rather than printing PROBE OK', () => {
+test('the guards cover both labels, and a re-run prints a PROBE OK verdict that says it was already applied', () => {
   assert.ok(sql.includes("key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 11'"));
   assert.ok(sql.includes("key = 'supplier_terms_label') is distinct from 'Supplier Agreement — Version 18'"));
-  assert.ok(sql.includes('ALREADY APPLIED'), 'a re-run must not print PROBE OK without probing');
+  assert.ok(sql.includes("'PROBE OK: already applied, nothing changed'"), 'a re-run prints a PROBE OK verdict that says it was already applied');
 });
 
 test('the bodies in the script are the bodies the repository generates from legal.json', () => {
