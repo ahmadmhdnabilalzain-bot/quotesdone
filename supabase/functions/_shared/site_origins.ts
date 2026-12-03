@@ -4,7 +4,7 @@
 //
 // OWNER, 3 Dec 2026: https://quotesdone.ae is the ONE main address. quotesdone.com and both www hosts
 // redirect to it (src/middleware.ts). Every web link an edge function shows or sends to a person is
-// built from CANONICAL_ORIGIN. Mail ADDRESSES (@quotesdone.com, @hello.quotesdone.com) are not web
+// built from CANONICAL_ORIGIN. Mail ADDRESSES (on the company mail domain and its hello. subdomain) are not web
 // addresses and do not change.
 //
 // Two kinds of link stay on the old host on purpose, because a link already sent must keep working
