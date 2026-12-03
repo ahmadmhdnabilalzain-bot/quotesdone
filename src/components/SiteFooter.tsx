@@ -19,7 +19,7 @@ export function SiteFooter() {
   const cols: [string, [string, string][]][] = [
     [t('footer.company'), [['/about', t('footer.about')], ['/contact', t('footer.contact')], ['/faq', t('footer.faq')], ['/services', t('footer.services')], ['/blog/', t('nav.blog')]]],
     [t('footer.legal'), [['/terms', t('footer.terms')], ['/privacy', t('footer.privacy')], ['/cookie-policy', t('footer.cookies')], ['/refund-policy', t('footer.refunds')]]],
-    [t('footer.more'), [['/supplier-agreement', t('footer.supplier')], ['/acceptable-use', t('footer.aup')], ['/disclaimer', t('footer.disclaimer')], ['/complaints', t('footer.complaints')]]],
+    [t('footer.more'), [['/supplier-agreement', t('footer.supplier')], ['/acceptable-use', t('footer.aup')], ['/disclaimer', t('footer.disclaimer')], ['/complaints', t('footer.complaints')], ['/accessibility', t('footer.accessibility')]]],
   ];
   return (
     <footer className="qd-ticks relative mt-beat-s overflow-hidden border-t border-line bg-navy-deep/70 pt-16 md:mt-beat">
