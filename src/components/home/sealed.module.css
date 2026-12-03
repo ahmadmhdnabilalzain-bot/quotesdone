@@ -8,23 +8,6 @@
  * the only motion is a transform on hover, off under reduced motion.
  */
 
-/* The hero ground: the navy field with the teal key light on the scene's side (inline-end) and a
- * faint gold floor under it, where the chosen quote opens. */
-.heroField {
-  background:
-    radial-gradient(56% 60% at 80% 34%, rgba(244, 246, 248, 0.17), transparent 70%),
-    radial-gradient(30% 34% at 86% 72%, rgba(223, 228, 234, 0.07), transparent 70%),
-    radial-gradient(120% 80% at 10% 0%, #1c232d 0%, transparent 52%),
-    linear-gradient(180deg, #10151c 0%, #0a0e13 100%);
-}
-:global([dir='rtl']) .heroField {
-  background:
-    radial-gradient(56% 60% at 20% 34%, rgba(244, 246, 248, 0.17), transparent 70%),
-    radial-gradient(30% 34% at 14% 72%, rgba(223, 228, 234, 0.07), transparent 70%),
-    radial-gradient(120% 80% at 90% 0%, #1c232d 0%, transparent 52%),
-    linear-gradient(180deg, #10151c 0%, #0a0e13 100%);
-}
-
 /* The double bezel: a machined tray around a qd-panel (inner radius 22px = 28px − 6px padding). */
 .shell {
   padding: 6px;
