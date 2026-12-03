@@ -71,7 +71,7 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
           title={<span dangerouslySetInnerHTML={{ __html: title }} />}
         >
           <div className="mt-7 flex flex-col gap-1.5 border-s border-line2 ps-4">
-            {meta.map((m) => <span key={m} className="font-mono text-label text-faint">{m}</span>)}
+            {meta.map((m) => <span key={m} className="font-mono text-body text-faint">{m}</span>)}
           </div>
         </PageHero>
 
@@ -82,14 +82,14 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
               list={list}
               footer={others.length > 1 ? (
                 <div className="mt-6 border-t border-line pt-5">
-                  <div className="mb-2 px-2 font-mono text-label uppercase tracking-caps text-faint">{t.docs}</div>
+                  <div className="mb-2 px-2 font-mono text-body uppercase tracking-caps text-faint">{t.docs}</div>
                   <ul className="flex flex-col gap-0.5">
                     {others.map((o) => (
                       <li key={o.href}>
                         <a href={o.href} aria-current={o.on ? 'page' : undefined}
                           className={o.on
-                            ? 'block rounded-chip bg-teal/10 px-2 py-1.5 text-small font-medium text-teal-light!'
-                            : 'block rounded-chip px-2 py-1.5 text-small text-muted! transition-colors hover:bg-teal-light/5 hover:text-paper!'}>
+                            ? 'block rounded-chip bg-teal/10 px-2 py-1.5 text-body font-medium text-teal-light!'
+                            : 'block rounded-chip px-2 py-1.5 text-body text-muted! transition-colors hover:bg-teal-light/5 hover:text-paper!'}>
                           {o.label}
                         </a>
                       </li>

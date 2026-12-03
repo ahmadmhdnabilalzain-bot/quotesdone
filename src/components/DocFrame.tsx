@@ -92,8 +92,8 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
     <ol className="flex flex-col gap-0.5">
       {list.map((h, i) => (
         <li key={h.id}>
-          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-small leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-paper">
-            <span className="tabular w-5 shrink-0 font-mono text-label text-faint group-hover:text-teal-light">{String(i + 1).padStart(2, '0')}</span>
+          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-body leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-paper">
+            <span className="tabular w-6 shrink-0 font-mono text-body text-faint group-hover:text-teal-light">{String(i + 1).padStart(2, '0')}</span>
             <span className="min-w-0">{h.text.replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span>
           </a>
         </li>
@@ -103,13 +103,13 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
   return (
     <>
       <details className="qd-panel group/rail p-4 lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between font-mono text-label uppercase tracking-caps text-faint">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-mono text-body uppercase tracking-caps text-faint">
           {title}<span aria-hidden className="text-teal-light transition-transform duration-base group-open/rail:rotate-45">+</span>
         </summary>
         <div className="mt-3 border-t border-line pt-3">{links}{footer}</div>
       </details>
       <nav aria-label={title} className="sticky top-[92px] hidden max-h-[calc(100vh-120px)] overflow-y-auto pe-2 lg:block">
-        <div className="mb-3 px-2 font-mono text-label uppercase tracking-caps text-faint">{title}</div>
+        <div className="mb-3 px-2 font-mono text-body uppercase tracking-caps text-faint">{title}</div>
         {links}
         {footer}
       </nav>
