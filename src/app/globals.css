@@ -445,22 +445,10 @@
 
   /* ── base ──────────────────────────────────────────────────────────── */
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-    background:
-      radial-gradient(
-        90% 60% at 16% -8%,
-        rgba(33, 41, 54, 0.95) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        70% 50% at 100% 0%,
-        rgba(197, 204, 212, 0.1) 0%,
-        transparent 60%
-      ),
-      linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 70%) fixed,
-      var(--navy-deep);
+    background: #f4f6f8;
   }
   html,
   body {
@@ -502,32 +490,8 @@
     }
   }
   /* the grain: a fixed, static film over the ground (never over text — it sits at z -1) */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image: var(--noise);
-    background-size: 64px;
-    opacity: 0.035;
-  }
   [id] {
     scroll-margin-top: 92px;
-  }
-  #qd-field {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0.5;
-  }
-  @media (max-width: 1040px) {
-    #qd-field {
-      opacity: 0.3;
-    }
   }
 
   .container-x {
@@ -966,7 +930,6 @@
    `.reveal` is deliberately NOT here: pausing a scroll-driven entrance could hold content at 0. */
   html:not(.qd-awake)
     :is(
-      .aurora,
       .qd-float,
       .qd-pulse,
       .qd-scan,
@@ -1164,37 +1127,6 @@
   /* ══════════════════════════════════════════════════════════════════════
    3 · LIGHT & GROUND
    ══════════════════════════════════════════════════════════════════════ */
-  /* the ambient drift behind the whole document */
-  .aurora {
-    position: fixed;
-    inset: -25% -12% auto -12%;
-    height: 135vh;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(
-        36% 42% at 18% 20%,
-        rgba(244, 246, 248, 0.2),
-        transparent 60%
-      ),
-      radial-gradient(
-        30% 36% at 86% 12%,
-        rgba(197, 204, 212, 0.18),
-        transparent 62%
-      ),
-      radial-gradient(
-        44% 50% at 64% 86%,
-        rgba(244, 246, 248, 0.1),
-        transparent 64%
-      );
-    opacity: 0.9;
-  }
-  @media (max-width: 1040px) {
-    .aurora {
-      opacity: 0.55;
-    }
-  }
-
   /* the key light: a volumetric teal cone falling from above a section */
   .qd-keylight {
     position: relative;
@@ -3125,67 +3057,78 @@
    ══════════════════════════════════════════════════════════════════════ */
 }
 @layer base{
+  /* Paper is the ground (founder, 3 Dec 2026). Ink is the text and the one accent; status colours
+     (ok, warn, info, danger) are the only hues. The dark set is the customer's own choice, below. */
   :root{
-    --background:215 27% 9%; --foreground:210 22% 96%;
-    --card:216 25% 12%; --card-foreground:210 22% 96%;
-    --popover:215 27% 10%; --popover-foreground:210 22% 96%;
-    --primary:210 22% 96%; --primary-foreground:215 27% 9%;
-    --secondary:215 23% 14%; --secondary-foreground:210 22% 96%;
-    --muted-foreground:213 10% 70%;
-    --accent:213 20% 90%; --accent-foreground:215 27% 9%;
-    --destructive:7 81% 65%; --destructive-foreground:215 27% 9%;
-    --border:215 21% 19%; --input:215 20% 22%; --ring:210 22% 96%;
+    --background:210 20% 96%; --foreground:213 27% 9%;
+    --card:0 0% 100%; --card-foreground:213 27% 9%;
+    --popover:0 0% 100%; --popover-foreground:213 27% 9%;
+    --primary:213 27% 9%; --primary-foreground:210 20% 96%;
+    --secondary:210 18% 92%; --secondary-foreground:213 27% 9%;
+    --muted-foreground:215 14% 34%;
+    --accent:213 27% 9%; --accent-foreground:210 20% 96%;
+    --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
+    --border:210 14% 86%; --input:210 14% 76%; --ring:213 27% 9%;
     --radius:0.75rem;
-    --chart-1:173 80% 40%; --chart-2:171 72% 67%; --chart-3:174 84% 28%; --chart-4:198 16% 57%; --chart-5:43 69% 64%;
+    --chart-1:213 27% 12%; --chart-2:213 14% 36%; --chart-3:213 11% 52%; --chart-4:213 10% 68%; --chart-5:213 12% 80%;
   }
 }
+
 /* The rest of the portal block joins the site's CSS in the utilities layer. Left unlayered it beats
    every layered rule, so `.osx *` would erase focus:/hover: border utilities inside the portal. */
 @layer utilities {
 .osx{
-  --background:215 27% 9%; --foreground:210 22% 96%;
-  --card:216 25% 12%; --card-foreground:210 22% 96%;
-  --popover:215 27% 10%; --popover-foreground:210 22% 96%;
-  --primary:210 22% 96%; --primary-foreground:215 27% 9%;
-  --secondary:215 23% 14%; --secondary-foreground:210 22% 96%;
-  --muted-foreground:213 10% 70%;
-  --accent:213 20% 90%; --accent-foreground:215 27% 9%;
-  --destructive:7 81% 65%; --destructive-foreground:215 27% 9%;
-  --border:215 21% 19%; --input:215 20% 22%; --ring:210 22% 96%;
+  --background:210 20% 96%; --foreground:213 27% 9%;
+  --card:0 0% 100%; --card-foreground:213 27% 9%;
+  --popover:0 0% 100%; --popover-foreground:213 27% 9%;
+  --primary:213 27% 9%; --primary-foreground:210 20% 96%;
+  --secondary:210 18% 92%; --secondary-foreground:213 27% 9%;
+  --muted-foreground:215 14% 34%;
+  --accent:213 27% 9%; --accent-foreground:210 20% 96%;
+  --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
+  --border:210 14% 86%; --input:210 14% 76%; --ring:213 27% 9%;
+  --ok:152 56% 28%; --ok-fg:152 60% 22%; --warn:38 79% 32%; --warn-fg:38 77% 25%;
+  --info:208 69% 38%; --info-fg:208 71% 31%; --danger:6 63% 45%; --danger-fg:6 65% 38%;
+  --chart-1:213 27% 12%; --chart-2:213 14% 36%; --chart-3:213 11% 52%; --chart-4:213 10% 68%; --chart-5:213 12% 80%;
   --radius:0.75rem;
+  color-scheme:light;
   background:hsl(var(--background));color:hsl(var(--foreground))}
 .osx *{border-color:hsl(var(--border))}
 /* The loading ring keeps its own colours inside the portal (12 Nov 2026, customer_support; review of the registration form,
    finding 1): the rule above painted all four sides of .qd-spin the border colour, so it turned with no gap and could not be seen. */
 .osx .qd-spin{border-color:currentColor;border-inline-end-color:transparent}
 .osx ::-webkit-scrollbar{width:10px;height:10px}
-.osx ::-webkit-scrollbar-thumb{background:rgba(244,246,248,.14);border-radius:8px}
-.osx ::selection{background:rgba(244,246,248,.22);color:inherit}
+.osx ::-webkit-scrollbar-thumb{background:rgba(16,21,28,.22);border-radius:8px}
+.osx ::selection{background:rgba(16,21,28,.16);color:inherit}
 .osx :is(.rounded-lg.border,.rounded-xl.border){box-shadow:var(--e1)}
-/* The light branch: a customer's per-device choice on the portal root. */
-.osx[data-theme="light"]{
-  color-scheme:light;
-  --background:180 16% 96%; --foreground:205 52% 8%;
-  --card:0 0% 100%; --card-foreground:205 52% 8%;
-  --popover:0 0% 100%; --popover-foreground:205 52% 8%;
-  --primary:174 83% 26%; --primary-foreground:0 0% 100%;
-  --secondary:180 17% 92%; --secondary-foreground:205 52% 8%;
-  --muted-foreground:196 15% 34%;
-  --accent:41 75% 31%; --accent-foreground:0 0% 100%;
-  --destructive:6 63% 45%; --destructive-foreground:0 0% 100%;
-  --border:186 14% 85%; --input:189 13% 79%; --ring:174 83% 26%;
-  --ok:174 83% 26%; --ok-fg:174 84% 20%; --warn:39 79% 34%; --warn-fg:38 77% 27%;
-  --info:205 69% 39%; --info-fg:205 71% 32%; --danger:6 63% 45%; --danger-fg:6 65% 38%;
-  --key:inset 0 1px 0 rgba(255,255,255,.9);
-  --e1:0 1px 2px rgba(16,21,28,.06),0 4px 12px -6px rgba(16,21,28,.18);
-  --e2:0 1px 0 rgba(16,21,28,.05),0 14px 32px -22px rgba(16,21,28,.4);
-  --e3:0 1px 0 rgba(16,21,28,.05),0 24px 48px -28px rgba(16,21,28,.45)}
-.osx[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(16,21,28,.22)}
-.osx[data-theme="light"] .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:var(--e2);backdrop-filter:none}
-.osx[data-theme="light"] .qd-panel::before{display:none}
+/* The dark branch: a customer's per-device choice on the portal root (paper is the default). */
+.osx[data-theme="dark"]{
+  color-scheme:dark;
+  --background:213 27% 9%; --foreground:210 22% 96%;
+  --card:216 25% 12%; --card-foreground:210 22% 96%;
+  --popover:215 27% 10%; --popover-foreground:210 22% 96%;
+  --primary:210 22% 96%; --primary-foreground:213 27% 9%;
+  --secondary:215 23% 14%; --secondary-foreground:210 22% 96%;
+  --muted-foreground:213 10% 70%;
+  --accent:210 22% 96%; --accent-foreground:213 27% 9%;
+  --destructive:7 81% 65%; --destructive-foreground:213 27% 9%;
+  --border:215 21% 19%; --input:215 20% 22%; --ring:210 22% 96%;
+  --ok:152 50% 52%; --ok-fg:152 60% 70%; --warn:40 80% 60%; --warn-fg:40 85% 72%;
+  --info:208 75% 65%; --info-fg:208 80% 76%; --danger:7 81% 65%; --danger-fg:7 85% 75%;
+  --chart-1:210 22% 96%; --chart-2:213 14% 70%; --chart-3:213 11% 52%; --chart-4:213 10% 38%; --chart-5:213 12% 28%;
+  --key:inset 0 1px 0 rgba(244,246,248,.12);
+  --e1:var(--key),0 1px 2px rgba(2,8,13,.5),0 4px 12px -6px rgba(2,8,13,.7);
+  --e2:var(--key),0 18px 40px -22px rgba(2,8,13,.9);
+  --e3:var(--key),0 18px 40px -22px rgba(2,8,13,.9)}
+.osx[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(244,246,248,.14)}
+.osx[data-theme="dark"] ::selection{background:rgba(244,246,248,.22)}
+/* Panels are paper cards on the default ground: a hairline and one soft step, no shadow stack. */
+.osx .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:var(--e1);backdrop-filter:none}
+.osx .qd-panel::before{display:none}
 /* Panels written for the dark ground use text-white for headings; on a white card that is invisible.
-   Inside a panel it follows the foreground — except in a dialog, which keeps its own dark overlay. */
-.osx[data-theme="light"] .qd-panel .text-white:not([role="dialog"] *){color:hsl(var(--foreground))}
+   Inside a panel it follows the foreground — except in a dialog, which keeps its own overlay. */
+.osx .qd-panel .text-white:not([role="dialog"] *){color:hsl(var(--foreground))}
+.osx[data-theme="dark"] .qd-panel{background:hsl(var(--card));box-shadow:var(--e2)}
 .qd-section + .qd-section{margin-top:26px}
 .qd-topbar{box-shadow:0 1px 0 var(--line),0 18px 40px -34px rgba(2,8,13,.9)}
 .qd-brandbadge{background:linear-gradient(168deg,rgba(244,246,248,.22),rgba(244,246,248,.05));border:1px solid var(--line2);
@@ -3262,6 +3205,14 @@
   --lift: 0 24px 60px -36px rgba(16, 21, 28, 0.3);
   --glow-teal: 0 1px 2px rgba(16, 21, 28, 0.12);
   --glow-gold: 0 1px 2px rgba(16, 21, 28, 0.12);
+  --ok: 152 56% 28%;
+  --ok-fg: 152 60% 22%;
+  --warn: 38 79% 32%;
+  --warn-fg: 38 77% 25%;
+  --info: 208 69% 38%;
+  --info-fg: 208 71% 31%;
+  --danger: 6 63% 45%;
+  --danger-fg: 6 65% 38%;
   --ring: 0 0 0 2px #f4f6f8, 0 0 0 4px #10151c;
   background-color: var(--navy);
   color: var(--paper);
@@ -3293,6 +3244,14 @@
   --e2: var(--key), 0 18px 40px -22px rgba(2, 8, 13, 0.9);
   --e3: var(--key), 0 18px 40px -22px rgba(2, 8, 13, 0.9);
   --lift: 0 40px 100px -55px rgba(0, 8, 14, 0.95);
+  --ok: 152 50% 52%;
+  --ok-fg: 152 60% 70%;
+  --warn: 40 80% 60%;
+  --warn-fg: 40 85% 72%;
+  --info: 208 75% 65%;
+  --info-fg: 208 80% 76%;
+  --danger: 7 81% 65%;
+  --danger-fg: 8 87% 79%;
   --ring: 0 0 0 2px #10151c, 0 0 0 4px #ffffff;
   background-color: var(--navy);
   color: var(--paper);

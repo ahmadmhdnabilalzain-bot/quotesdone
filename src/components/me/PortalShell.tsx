@@ -27,7 +27,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Bell, Menu, X, Sun, Moon, LogOut, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { BrandMark } from '@/components/BrandMark';
+import { Wordmark } from '@/components/Wordmark';
 import { NAV_GROUPS, MOBILE_PRIMARY } from './shell/navGroups';
 import { AssistantPanel } from './shell/AssistantPanel';
 import { afterEscape, afterMoreToggle, afterNavigate } from '@/lib/portalPanels';
@@ -186,9 +186,8 @@ export function PortalShell({
         className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-e border-border bg-card/80 md:flex lg:w-[264px]"
       >
         <div className="flex items-center gap-2 px-4 py-4">
-          <BrandMark className="h-9 w-9 shrink-0" />
           <div className="min-w-0">
-            <div className="truncate font-head text-[15px] font-extrabold leading-tight text-foreground">QuotesDone</div>
+            <div className="truncate text-[15px] leading-tight text-foreground"><Wordmark /></div>
             <div className="truncate text-[11px] text-muted-foreground">{t('brand_sub')}</div>
           </div>
         </div>
@@ -210,7 +209,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-background/95 shadow-e1">
           <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
-            <BrandMark className="h-9 w-9 shrink-0 md:hidden" />
+            <a href="/" className="shrink-0 text-[15px] text-foreground no-underline md:hidden"><Wordmark /></a>
 
             {/* THE ASSISTANT FIELD — the widest element on the page, by design. In the reference
                 the founder supplied, AI search is the primary surface; ours was a bubble in a

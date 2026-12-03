@@ -19,7 +19,7 @@ import WorkspaceHelp from './supplier/WorkspaceHelp';
 import { call } from './supplier/api';
 import { drop } from '@/components/me/prefetch';
 import { Button } from '@/components/ui/button';
-import { BrandMark } from '@/components/BrandMark';
+import { Wordmark } from '@/components/Wordmark';
 import { warmSupplier, SB } from './supplier/core/session';
 import { warmsMe } from '@/lib/supplierRegistrationReads';
 import { t } from './supplier/core/copy';
@@ -32,8 +32,8 @@ import { Dashboard } from './supplier/core/Dashboard';
 // H6). Measured on production in light: tab labels 1.25:1 contrast, "Create account" 1.33:1, links 1.5:1, the sign-in e-mail box
 // a dark block on white; one tap away and remembered on the device (qd-theme=light, a key the customer portal shares). Every
 // supplier gets the finished dark theme: no toggle, and a stored 'light' is ignored here (the customer portal still reads it).
-// The theme code stays; set THEME_CHOICE true once the light palette passes the contrast checks.
-const THEME_CHOICE = false;
+// Paper is the default ground (3 Dec 2026); the dark palette is the supplier's own per-device choice.
+const THEME_CHOICE = true;
 
 export function SupplierPortal() {
   // SUPPLIERS ARE ALWAYS ENGLISH (founder ruling 1008, 28 Sep 2026). The supplier portal had an EN/عربي
@@ -137,7 +137,7 @@ export function SupplierPortal() {
         }).catch(() => {});
       } else if (t) setInvite({ invalid: true });
     } catch (_e) {}
-    // A stored 'light' is not honoured while the light theme is unfinished (THEME_CHOICE below); 'dark' is the default anyway.
+    // A stored choice is honoured; with none stored the portal is on paper.
     // THE LINK THE FOUNDER TEXTS (12 Nov 2026, review of H8): /portal?join=1 (also /supplier's two buttons) opens on "Create
     // account", never on "Welcome back. Sign in…", for someone who has no account yet.
     try { if (new URLSearchParams(window.location.search).get('join') === '1') { setJoinPressed(true); setModeRequest((n) => n + 1); } } catch (_e) {}
@@ -159,7 +159,7 @@ export function SupplierPortal() {
   useEffect(() => { applyDocumentLocale(lang); applyShellChrome(lang, 'portal'); }, [lang]);
   // Light/dark is a per-device choice, the same key and the same .osx[data-theme] palette as the
   // customer portal (globals.css). The supplier portal had no control for it at all.
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
   const toSignin = (join = false) => {
     if (join) { setJoinPressed(true); setModeRequest((n) => n + 1); }
     const focusBox = () => { try { (document.querySelector('#qd-supplier-signin input') as HTMLInputElement | null)?.focus({ preventScroll: true }); } catch (_e) {} };
@@ -254,8 +254,7 @@ export function SupplierPortal() {
         {/* L6 (12 Nov 2026, browser walk): at 200 % zoom the wordmark ran under the buttons; it is the part that gives way (min-w-0
             + truncate), the buttons never shrink, and the link is 44 px tall for a thumb. */}
         <a className="group flex min-h-11 min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[15px] font-extrabold text-foreground no-underline font-head" href={rtl ? '/ar' : '/'}>
-          <BrandMark className="h-7 w-7 shrink-0 transition-transform duration-500 group-hover:rotate-[8deg]" />
-          <span className="truncate">QuotesDone <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
+          <span className="truncate"><Wordmark /> <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
         </a>
         <div className="flex gap-2 items-center shrink-0">
           {THEME_CHOICE && (<>

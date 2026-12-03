@@ -25,7 +25,7 @@ export default async function HomePage(props: { params: Promise<{ locale: string
   setRequestLocale(locale);
   return (
     <>
-      <SiteHeader light />
+      <SiteHeader />
       <main id="main" className="qd-light bg-navy-deep">
         <Hero />
         <div className="qd-ink bg-navy">
