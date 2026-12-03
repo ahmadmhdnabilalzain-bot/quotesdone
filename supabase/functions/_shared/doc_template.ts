@@ -31,13 +31,9 @@ export type DocIdentity = {
   licence: string;
   /** Not on the licence (it is a home-registered DE@AE Tier 1 business with no public address). */
   city: string;
-  /** The published contact channel, NOT company_registration.registered_mobile: the registered
-   * mobile is the DET record for the owner, the published pair is what a reader should use. Both
-   * are real; a letterhead prints the one you may call. */
+  /** The published contact channel: info@quotesdone.com. No telephone number is printed anywhere
+   * (owner's decision, 3 Dec 2026). NOT company_registration.registered_mobile: that is the DET record. */
   email: string;
-  phone: string;
-  /** The calling number (ledger 1482). `phone` is the WhatsApp number and is never called. */
-  callPhone: string;
   web: string;
   signer: string;
   title: string;
@@ -56,13 +52,10 @@ export const FALLBACK: DocIdentity = {
   name: 'QuotesDone Technologies',
   licence: 'DET Trader License No. 1633275',
   city: 'Dubai, United Arab Emirates',
-  email: 'management@quotesdone.com',
-  phone: '+1 218 316 6814',
-  callPhone: '+971 56 791 8605',
+  email: 'info@quotesdone.com',
   // 21 Sep 2026 (customer audit, finding 12): the documents print the TDRA-permitted host the company
   // trades under in the UAE (NOL-26-100000665 is issued for www.quotesdone.ae; UAE visitors are served
-  // there). The email stays management@quotesdone.com: measured 21 Sep 2026, it is the one address
-  // the site publishes (src/content/company.json, legal.json) and company_registration.registered_email.
+  // there). The email is info@quotesdone.com, the one public address (owner's decision, 3 Dec 2026).
   web: 'quotesdone.ae',
   signer: 'Ahmad Alzain',
   title: 'Founder & Managing Director',
@@ -138,7 +131,7 @@ export async function docIdentity(admin: SupabaseClient<any, any, any>): Promise
  * question about it goes instead: the supplier portal, never a mailbox or a phone (3 Nov 2026, see SUPPLIER_ASK). */
 export function footerLines(id: DocIdentity, noContact = false): [string, string] {
   if (noContact) return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${SUPPLIER_ASK.en} · ${id.web}`];
-  return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${id.email} · WhatsApp ${id.phone} · ${id.callPhone} · ${id.web}`];
+  return [`${id.name} · ${id.licence} · ${id.permit}`, `${id.city} · ${id.email} · ${id.web}`];
 }
 
 /** The same two lines for an Arabic document (14 Sep 2026: the founder asked for the Arabic
@@ -146,7 +139,7 @@ export function footerLines(id: DocIdentity, noContact = false): [string, string
  * and web address are proper nouns and codes and stay as written; the words around them are Arabic. */
 /**
  * WHERE A SUPPLIER'S QUESTION GOES (3 Nov 2026, sales_engineer). The request PDF a matched supplier downloads printed
- * our footer's management@quotesdone.com and calling number (nightly journey run 41598217377, drawings step: "FAIL no
+ * our footer's e-mail address and calling number (nightly journey run 41598217377, drawings step: "FAIL no
  * contact detail of any shape in the English BOQ PDF"; the same in Arabic). The check is right: the founder's rules
  * send every supplier question through Support and the pre-reveal Q&A (memory: sales-and-support-divide-by-surface,
  * supplier-campaign-sends-from-supplier-at-quotesdone-com), so a supplier-facing request carries no mailbox and no
@@ -165,7 +158,7 @@ export function footerLinesAr(id: DocIdentity, noContact = false): [string, stri
   // it again. The acronym is the English short form of the authority the line has just named in
   // Arabic; the permit NUMBER is the code that identifies the document and stays.
   return [`${id.name} · رخصة تاجر من دائرة الاقتصاد والسياحة في دبي رقم ${no} · خطاب عدم ممانعة هيئة تنظيم الاتصالات والحكومة الرقمية ${permit}`,
-    noContact ? `دبي، الإمارات العربية المتحدة · ${SUPPLIER_ASK.ar} · ${id.web}` : `دبي، الإمارات العربية المتحدة · ${id.email} · واتساب ${id.phone} · ${id.callPhone} · ${id.web}`];
+    noContact ? `دبي، الإمارات العربية المتحدة · ${SUPPLIER_ASK.ar} · ${id.web}` : `دبي، الإمارات العربية المتحدة · ${id.email} · ${id.web}`];
 }
 
 /**

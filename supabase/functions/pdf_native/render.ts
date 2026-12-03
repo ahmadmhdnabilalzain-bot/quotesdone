@@ -382,7 +382,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     // The licence line in the document's language (22 Sep 2026, audit finding 4: every Arabic page
     // without a cover printed the English "DET Trader License No. 1633275 · TDRA…"). Drawn at the right
     // edge in both languages, away from the lockup on the left: 'e' is the right edge in English, 's' in Arabic.
-    if (letterhead) { const ls = [CO.name, licenceLine(CO, L), ...(noContact ? [] : [CO.email + ' · ' + CO.phone])]; let ly = PH - 26; ls.forEach((ln, i) => { const s = i === 0 ? 11 : 8; txt(safeText(ln), M, CW, ly - s, s, { bold: i === 0, color: i === 0 ? WHITE : BANDTXT, align: RTL ? 's' : 'e' }); ly -= (i === 0 ? 15 : 11); }); }
+    if (letterhead) { const ls = [CO.name, licenceLine(CO, L), ...(noContact ? [] : [CO.email])]; let ly = PH - 26; ls.forEach((ln, i) => { const s = i === 0 ? 11 : 8; txt(safeText(ln), M, CW, ly - s, s, { bold: i === 0, color: i === 0 ? WHITE : BANDTXT, align: RTL ? 's' : 'e' }); ly -= (i === 0 ? 15 : 11); }); }
     y = PH - h - 24;
     txt(title, M, CW, y - 18, 20, { bold: true, color: NAVY }); y -= 24;
     const meta = (refText ? (RTL ? 'الرقم المرجعي: ' + refText : 'Ref: ' + refText) + ' · ' : '') + (RTL ? CO_AR.city : CO.city) + ' · ' + dateFor();

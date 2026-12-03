@@ -40,9 +40,9 @@ const fetchBytes = async (p: string) => {
 const norm = (s: string) => s.normalize('NFKC');
 const rev = (s: string) => [...s].reverse().join('');
 const has = (text: string, phrase: string) => { const t = norm(text); return t.includes(phrase) || t.includes(rev(phrase)); };
-const FURNITURE = /QuotesDone Technologies|1633275|100000665|management@quotesdone|\+1 218 316 6814|^Page \d|صفحة|ةحفص/;
+const FURNITURE = /QuotesDone Technologies|1633275|100000665|info@quotesdone|^Page \d|صفحة|ةحفص/;
 // Latin words any Arabic page may carry: the issuer's proper names and codes, and the renderer's own.
-const ALWAYS = new Set(['quotesdone', 'technologies', 'tdra', 'nol', 'aed', 'stripe', 'zz', 'demo', 'qd', 'utc', 'sha', 'pdf', 'www', 'https', 'http', 'com', 'ae', 'management', 'invalid', 'example', 'visa', 'card', 'nos', 'tr',
+const ALWAYS = new Set(['quotesdone', 'technologies', 'tdra', 'nol', 'aed', 'stripe', 'zz', 'demo', 'qd', 'utc', 'sha', 'pdf', 'www', 'https', 'http', 'com', 'ae', 'management', 'info', 'invalid', 'example', 'visa', 'card', 'nos', 'tr',
   // reference-code suffixes (QD-<job>-CMP / -RFQ, <case>-GUIDE) and the courts' domain (dc.gov.ae)
   'cmp', 'rfq', 'guide', 'gov']);
 const wordsOf = (v: unknown) => new Set((JSON.stringify(v ?? '').match(/[A-Za-z0-9]{2,}/g) || []).flatMap((w) => w.toLowerCase().match(/[a-z]{2,}/g) || []));

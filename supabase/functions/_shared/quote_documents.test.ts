@@ -233,10 +233,12 @@ Deno.test('the legal footer names the company, the DET licence and the TDRA perm
   assertStringIncludes(l1, 'QuotesDone Technologies'); assertStringIncludes(l1, '1633275'); assertStringIncludes(l1, 'TDRA NOL-26-100000665');
   // 21 Sep 2026 (customer audit, finding 12): the TDRA-permitted host, and the one address the site
   // publishes (src/content/company.json + legal.json, measured 21 Sep 2026). Never quotesdone.com.
-  assertEquals(l2.split(' · ').pop(), 'quotesdone.ae'); assertStringIncludes(l2, 'management@quotesdone.com');
+  assertEquals(l2.split(' · ').pop(), 'quotesdone.ae'); assertStringIncludes(l2, 'info@quotesdone.com');
   const [a1, a2] = footerLinesAr(FALLBACK);
   assertStringIncludes(a1, 'QuotesDone Technologies'); assertStringIncludes(a1, '1633275'); assertStringIncludes(a1, 'NOL-26-100000665'); assertStringIncludes(a1, 'رخصة');
-  assertEquals(a2.split(' · ').pop(), 'quotesdone.ae'); assertStringIncludes(a2, 'management@quotesdone.com');
+  assertEquals(a2.split(' · ').pop(), 'quotesdone.ae'); assertStringIncludes(a2, 'info@quotesdone.com');
+  // 3 Dec 2026: no telephone number is printed in the legal footer, in either language.
+  assertEquals(/\+\d|واتساب|WhatsApp/.test(l1 + l2 + a1 + a2), false);
 });
 
 // CUSTOMER AUDIT 21 Sep 2026, FINDING 12 — the audited quotation (two Knauf gypsum lines, AED 25,920)
