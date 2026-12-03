@@ -79,6 +79,11 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   const [photoAsk, setPhotoAsk] = useState(null); // { optional, shots: [{shot, shot_ar}] } | null (hidden)
   const [sitePhotos, setSitePhotos] = useState([]); const sitePhotosRef = useRef([]); // [{ shot, job_id, status, notice }]
   const photoRef = useRef(null); const photoShot = useRef(null); const photosDeclined = useRef(false);
+  // ON A PHONE THE COMPOSER OPENS IN VIEW (review of 3 Dec 2026, C10): it opened under the greeting card with its typing
+  // box behind the fixed tab bar. Below md it is scrolled to the top of the viewport once, on mount; its height (below) is
+  // capped to what is left between the header band and the bar, so the whole panel is then on screen.
+  const panelRef = useRef(null);
+  useEffect(() => { try { if (panelRef.current && window.matchMedia('(max-width: 767px)').matches) panelRef.current.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (_e) {} }, []);
   // the shot whose photo is being read and sent to the check (17 Nov 2026: the press said nothing until the check answered)
   const [photoUploading, setPhotoUploading] = useState(null);
   const postedRef = useRef(false); const sentJobs = useRef(new Set()); // the photo jobs create_inquiry was given with Send
@@ -647,7 +652,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   // 390 x 844, so the typing box and the drop zone sat behind it. The height is also capped at the viewport less the bar
   // (--qd-tabbar-h, set by PortalShell, already includes the safe-area inset) and the 88 px header band above it.
   return (
-    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 flex flex-col overflow-hidden border border-border" style={{ height: 'min(78vh, 720px, calc(100dvh - var(--qd-tabbar-h, 0px) - 5.5rem))' }} aria-label={t(lang, 'nr_title')}>
+    <section ref={panelRef} dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 flex scroll-mt-20 flex-col overflow-hidden border border-border" style={{ height: 'min(78vh, 720px, calc(100dvh - var(--qd-tabbar-h, 0px) - 5.5rem))' }} aria-label={t(lang, 'nr_title')}>
       {/* The status bar: the surface's name, and what it is doing now. */}
       <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border bg-secondary/60 px-4">
         <span className="min-w-0 truncate text-[12.5px] font-semibold text-muted-foreground">{t(lang, 'nr_kicker')}</span>

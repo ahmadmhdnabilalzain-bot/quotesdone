@@ -52,7 +52,13 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
   if (!e) return notFound();
   const d = (e as any)[locale] || e.en;
   const t = locale === 'ar' ? L.ar : L.en;
-  const html = closeUnclosedBody(arDoc(d.html, locale));
+  // The terms and supplier agreement files carry their own <style> whose first rule is
+  // `html,body{overflow-x:hidden;max-width:100%}`. Unlayered, it beat globals.css's layered `overflow-x: clip`, made body a
+  // scroll container and switched off every position:sticky on the page: measured 3 Dec 2026 at 1440x900 scrolled 2,500 px,
+  // the header and the contents rail of /terms sat at -2,500 and -1,952 px (on /privacy, which has no such rule, at 0 and 92).
+  // The root guard in globals.css already keeps the page from scrolling sideways, so that one rule is dropped here; the
+  // document's own .body rules and every word of it stay as they are.
+  const html = closeUnclosedBody(arDoc(d.html, locale)).replace(/html\s*,\s*body\s*\{[^}]*\}/g, '');
   const nav = takeByClass(html, 'nav')?.el ?? '';
   const head = takeByClass(html, 'dochead')?.el ?? '';
   const bodyEl = dropFirstH1(takeByClass(html, 'body')?.el ?? html);

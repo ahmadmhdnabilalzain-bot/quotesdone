@@ -18,7 +18,8 @@ for (const c of cats.items) {
 // "carpentry" alone, and the Arabic page printed "Joinery". The later parts are indexed too, never over a key already
 // taken, so "Curtains" stays with the entry that names it first. No new wording: the Arabic is the entry's own.
 for (const c of cats.items) {
-  for (const part of c.en.split(/\s*[/&(),]\s*/).slice(1)) {
+  // A bracketed gloss ("MEP (Mechanical, Electrical, Plumbing)") is not a name of the trade, so it is not indexed.
+  for (const part of c.en.replace(/\([^)]*\)/g, '').split(/\s*[/&]\s*/).slice(1)) {
     const k = norm(part);
     if (k && !INDEX.has(k)) INDEX.set(k, c);
   }
