@@ -101,10 +101,10 @@ export function ProductFrame({ title, sampleLabel, status, children, className }
     <figure className={cn('qd-frame qd-grain', className)}>
       <div className="qd-frame-bar">
         <i /><i /><i />
-        <span className="ms-2 truncate font-mono text-label text-muted">{title}</span>
-        <span className="ms-auto flex items-center gap-2">
-          {status ? <span className="flex items-center gap-1.5 font-mono text-label text-teal-light"><span className="node-dot h-1.5! w-1.5!" />{status}</span> : null}
-          <span className="rounded-chip border border-line2 px-2 py-0.5 font-mono text-label text-faint">{sampleLabel}</span>
+        <span className="ms-2 min-w-0 flex-1 basis-40 font-mono text-label text-muted">{title}</span>
+        <span className="ms-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
+          {status ? <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-label text-teal-light"><span className="node-dot h-1.5! w-1.5!" />{status}</span> : null}
+          <span className="whitespace-nowrap rounded-chip border border-line2 px-2 py-0.5 font-mono text-label text-faint">{sampleLabel}</span>
         </span>
       </div>
       <div className="relative">{children}</div>

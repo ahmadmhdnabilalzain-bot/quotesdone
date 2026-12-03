@@ -32,8 +32,8 @@ import { Dashboard } from './supplier/core/Dashboard';
 // H6). Measured on production in light: tab labels 1.25:1 contrast, "Create account" 1.33:1, links 1.5:1, the sign-in e-mail box
 // a dark block on white; one tap away and remembered on the device (qd-theme=light, a key the customer portal shares). Every
 // supplier gets the finished dark theme: no toggle, and a stored 'light' is ignored here (the customer portal still reads it).
-// Paper is the default ground (3 Dec 2026); the dark palette is the supplier's own per-device choice.
-const THEME_CHOICE = true;
+// Paper is the one theme a supplier sees (3 Dec 2026). The choice code stays behind this flag, off, as it was before.
+const THEME_CHOICE = false;
 
 export function SupplierPortal() {
   // SUPPLIERS ARE ALWAYS ENGLISH (founder ruling 1008, 28 Sep 2026). The supplier portal had an EN/عربي
@@ -137,7 +137,7 @@ export function SupplierPortal() {
         }).catch(() => {});
       } else if (t) setInvite({ invalid: true });
     } catch (_e) {}
-    // A stored choice is honoured; with none stored the portal is on paper.
+    // A stored 'dark' is not honoured while the supplier portal has one theme (THEME_CHOICE above); paper is the default.
     // THE LINK THE FOUNDER TEXTS (12 Nov 2026, review of H8): /portal?join=1 (also /supplier's two buttons) opens on "Create
     // account", never on "Welcome back. Sign in…", for someone who has no account yet.
     try { if (new URLSearchParams(window.location.search).get('join') === '1') { setJoinPressed(true); setModeRequest((n) => n + 1); } } catch (_e) {}

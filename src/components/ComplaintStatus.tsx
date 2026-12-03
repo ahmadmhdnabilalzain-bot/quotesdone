@@ -29,7 +29,7 @@ const T = {
     escalateTitle: 'Not satisfied with our final response?',
     escalate: 'You can take your complaint further to the consumer authorities:',
     det: 'Dubai DET Consumer Rights', app: 'the Dubai Consumer app (App Store / Google Play)',
-    policy: 'Read our Complaints Policy',
+    hotline: 'UAE Ministry of Economy consumer hotline', policy: 'Read our Complaints Policy',
     notFound: 'We could not find a ticket with that number and email. Please check both and try again.',
     invalid: 'Please enter a ticket number like QD-C-ABC234 and a valid email.',
     limited: 'Too many lookups. Please wait a few minutes and try again.',
@@ -47,7 +47,7 @@ const T = {
     escalateTitle: 'لست راضيًا عن ردّنا النهائي؟',
     escalate: 'يمكنك رفع شكواك إلى جهات حماية المستهلك:',
     det: 'حماية المستهلك - دائرة الاقتصاد والسياحة في دبي', app: 'تطبيق Dubai Consumer (متجر App Store / Google Play)',
-    policy: 'اطّلع على سياسة الشكاوى',
+    hotline: 'الخط الساخن لحماية المستهلك - وزارة الاقتصاد', policy: 'اطّلع على سياسة الشكاوى',
     notFound: 'لم نعثر على تذكرة بهذا الرقم وهذا البريد الإلكتروني. يُرجى مراجعتهما والمحاولة مجددًا.',
     invalid: 'يُرجى إدخال رقم تذكرة مثل QD-C-ABC234 وبريد إلكتروني صحيح.',
     limited: 'تجاوزت عدد محاولات البحث المسموح به. يُرجى الانتظار بضع دقائق ثم المحاولة مجددًا.',
@@ -166,6 +166,7 @@ export function ComplaintStatus() {
                   <ul className="mt-3 list-disc space-y-1.5 ps-5">
                     <li><a className="underline" href="https://consumerrights.ae" target="_blank" rel="noopener noreferrer">{t.det}</a> — <bdi dir="ltr">consumerrights.ae</bdi></li>
                     <li>{t.app}</li>
+                    <li>{t.hotline}: <a className="underline" href="tel:8001222"><bdi dir="ltr">800 1222</bdi></a></li>
                   </ul>
                   <p className="mt-3"><Link className="text-teal-light underline underline-offset-2 hover:text-paper" href="/complaints">{t.policy}</Link></p>
                 </div>

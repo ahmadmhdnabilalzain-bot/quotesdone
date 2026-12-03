@@ -792,7 +792,7 @@
     font-size: clamp(22px, 2.4vw, 32px);
     line-height: 1;
     font-weight: 500;
-    color: rgba(244, 246, 248, 0.8);
+    color: var(--paper);
   }
 
   .qd-stamp {
@@ -1823,9 +1823,10 @@
   .qd-frame-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding-inline: 14px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: 40px;
+    padding: 8px 14px;
     border-bottom: 1px solid var(--line);
     background: rgba(5, 12, 18, 0.55);
   }
