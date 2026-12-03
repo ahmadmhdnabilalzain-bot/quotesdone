@@ -104,7 +104,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     sample1_en: '[high] Backup may have failed or is overdue', sample1_ar: '[high] قد يكون النسخ الاحتياطي قد فشل أو تأخر',
     sample2_en: 'last successful backup 2026-09-05 08:00 UTC; the IT operations engineer owns the check',
     sample2_ar: 'آخر نسخة احتياطية ناجحة 2026-09-05 08:00 UTC؛ مهندس عمليات تقنية المعلومات مسؤول عن الفحص',
-    url: 'https://quotesdone.com/os',
+    url: CANONICAL_ORIGIN + '/os',
   },
   supplier_doc_expiry: {
     en: 'QuotesDone reminder: {{1}}. Please renew it to keep receiving customer requests. You can update it here: {{2}} Thank you.',
