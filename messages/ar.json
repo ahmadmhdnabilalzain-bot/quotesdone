@@ -146,7 +146,14 @@
     "aup": "سياسة الاستخدام المقبول",
     "disclaimer": "إخلاء المسؤولية",
     "complaints": "الشكاوى",
-    "rights": "جميع الحقوق محفوظة."
+    "rights": "جميع الحقوق محفوظة.",
+    "social": {
+      "instagram": "QuotesDone على Instagram",
+      "linkedin": "QuotesDone على LinkedIn",
+      "tiktok": "QuotesDone على TikTok",
+      "youtube": "QuotesDone على YouTube",
+      "facebook": "QuotesDone على Facebook"
+    }
   },
   "langSwitch": "English",
   "cookie": {

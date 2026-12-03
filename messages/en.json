@@ -146,7 +146,14 @@
     "aup": "Acceptable Use",
     "disclaimer": "Disclaimer",
     "complaints": "Complaints",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "social": {
+      "instagram": "QuotesDone on Instagram",
+      "linkedin": "QuotesDone on LinkedIn",
+      "tiktok": "QuotesDone on TikTok",
+      "youtube": "QuotesDone on YouTube",
+      "facebook": "QuotesDone on Facebook"
+    }
   },
   "langSwitch": "العربية",
   "cookie": {
