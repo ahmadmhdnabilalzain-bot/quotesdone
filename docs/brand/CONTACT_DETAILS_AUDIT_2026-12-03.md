@@ -185,7 +185,7 @@ pattern from: `scripts/sql/the_supplier_agreement_v18_lets_a_quotation_be_valid_
 `scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql`: customer Terms v12 and
 Supplier Agreement v19 (effective 3 Dec 2026). Guarded by the values the lead read on production at 05:04Z (section 10c).
 Archives customer-terms-v11 and supplier-agreement-v18 byte-identical; pins computed in SQL; carry lists
-supplier_terms_carries_from = 'v18' and customer_terms_carries_from = 'v11' (the customer carry is read by
+supplier_terms_carries_from = 'v17,v18' and customer_terms_carries_from = 'v11' (the customer carry is read by
 _shared/customer_terms.ts on this branch and must be deployed first). A probe inside the DO block raises on any mismatch.
 Values for the lead to confirm before running: the stored label is 'Customer Terms & Conditions — Version 11' with a bare ampersand (read on
 production; the script writes the same form for v12 and guards on v11); the three archived rows do not already exist; `trg_pages_legal_sync` behaves as the v18
