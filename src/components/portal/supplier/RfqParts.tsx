@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { Seal } from '@/components/ui/sealed';
+import { SealedCustomer } from './SealedCustomer';
 import { cn } from '@/lib/utils';
 import { boqNote } from '@/lib/boqNotes';
 import { call } from './api';
@@ -257,9 +257,8 @@ export function WithheldCustomer({ lang }: { lang: Lang }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
       <span className="font-mono uppercase tracking-caps">{ar ? 'العميل' : 'Customer'}</span>
-      <span aria-hidden><Seal>{ar ? 'اسم العميل' : 'Customer name'}</Seal></span>
-      <span className="sr-only">{ar ? 'هوية العميل محجوبة' : 'customer identity withheld'}</span>
-      <span>{ar ? '— لا تُكشف الهوية إلا إذا اختاركم' : '— identity shared only if they choose you'}</span>
+      {/* One drawing of the sealed name across the supplier portal, with its words (SealedCustomer.tsx, review 3 Dec 2026). */}
+      <SealedCustomer />
     </span>
   );
 }
