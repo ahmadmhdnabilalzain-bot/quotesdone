@@ -40,7 +40,7 @@ test('an unknown path, at the top level or under a known page, reaches next-intl
 test('the pages that are not under [locale] are left alone', () => {
   for (const p of ['/api/health', '/api/resilience-ping', '/u/unsubscribe', '/u/followup', '/u/o/x', '/m/brand/logo',
     '/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.ico', '/icon.png', '/apple-icon.png', '/manifest.webmanifest',
-    '/fonts/geist-latin.woff2', '/brand/pwa-512.png', '/_next/static/chunks/main.js', '/_vercel/insights/script.js'])
+    '/fonts/montserrat-latin.woff2', '/brand/pwa-512.png', '/_next/static/chunks/main.js', '/_vercel/insights/script.js'])
     assert.ok(!runs(p), `${p} would be rewritten by next-intl into /en${p}`);
 });
 

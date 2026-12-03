@@ -43,7 +43,7 @@ export function Categories() {
                 {it.title}
               </Link>
               <p className="mt-1 text-[13px] text-faint">{toTags(it.tags).join(' · ')}</p>
-              <TradeCount trade={it.trade} template={t('suppliersN')} />
+              <TradeCount trade={it.trade} template={t.raw('suppliersN') as string} />
             </div>
             <div className="hidden shrink-0 sm:block">
               <GetQuotesFor category={it.category} label={t('getQuotes')} draft={t('draft', { trade: it.title })} />

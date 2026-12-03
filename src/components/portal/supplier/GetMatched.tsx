@@ -31,7 +31,7 @@ function Ring({ done, total, lang }: { done: number; total: number; lang: Lang }
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
         <defs>
           <linearGradient id="qd-ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgb(45,212,191)" /><stop offset="100%" stopColor="rgb(214,178,94)" />
+            <stop offset="0%" stopColor="rgb(244,246,248)" /><stop offset="100%" stopColor="rgb(223,228,234)" />
           </linearGradient>
         </defs>
         <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
@@ -40,7 +40,7 @@ function Ring({ done, total, lang }: { done: number; total: number; lang: Lang }
           initial={reduce ? false : { strokeDashoffset: C }}
           animate={{ strokeDashoffset: C * (1 - frac) }}
           transition={{ duration: 1.1, ease: EASE }}
-          style={{ filter: 'drop-shadow(0 0 6px rgba(45,212,191,.35))' }} />
+          style={{ filter: 'drop-shadow(0 0 6px rgba(244,246,248,.35))' }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>

@@ -12,8 +12,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-e1 hover:bg-[#1ED0BC] hover:shadow-glow-teal',
-        reveal: 'bg-linear-to-b from-gold-light to-gold text-[#2A1F05] font-semibold shadow-e1 hover:shadow-glow-gold',
+        default: 'bg-primary text-primary-foreground shadow-e1 hover:bg-[#f4f6f8] hover:shadow-glow-teal',
+        reveal: 'bg-linear-to-b from-gold-light to-gold text-[#10151c] font-semibold shadow-e1 hover:shadow-glow-gold',
         secondary: 'border border-border bg-secondary text-secondary-foreground shadow-e1 hover:bg-secondary/80',
         outline: 'border border-line2 bg-transparent text-foreground shadow-key hover:border-teal hover:text-teal-light',
         ghost: 'text-muted hover:bg-teal-light/6 hover:text-foreground',

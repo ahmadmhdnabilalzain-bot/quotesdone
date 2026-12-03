@@ -24,12 +24,13 @@ const OUT = 'public/fonts';
 const LATIN  = 'U+0000-00FF';
 const ARABIC = 'U+0600-06FF';
 
-// Brand direction A "Sealed" (14 Sep 2026): Geist (Latin display + text), Geist Mono (figures, IDs),
+// One brand system for every product (founder, 3 Dec 2026): Montserrat (Latin display + text, the
+// MubinFlow typeface), Geist Mono (figures, IDs),
 // Readex Pro (Arabic). All SIL OFL 1.1, all VARIABLE, so one file per family per script replaces
 // the 11 Jakarta/Space Grotesk/JetBrains/Tajawal files. Readex Pro ships two unicode-range files;
 // the Latin half carries the digits in "AED 12,400" on Arabic pages, so both are kept.
 const FAMILIES = [
-  { css: 'https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap',       want: [[LATIN, 'geist-latin.woff2']] },
+  { css: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=swap',  want: [[LATIN, 'montserrat-latin.woff2']] },
   { css: 'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap',  want: [[LATIN, 'geist-mono-latin.woff2']] },
   { css: 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@160..700&display=swap',  want: [[ARABIC, 'readex-pro-arabic.woff2'], [LATIN, 'readex-pro-latin.woff2']] },
 ];

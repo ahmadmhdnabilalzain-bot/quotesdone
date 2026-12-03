@@ -30,7 +30,7 @@ export function SiteFooter() {
   ];
   return (
     <footer className="qd-ticks relative mt-beat-s overflow-hidden border-t border-line bg-navy-deep/70 pt-16 md:mt-beat">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(20,184,166,.10),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(244,246,248,.10),transparent_70%)]" />
       <div className="container-x relative">
         <Reveal className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-10">
           <div>
@@ -87,7 +87,7 @@ export function SiteFooter() {
         </div>
       </div>
       {/* the sign-off: the wordmark set huge, cut by the viewport edge, lit from above */}
-      <div aria-hidden className="pointer-events-none relative mb-[-0.22em] select-none overflow-hidden text-center font-head font-semibold leading-none tracking-display text-transparent [-webkit-text-stroke:1px_rgba(110,231,212,.16)] text-[clamp(64px,17vw,260px)]" dir="ltr">
+      <div aria-hidden className="pointer-events-none relative mb-[-0.22em] select-none overflow-hidden text-center font-head font-semibold leading-none tracking-display text-transparent [-webkit-text-stroke:1px_rgba(244,246,248,.16)] text-[clamp(64px,17vw,260px)]" dir="ltr">
         QuotesDone
       </div>
     </footer>

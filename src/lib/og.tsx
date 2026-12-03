@@ -25,11 +25,9 @@ const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
 // BrandMark.tsx's paths, as a data URI (satori draws <img> SVG reliably; inline gradient ids less so).
 const MARK = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><defs>' +
-  '<linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7d4"/><stop offset=".55" stop-color="#14b8a6"/><stop offset="1" stop-color="#0b8276"/></linearGradient>' +
-  '<linearGradient id="g" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#f6dd8c"/><stop offset=".5" stop-color="#e3c065"/><stop offset="1" stop-color="#bd8e36"/></linearGradient></defs>' +
-  '<circle cx="400" cy="398" r="92" fill="none" stroke="url(#t)" stroke-width="50"/>' +
-  '<path d="M434 470 L486 524 L582 408" fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">' +
+  '<path d="M533.9 414.9 A113.4 113.4 0 1 1 495.1 323.4" fill="none" stroke="#f4f6f8" stroke-width="44"/>' +
+  '<path d="M384 409 L429 462 L583 304" fill="none" stroke="#f4f6f8" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 ).toString('base64');
 
 const FOOT = {
@@ -61,8 +59,8 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
         padding: '64px 72px', color: '#EAF4F2', fontFamily: FAMILY,
-        backgroundColor: '#0C2330',
-        backgroundImage: 'radial-gradient(circle at 18% 12%, rgba(20,184,166,.30), transparent 48%), radial-gradient(circle at 92% 96%, rgba(227,192,101,.20), transparent 46%), linear-gradient(178deg,#173A4B 0%,#0C2330 40%,#06121B 100%)' }}>
+        backgroundColor: '#10151c',
+        backgroundImage: 'radial-gradient(circle at 18% 12%, rgba(244,246,248,.30), transparent 48%), radial-gradient(circle at 92% 96%, rgba(223,228,234,.20), transparent 46%), linear-gradient(178deg,#173A4B 0%,#10151c 40%,#06121B 100%)' }}>
         <div style={{ display: 'flex', flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', flexDirection: row, alignItems: 'center' }}>
             {/* decorative brand mark inside the image; the card's alt text is set by each route */}
@@ -71,8 +69,8 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
             <div style={{ display: 'flex', fontSize: 38, fontWeight: 800, margin: '0 22px' }}>QuotesDone</div>
           </div>
           <div style={{ display: 'flex', padding: '8px 20px', borderRadius: 999,
-            border: '1px solid rgba(110,231,212,.35)', backgroundColor: 'rgba(110,231,212,.07)' }}>
-            <Text text={o.kicker} size={22} weight={500} color="#6EE7D4" />
+            border: '1px solid rgba(244,246,248,.35)', backgroundColor: 'rgba(244,246,248,.07)' }}>
+            <Text text={o.kicker} size={22} weight={500} color="#ffffff" />
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: rtl ? 'flex-end' : 'flex-start' }}>
@@ -82,7 +80,7 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
           {/* the redaction bar — the brand's own mark for a withheld identity */}
           <div style={{ display: 'flex', flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 34 }}>
             {[150, 96, 210].map((w) => (
-              <div key={w} style={{ width: w, height: 16, margin: '0 7px', backgroundColor: '#14303E', border: '1px solid rgba(110,231,212,.22)' }} />
+              <div key={w} style={{ width: w, height: 16, margin: '0 7px', backgroundColor: '#14303E', border: '1px solid rgba(244,246,248,.22)' }} />
             ))}
           </div>
         </div>

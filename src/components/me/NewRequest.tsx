@@ -733,7 +733,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
         <AnimatePresence>
           {ready && brief && (
             <M.div initial={reduce ? false : { opacity: 0, y: 10, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.28, ease: [0.2, 0.8, 0.2, 1] }}
-              className="rounded-2xl border border-primary/35 bg-primary/6 p-4 shadow-[0_18px_50px_-30px_rgba(20,184,166,.55)]">
+              className="rounded-2xl border border-primary/35 bg-primary/6 p-4 shadow-[0_18px_50px_-30px_rgba(244,246,248,.55)]">
               <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" aria-hidden /><div className="text-[13.5px] font-bold text-foreground">{brief.category ? categoryLabel(brief.category, lang) : t(lang, 'rc_request')}{brief.emirate ? ' — ' + emirateName(brief.emirate, lang) : ''}</div></div>
               {brief.summary ? <div className="mt-1 text-[13px] text-muted-foreground">{brief.summary}</div> : null}
               <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[12.5px] sm:grid-cols-2">

@@ -8,9 +8,9 @@ import { cn } from '@/lib/utils';
 // (scaleX from inline-start, so RTL fills right-to-left without a mirrored transform).
 const Progress = React.forwardRef<React.ElementRef<typeof ProgressPrimitive.Root>, React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>>(
   ({ className, value, ...props }, ref) => (
-    <ProgressPrimitive.Root ref={ref} className={cn('relative h-1.5 w-full overflow-hidden rounded-pill bg-redact shadow-[inset_0_0_0_1px_rgba(110,231,212,.12)]', className)} {...props}>
+    <ProgressPrimitive.Root ref={ref} className={cn('relative h-1.5 w-full overflow-hidden rounded-pill bg-redact shadow-[inset_0_0_0_1px_rgba(244,246,248,.12)]', className)} {...props}>
       <ProgressPrimitive.Indicator
-        className="h-full w-full origin-left rounded-pill bg-linear-to-r from-teal-deep to-teal-light shadow-[0_0_12px_rgba(110,231,212,.6)] transition-transform duration-slow ease-expo rtl:origin-right rtl:bg-linear-to-l"
+        className="h-full w-full origin-left rounded-pill bg-linear-to-r from-teal-deep to-teal-light shadow-[0_0_12px_rgba(244,246,248,.6)] transition-transform duration-slow ease-expo rtl:origin-right rtl:bg-linear-to-l"
         style={{ transform: `scaleX(${Math.max(0, Math.min(100, value || 0)) / 100})` }}
       />
     </ProgressPrimitive.Root>

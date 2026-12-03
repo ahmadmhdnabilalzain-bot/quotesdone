@@ -19,37 +19,37 @@ export function HeroPoster() {
       <svg viewBox="0 0 420 280" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="hp-slab" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#15303F" />
-            <stop offset="1" stopColor="#0A1720" />
+            <stop offset="0" stopColor="#212936" />
+            <stop offset="1" stopColor="#10151c" />
           </linearGradient>
           <linearGradient id="hp-cone" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6EE7D4" stopOpacity=".22" />
-            <stop offset="1" stopColor="#6EE7D4" stopOpacity="0" />
+            <stop offset="0" stopColor="#ffffff" stopOpacity=".22" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
           <radialGradient id="hp-gold" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stopColor="#E3C065" stopOpacity=".28" />
-            <stop offset="1" stopColor="#E3C065" stopOpacity="0" />
+            <stop offset="0" stopColor="#dfe4ea" stopOpacity=".28" />
+            <stop offset="1" stopColor="#dfe4ea" stopOpacity="0" />
           </radialGradient>
         </defs>
         <path d="M185 -10 L235 -10 L330 280 L90 280 Z" fill="url(#hp-cone)" />
         <ellipse cx="210" cy="150" rx="120" ry="110" fill="url(#hp-gold)" />
         {slabs.map((c, i) => (
           <g key={i} transform={`translate(${c.x} ${c.y}) scale(${c.s})`} opacity={c.o}>
-            <rect width="148" height="196" rx="10" fill="url(#hp-slab)" stroke={c.gold ? '#F6DD8C' : 'rgba(110,231,212,.34)'} strokeWidth={c.gold ? 1.4 : 1} />
-            <rect x="12" y="1" width="124" height="1" fill={c.gold ? '#F6DD8C' : 'rgba(110,231,212,.6)'} opacity=".7" />
+            <rect width="148" height="196" rx="10" fill="url(#hp-slab)" stroke={c.gold ? '#f4f6f8' : 'rgba(244,246,248,.34)'} strokeWidth={c.gold ? 1.4 : 1} />
+            <rect x="12" y="1" width="124" height="1" fill={c.gold ? '#f4f6f8' : 'rgba(244,246,248,.6)'} opacity=".7" />
             {c.gold ? (
               <>
-                <rect x="16" y="20" width="62" height="12" rx="2" fill="#F6DD8C" opacity=".92" />
-                <rect x="82" y="20" width="54" height="12" rx="2" fill="#1B3445" />
-                <rect x="82" y="18" width="2" height="16" fill="#F6DD8C" />
+                <rect x="16" y="20" width="62" height="12" rx="2" fill="#f4f6f8" opacity=".92" />
+                <rect x="82" y="20" width="54" height="12" rx="2" fill="#262e3a" />
+                <rect x="82" y="18" width="2" height="16" fill="#f4f6f8" />
               </>
             ) : (
-              <rect x="16" y="20" width="96" height="12" rx="2" fill="#1B3445" />
+              <rect x="16" y="20" width="96" height="12" rx="2" fill="#262e3a" />
             )}
             {[52, 70, 88, 106, 124].map((y, k) => (
-              <rect key={y} x="16" y={y} width={[112, 84, 104, 70, 96][k]} height="3" rx="1.5" fill="rgba(110,231,212,.2)" />
+              <rect key={y} x="16" y={y} width={[112, 84, 104, 70, 96][k]} height="3" rx="1.5" fill="rgba(244,246,248,.2)" />
             ))}
-            <rect x="16" y="160" width="64" height="9" rx="2" fill={c.gold ? '#F6DD8C' : 'rgba(110,231,212,.4)'} />
+            <rect x="16" y="160" width="64" height="9" rx="2" fill={c.gold ? '#f4f6f8' : 'rgba(244,246,248,.4)'} />
           </g>
         ))}
       </svg>
@@ -78,20 +78,20 @@ export function MapPoster({ locale }: { locale: Locale }) {
       <svg viewBox="0 0 420 280" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid meet">
         <defs>
           <pattern id="mp-dots" width="7" height="7" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.5" r="1.1" fill="rgba(110,231,212,.28)" />
+            <circle cx="1.5" cy="1.5" r="1.1" fill="rgba(244,246,248,.28)" />
           </pattern>
           <radialGradient id="mp-glow" cx=".72" cy=".3" r=".6">
-            <stop offset="0" stopColor="#14B8A6" stopOpacity=".16" />
-            <stop offset="1" stopColor="#14B8A6" stopOpacity="0" />
+            <stop offset="0" stopColor="#f4f6f8" stopOpacity=".16" />
+            <stop offset="1" stopColor="#f4f6f8" stopOpacity="0" />
           </radialGradient>
         </defs>
         <rect width="420" height="280" fill="url(#mp-glow)" />
         <path d="M18 176 L96 160 L168 150 L238 138 L286 104 L318 76 L346 48 L366 28 L382 40 L398 70 L396 118 L372 150 L330 196 L262 238 L180 252 L104 240 L44 214 Z"
-          fill="url(#mp-dots)" stroke="rgba(110,231,212,.22)" strokeWidth="1" />
+          fill="url(#mp-dots)" stroke="rgba(244,246,248,.22)" strokeWidth="1" />
         {EMIRATES.map((e) => (
           <g key={e.en}>
-            <circle cx={e.x} cy={e.y} r="6" fill="#14B8A6" opacity=".18" />
-            <circle cx={e.x} cy={e.y} r="2.6" fill="#6EE7D4" />
+            <circle cx={e.x} cy={e.y} r="6" fill="#f4f6f8" opacity=".18" />
+            <circle cx={e.x} cy={e.y} r="2.6" fill="#ffffff" />
             <text x={e.x} y={e.below ? e.y + 16 : e.y - 9} textAnchor="middle" fontSize="9"
               fill="rgba(238,246,244,.72)" fontFamily={ar ? 'var(--font-ar), sans-serif' : 'var(--font-body), sans-serif'}>
               {ar ? e.ar : e.en}

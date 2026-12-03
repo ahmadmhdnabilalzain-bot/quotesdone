@@ -1,23 +1,17 @@
-import { useId } from 'react';
-
 type BrandMarkProps = {
   className?: string;
   title?: string;
 };
 
 /**
- * QuotesDone brand mark — teal "Q" ring + gold checkmark.
- * Recreated as inline SVG from the official brand-kit vector (mark_color.svg,
- * viewBox 0 0 800 800) so it stays razor-sharp at any size and carries the
- * exact brand gradients. Decorative by default (aria-hidden); pass a `title`
- * to expose an accessible label.
+ * QuotesDone brand mark: a check mark inside an open ring, with a clear gap where the check
+ * leaves the ring, in one colour (option A, the founder's pick of 3 Dec 2026).
+ * Founder's instruction of 3 Dec 2026: the teal ring and gold check "feels off"; every product
+ * shares MubinFlow's two colours (ink #10151c, paper #f4f6f8). The mark takes the text colour of
+ * its surroundings. It sits in the same part of the 800 viewBox as the mark it replaces, so the
+ * header and footer scale rules still fit. Decorative by default (aria-hidden); pass a `title` to expose a label.
  */
 export function BrandMark({ className, title }: BrandMarkProps) {
-  // Unique gradient ids per instance. This was 'bm' for every untitled mark, so the header and the
-  // footer both emitted id="bm-teal"/"bm-gold" (duplicate ids, flagged by the Front-End Checklist
-  // audit of the live homepage, 14 Sep 2026). useId works in server components and is stable
-  // across server render and hydration; the colons it contains are stripped for url(#…).
-  const uid = `bm${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg
       viewBox="0 0 800 800"
@@ -28,30 +22,12 @@ export function BrandMark({ className, title }: BrandMarkProps) {
       focusable="false"
     >
       {title ? <title>{title}</title> : null}
-      <defs>
-        <linearGradient id={`${uid}-teal`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6ee7d4" />
-          <stop offset="0.55" stopColor="#16b8a6" />
-          <stop offset="1" stopColor="#0b8276" />
-        </linearGradient>
-        <linearGradient id={`${uid}-gold`} x1="0" y1="0" x2="0.3" y2="1">
-          <stop offset="0" stopColor="#f6dd8c" />
-          <stop offset="0.5" stopColor="#e3c065" />
-          <stop offset="1" stopColor="#bd8e36" />
-        </linearGradient>
-      </defs>
-      <circle
-        cx="400"
-        cy="398"
-        r="92"
-        fill="none"
-        stroke={`url(#${uid}-teal)`}
-        strokeWidth="50"
-      />
+      {/* One colour, drawn in the text colour around it: paper on ink, ink on paper. */}
+      <path d="M533.9 414.9 A113.4 113.4 0 1 1 495.1 323.4" fill="none" stroke="currentColor" strokeWidth="44" />
       <path
-        d="M434 470 L486 524 L582 408"
+        d="M384 409 L429 462 L583 304"
         fill="none"
-        stroke={`url(#${uid}-gold)`}
+        stroke="currentColor"
         strokeWidth="44"
         strokeLinecap="round"
         strokeLinejoin="round"

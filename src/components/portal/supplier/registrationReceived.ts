@@ -54,7 +54,7 @@ export function registrationReceived(o: ReceivedInput): ReceivedCard {
 // never shown), and the one next step the product has for every rejection today: writing to the address the portal already gives
 // (COMPANY_ALREADY_REGISTERED, REGISTER_FAILED). No new promise: we say where to write, not what will happen.
 export const NOT_APPROVED = 'Your registration was not approved.';
-export const SUPPORT_EMAIL = 'management@quotesdone.com';
+export const SUPPORT_EMAIL = 'info@quotesdone.com';
 export const REJECTED_NEXT = 'If you think this is a mistake, write to us at ' + SUPPORT_EMAIL + ' from the e-mail address you registered with.';
 // Only a registration closed for being incomplete re-opens, and only by saving the profile (review note c, read 12 Nov 2026 in
 // fn_sales_engineer_verifies_supplier: p_source save_profile; an upload alone runs it as mandatory_item_changed and the rejection

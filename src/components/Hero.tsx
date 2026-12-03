@@ -87,7 +87,7 @@ export function Hero() {
         <ol aria-label={t('stepsLabel')} className="container-x grid gap-px md:grid-cols-3">
           {steps.map((st, i) => (
             <li key={st.t} className="flex gap-4 py-6 md:py-7 md:pe-8 md:not-first:border-s md:not-first:border-line md:not-first:ps-8">
-              <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-label ${i === 2 ? 'bg-gold/15 text-gold shadow-[inset_0_0_0_1px_rgba(227,192,101,.5)]' : 'text-teal-light shadow-[inset_0_0_0_1px_rgba(110,231,212,.35)]'}`}>
+              <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-label ${i === 2 ? 'bg-gold/15 text-gold shadow-[inset_0_0_0_1px_rgba(223,228,234,.5)]' : 'text-teal-light shadow-[inset_0_0_0_1px_rgba(244,246,248,.35)]'}`}>
                 {i + 1}
               </span>
               <div>

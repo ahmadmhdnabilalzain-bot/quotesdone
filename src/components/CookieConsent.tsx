@@ -84,7 +84,7 @@ export function CookieConsent() {
           <span className="font-semibold text-white">{t('title')}.</span>{' '}<span className="hidden sm:inline">{t('text')}{' '}</span>
           <Link href="/cookie-policy" prefetch={false} className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-teal-light underline underline-offset-2 hover:text-white">{t('policy')}</Link>
         </p>
-        <button type="button" onClick={() => choose('essential')} className={`${btn} bg-teal text-on-teal hover:bg-[#1ED0BC]`}>
+        <button type="button" onClick={() => choose('essential')} className={`${btn} bg-teal text-on-teal hover:bg-[#f4f6f8]`}>
           {t('ok')}
         </button>
       </div>

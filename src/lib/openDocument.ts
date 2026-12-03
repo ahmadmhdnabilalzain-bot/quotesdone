@@ -7,7 +7,7 @@
 export async function openDocument(lang: string, fetchUrl: () => Promise<string | null>): Promise<boolean> {
   let w: Window | null = null;
   try { w = window.open('', '_blank'); } catch (_e) { w = null; }
-  if (w) { try { w.document.title = 'QuotesDone'; w.document.body.style.cssText = 'font:14px system-ui,sans-serif;padding:24px;color:#0c2330'; w.document.body.textContent = lang === 'ar' ? 'جارٍ تجهيز المستند…' : 'Preparing your document…'; } catch (_e) { /* cross-origin already */ } }
+  if (w) { try { w.document.title = 'QuotesDone'; w.document.body.style.cssText = 'font:14px system-ui,sans-serif;padding:24px;color:#10151c'; w.document.body.textContent = lang === 'ar' ? 'جارٍ تجهيز المستند…' : 'Preparing your document…'; } catch (_e) { /* cross-origin already */ } }
   let url: string | null = null;
   try { url = await fetchUrl(); } catch (_e) { url = null; }
   if (url) {

@@ -21,8 +21,8 @@ export type HeroCtaLabels = { getQuotes: string; joinSupplier: string; myPortal:
 
 // The primary is an island pill with its arrow nested in its own disc; hover moves the disc, not
 // the pill. Transform/colour transitions only.
-const primary = 'group press inline-flex items-center gap-3 rounded-full bg-teal py-2 pe-2 ps-6 text-[15px] font-bold text-[#04231F] shadow-[0_18px_44px_-18px_rgba(20,184,166,.85)] transition-colors duration-300 hover:bg-[#1ED0BC]';
-const secondary = 'press inline-flex items-center rounded-full px-6 py-[13px] text-[15px] font-semibold text-paper shadow-[inset_0_0_0_1px_rgba(110,231,212,.22)] transition-[box-shadow,color] duration-300 hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(110,231,212,.55)]';
+const primary = 'group press inline-flex items-center gap-3 rounded-full bg-teal py-2 pe-2 ps-6 text-[15px] font-bold text-[#04231F] shadow-[0_18px_44px_-18px_rgba(244,246,248,.85)] transition-colors duration-300 hover:bg-[#f4f6f8]';
+const secondary = 'press inline-flex items-center rounded-full px-6 py-[13px] text-[15px] font-semibold text-paper shadow-[inset_0_0_0_1px_rgba(244,246,248,.22)] transition-[box-shadow,color] duration-300 hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(244,246,248,.55)]';
 
 export function Arrow() {
   return (

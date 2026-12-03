@@ -1,9 +1,9 @@
 import company from '@/content/company.json';
 
 // One identity block, rendered from src/content/company.json in the footer and on the contact, privacy
-// and about pages, so the legal name, licence, register number, the two phone numbers and the working
-// week can never disagree between pages or languages (website audit, 14 Sep 2026: two unexplained phone
-// numbers and a Sun–Thu contact week against a Mon–Fri refund clock).
+// and about pages, so the legal name, licence, address and the working week can never disagree between
+// pages or languages (website audit, 14 Sep 2026). No phone number is shown anywhere on the site
+// (founder, 3 Dec 2026): visitors write through the contact form, and the address shown is info@.
 // No hooks, so it renders inside both server and client components.
 type Loc = 'en' | 'ar';
 const C = company;
@@ -11,8 +11,6 @@ const C = company;
 export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: string; variant?: 'card' | 'footer'; rights?: string }) {
   const l: Loc = locale === 'ar' ? 'ar' : 'en';
   const licence = <>{C.licence[l]} <bdi dir="ltr">{C.licence_no}</bdi></>;
-  const phone = <a href={'https://wa.me/' + C.phone.tel.replace('+', '')} dir="ltr">{C.phone.number}</a>;
-  const licencePhone = <a href={'tel:' + C.licence_phone.tel} dir="ltr">{C.licence_phone.number}</a>;
   const email = <a href={'mailto:' + C.email} dir="ltr">{C.email}</a>;
 
   if (variant === 'footer') {
@@ -23,7 +21,7 @@ export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: 
           {rights ? <> · {rights}</> : null}
         </p>
         <p>
-          {C.licence_class[l]} · {phone} · {email} · {C.working_days[l]}
+          {C.licence_class[l]} · {email} · {C.working_days[l]}
         </p>
       </div>
     );
@@ -47,7 +45,6 @@ export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: 
         {row(C.legal_name, C.form[l])}
         {row(l === 'ar' ? 'الرخصة' : 'Licence', licence)}
         {row(C.address_label[l], C.city[l])}
-        {row(C.phone.label[l], <>{phone} <span style={{ opacity: 0.7 }}>· {C.licence_phone.label[l]}: {licencePhone}</span></>)}
         {row(C.email_label[l], email)}
         {row(C.hours_label[l], <>{C.hours[l]}. {C.working_days[l]}</>)}
       </dl>

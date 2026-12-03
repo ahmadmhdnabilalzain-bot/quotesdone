@@ -16,7 +16,7 @@ export function CtaBand() {
           <div className="relative mx-auto flex w-fit items-center gap-2" aria-hidden>
             {Array.from({ length: 7 }).map((_, i) =>
               i === 3 ? (
-                <span key={i} className="h-3 w-12 rounded-[2px] shadow-[inset_0_0_0_1px_#E3C065]" />
+                <span key={i} className="h-3 w-12 rounded-[2px] shadow-[inset_0_0_0_1px_#dfe4ea]" />
               ) : (
                 <span key={i} className={`redact redact-line w-9! text-[19px]`} />
               ),
@@ -26,7 +26,7 @@ export function CtaBand() {
             {t('cta.title')}
           </h2>
           <p className="relative mx-auto mt-6 max-w-[56ch] text-pretty text-[clamp(15.5px,1.6vw,18px)] leading-relaxed text-muted">{t('cta.sub')}</p>
-          <MeasuredMedian template={t('cta.median')} />
+          <MeasuredMedian template={t.raw('cta.median') as string} />
           <div className="relative mt-10">
             <HeroCtas
               align="center"

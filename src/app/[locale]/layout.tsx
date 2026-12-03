@@ -30,11 +30,11 @@ import '../globals.css';
 // which was the reason for leaving next/font/google on 12 Aug 2026.
 //
 // 14 Sep 2026, brand direction A "Sealed": Geist / Geist Mono / Readex Pro, all variable, 4 files in
-// total. Only the first-screen face is preloaded (the hero headline's): English preloads Geist
-// (29 KB), Arabic preloads the Readex Pro Arabic half (23 KB). Geist Mono and the Readex Latin half
+// total. 3 Dec 2026: Montserrat replaces Geist (one typeface across the founder's products).
+// Only the first-screen face is preloaded (the hero headline's): English preloads Montserrat, Arabic preloads the Readex Pro Arabic half (23 KB). Geist Mono and the Readex Latin half
 // (digits) load on first use under font-display:swap.
 const FONTS: Record<'en' | 'ar', string[]> = {
-  en: ['geist-latin'],
+  en: ['montserrat-latin'],
   ar: ['readex-pro-arabic'],
 };
 
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
 // viewport-fit=cover (launch checklist, 19 Nov 2026): lets the page draw under the notch and the home bar on
 // iPhones; the fixed bottom elements of the portal shell pad themselves with env(safe-area-inset-*).
 export const viewport = {
-  themeColor: '#0A1720',
+  themeColor: '#10151c',
   viewportFit: 'cover' as const,
 };
 

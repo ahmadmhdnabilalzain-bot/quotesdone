@@ -53,7 +53,7 @@ export function ContactInner() {
         const ar = locale === 'ar';
         if (r.ok && j && j.ok !== false) {
           if (Mg) {
-            Mg.style.color = '#6EE7D4';
+            Mg.style.color = '#ffffff';
             if (j.ticket) {
               // A complaint: show the ticket number and the way to watch it (built with DOM nodes, not html).
               Mg.textContent = ar ? 'تم استلام شكواك. رقم التذكرة: ' : 'Complaint received. Ticket number: ';
@@ -65,8 +65,8 @@ export function ContactInner() {
           }
           F.reset(); count();
         }
-        else { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = ar ? ((j && j.error_ar) || 'تعذّر الإرسال. يُرجى مراسلتنا على management@quotesdone.com.') : ((j && j.error) || 'Could not send. Please email management@quotesdone.com.'); } }
-      } catch (_e) { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = locale === 'ar' ? 'تعذّر الإرسال. يُرجى مراسلتنا على management@quotesdone.com.' : 'Could not send. Please email management@quotesdone.com.'; } }
+        else { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = ar ? ((j && j.error_ar) || 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.') : ((j && j.error) || 'Could not send. Please email info@quotesdone.com.'); } }
+      } catch (_e) { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = locale === 'ar' ? 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.' : 'Could not send. Please email info@quotesdone.com.'; } }
       finally { setBusy(false); }
     };
     F.addEventListener('submit', onsub);

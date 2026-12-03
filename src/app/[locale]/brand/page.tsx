@@ -123,7 +123,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                 <div className="font-mono text-label uppercase tracking-caps text-faint">{g.group}</div>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
                   {g.items.map((s) => {
-                    const onNavy = contrast(s.hex, '#0A1720');
+                    const onNavy = contrast(s.hex, '#10151c');
                     return (
                       <div key={s.token} className="qd-panel overflow-hidden">
                         <div className="h-24 border-b border-line" style={{ background: s.hex }} />
@@ -150,10 +150,10 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 02 TYPE ───────────────────────────────────────────────────── */}
-        <Section id="type" n="02" title="Type" kicker="Geist · Readex Pro · Geist Mono — SIL OFL">
+        <Section id="type" n="02" title="Type" kicker="Montserrat · Readex Pro · Geist Mono — SIL OFL">
           <div className="grid gap-6">
             <div lang="en" dir="ltr" className="qd-panel p-6 md:p-8">
-              <div className="flex items-center justify-between"><Kicker>Latin · Geist</Kicker><Spec k="weights" v="100–900 variable" /></div>
+              <div className="flex items-center justify-between"><Kicker>Latin · Montserrat</Kicker><Spec k="weights" v="100–900 variable" /></div>
               <div className="mt-8 flex flex-col divide-y divide-(--line)">
                 {EN_SCALE.map(([name, cls, spec]) => (
                   <div key={name} className="grid gap-2 py-5 md:grid-cols-[140px_1fr] md:items-baseline">

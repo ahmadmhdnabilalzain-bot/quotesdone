@@ -165,7 +165,7 @@ export function siteLd(locale: string) {
         legalName: 'QuotesDone Technologies',
         url: SITE,
         logo: `${SITE}/brand/pwa-512.png`,
-        email: 'management@quotesdone.com',
+        email: 'info@quotesdone.com',
         areaServed: { '@type': 'Country', name: 'United Arab Emirates' },
         address: { '@type': 'PostalAddress', addressLocality: 'Dubai', addressCountry: 'AE' },
         // No licence number here: founder rule, never in marketing or profile copy (company_facts.json marketing_surfaces).

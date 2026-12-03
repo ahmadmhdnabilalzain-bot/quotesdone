@@ -4,8 +4,8 @@
   "description": "Anonymous, engine-matched quotes from verified suppliers.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0C2330",
-  "theme_color": "#0C2330",
+  "background_color": "#10151c",
+  "theme_color": "#10151c",
   "icons": [
     {
       "src": "/brand/pwa-192.png",

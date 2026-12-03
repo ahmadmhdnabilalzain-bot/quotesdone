@@ -29,7 +29,7 @@ function Block({ s: side, href, primary }: { s: Side; href: string; primary: boo
         <Link
           href={href}
           className={`group press mt-9 inline-flex w-fit items-center gap-3 rounded-full py-2 pe-2 ps-6 text-[14.5px] font-bold transition-colors duration-300 ${
-            primary ? 'bg-teal text-[#04231F] hover:bg-[#1ED0BC]' : 'text-paper shadow-[inset_0_0_0_1px_rgba(238,246,244,.3)] hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(238,246,244,.6)]'
+            primary ? 'bg-teal text-[#04231F] hover:bg-[#f4f6f8]' : 'text-paper shadow-[inset_0_0_0_1px_rgba(238,246,244,.3)] hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(238,246,244,.6)]'
           }`}
         >
           {side.cta}

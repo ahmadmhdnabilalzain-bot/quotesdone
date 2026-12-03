@@ -66,7 +66,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && isFinite(v)
 const ChartDefs = () => (
   <defs>
     <linearGradient id="ib-neon" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stopColor="rgb(45,212,191)" /><stop offset="100%" stopColor="rgb(110,231,212)" />
+      <stop offset="0%" stopColor="rgb(244,246,248)" /><stop offset="100%" stopColor="rgb(244,246,248)" />
     </linearGradient>
     <filter id="ib-glow"><feGaussianBlur stdDeviation="2.5" result="b" />
       <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>

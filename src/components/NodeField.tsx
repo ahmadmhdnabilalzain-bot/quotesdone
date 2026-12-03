@@ -130,7 +130,7 @@ export function NodeField() {
           const d = Math.hypot(q.x - gx, q.y - gy) / R;
           if (d >= 1) continue;                    // outside the light — skip entirely
           const fo = (1 - d) * (1 - d);            // soft, matches the radial curve
-          ctx.fillStyle = `rgba(150,201,214,${((0.2 + (1.15 - q.z) * 0.55) * dim * fo).toFixed(3)})`;
+          ctx.fillStyle = `rgba(170,178,188,${((0.2 + (1.15 - q.z) * 0.55) * dim * fo).toFixed(3)})`;
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
         }
         return;
@@ -148,7 +148,7 @@ export function NodeField() {
 
       // constellation: what makes it read as a connected field, not dust
       ctx.lineWidth = 0.5;
-      ctx.strokeStyle = `rgba(126,186,201,${(0.085 * dim).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(170,178,188,${(0.085 * dim).toFixed(3)})`;
       ctx.beginPath();
       for (let a = 0; a < pts.length; a++) {
         for (let b = a + 1; b < pts.length; b++) {
@@ -171,22 +171,22 @@ export function NodeField() {
           const d2 = dx * dx + dy * dy;
           if (d2 > RR2) continue;
           const t = 1 - Math.sqrt(d2) / RR;             // 0..1, nearer = stronger
-          ctx.strokeStyle = `rgba(110,231,212,${(0.5 * t * t * infl).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(244,246,248,${(0.5 * t * t * infl).toFixed(3)})`;
           ctx.beginPath(); ctx.moveTo(cptx, cpty); ctx.lineTo(q.x, q.y); ctx.stroke();
           // brighten the node itself
-          ctx.fillStyle = `rgba(180,245,235,${(0.7 * t * infl).toFixed(3)})`;
+          ctx.fillStyle = `rgba(244,246,248,${(0.7 * t * infl).toFixed(3)})`;
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r + t * 1.3, 0, 6.283); ctx.fill();
         }
         // a soft glow core at the pointer
         const cg = ctx.createRadialGradient(cptx, cpty, 0, cptx, cpty, 90);
-        cg.addColorStop(0, `rgba(110,231,212,${(0.16 * infl).toFixed(3)})`);
-        cg.addColorStop(1, 'rgba(110,231,212,0)');
+        cg.addColorStop(0, `rgba(244,246,248,${(0.16 * infl).toFixed(3)})`);
+        cg.addColorStop(1, 'rgba(244,246,248,0)');
         ctx.fillStyle = cg;
         ctx.beginPath(); ctx.arc(cptx, cpty, 90, 0, 6.283); ctx.fill();
       }
 
       for (const q of pts) {
-        ctx.fillStyle = `rgba(150,201,214,${((0.2 + (1.15 - q.z) * 0.55) * dim).toFixed(3)})`;
+        ctx.fillStyle = `rgba(170,178,188,${((0.2 + (1.15 - q.z) * 0.55) * dim).toFixed(3)})`;
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
       }
 
