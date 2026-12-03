@@ -1,22 +1,28 @@
-// Renders the QuotesDone logo kit into brand/kit/ from one table of outputs.
+// Renders the QuotesDone brand kit into brand/kit/ from one table of outputs.
 //
 // Run from the repository root:  node scripts/brand/make_kit.mjs
-// The rasters and the PDFs are drawn by headless Chromium (the playwright package, with the pre-installed
-// browser; nothing is downloaded). The SVGs are written as text. The logo SVGs embed Montserrat as base64
-// in a @font-face, so they render with no font installed; the square background is one rectangle.
-// The wordmark is set in Montserrat from public/fonts, embedded as base64 in each page, so every image
-// matches the font the site uses.
-// brand/kit/_bucket_root/ holds the files the brand storage bucket serves at its root (uploaded there, not
-// under kit/). brand/kit/bucket_manifest.json maps every bucket path to its file, read from disk after the
-// render.
 //
-// The brand (decided 3 Dec 2026): ink #10151c, paper #f4f6f8, black #0A0A0A, white #FFFFFF.
-// The mark is two strokes (a ring open to the upper right, and a check that breaks out of it).
-// The lockup is the mark, then the wordmark "QuotesDone" ("Quotes" 700, "Done" 300).
+// The brand (3 Dec 2026): the logo is the full word "QuotesDone" everywhere, squares included.
+// The ring-and-check symbol is retired, and so is the Q monogram.
+//   Colours: ink #10151c and paper #f4f6f8; one-colour versions in black #0A0A0A and white #FFFFFF.
+//   Wordmark: "QuotesDone", "Quotes" in Montserrat 700 and "Done" in 300, tracking -0.026em.
+//   On a square the word is one line, centred, about 78% of the square's width.
+//
+// Rasters and PDFs are drawn by headless Chromium through the playwright package in node_modules.
+// Montserrat is read from public/fonts and embedded in each page, so no installed font is used.
+// SVGs are written as text. The wordmark lockups (mark_color, mark_black, mark_white; 1859 x 460) embed
+// Montserrat as base64 in a <style> @font-face, so they render with no font installed. brand_square_bg.svg
+// is one ink rectangle. PDFs outline their glyphs through Chromium's page.pdf().
+// brand/kit/_bucket_root/ holds the files the brand bucket serves at its root: they are uploaded to the
+// bucket root, not under kit/. brand/kit/bucket_manifest.json maps every bucket path to its file; it is
+// written last, from the files on disk.
+//
+// CHROMIUM_PATH (optional) names a Chromium binary to use instead of the one playwright expects.
+// Leave it unset when the playwright package has its own browser installed.
 
 import { chromium } from 'playwright';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -24,378 +30,231 @@ const OUT = join(ROOT, 'brand', 'kit');
 const BUCKET_ROOT = '_bucket_root';
 const FONT_FILE = join(ROOT, 'public', 'fonts', 'montserrat-latin.woff2');
 const FONT_FAMILY = "'Montserrat QD'";
+const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
 
 const INK = '#10151c';
 const PAPER = '#f4f6f8';
 const BLACK = '#0A0A0A';
 const WHITE = '#FFFFFF';
 
-// The mark, in its own viewBox (0 0 112 92), stroke 11. The ink box is measured in the browser.
-const RING = 'M73.96 49.47 A28 28 0 1 1 64.37 26.87';
-const CHECK = 'M37 48 L48 61 L86 22';
-const STROKE = 11;
+const TRACKING = -0.026; // em, the letter-spacing of the wordmark
+const SQUARE_WORD_WIDTH = 0.78; // the word's width on a square, as a share of the square's width
+const ROUND = 0.2; // corner radius of a rounded square, as a share of its width
 
-const CAP_HEIGHT = 0.7; // Montserrat cap height, em
-const TRACKING = -0.026; // em
-const LOCKUP_HEIGHT_RATIO = 1.6; // mark height / wordmark cap height
-const LOCKUP_GAP = 0.3; // gap / mark width
+// Draw specs. A wordmark is the word, fitted into a box of `fit` (width and height shares of the canvas,
+// or of `safe` when given), centred on the canvas, on `ground` (null is transparent), with corners `radius`.
+// A `trim` spec is the word alone, left-aligned and sized to the canvas height (see fitWord).
+const wordmark = (ink, ground = null, fit = [0.8, 0.8], safe = null, radius = 0) => ({
+  ink, ground, fit, safe, radius,
+});
+const SQUARE_WORD = (ink, ground = null) => wordmark(ink, ground, [SQUARE_WORD_WIDTH, 1]);
+const TILE = SQUARE_WORD(PAPER, INK);
+const ROUNDED_TILE = wordmark(PAPER, INK, [SQUARE_WORD_WIDTH, 1], null, ROUND);
+const TRIMMED = (ink) => ({ ...wordmark(ink), trim: true });
+const GROUND = (ground) => wordmark(null, ground);
 
-// Draw specs. A tile is an ink square with the paper mark, 60% of its width, nudged 2% left.
-const TILE = { type: 'square', ground: INK, ink: PAPER, markWidth: 0.6, shift: 0.02, radius: 0 };
-const ROUNDED_TILE = { ...TILE, radius: 0.2 };
-const MARK_ON_CLEAR = { type: 'square', ground: null, ink: INK, markWidth: 0.8, shift: 0, radius: 0 };
-const MARK_WHITE_ON_CLEAR = { ...MARK_ON_CLEAR, ink: WHITE };
-const LOCKUP = (ink, ground, fit, safe) => ({ type: 'lockup', ground, ink, fit, safe });
-const LOCKUP_ON_CLEAR = (ink) => LOCKUP(ink, null, [0.8, 0.8]);
-const COVER = LOCKUP(PAPER, INK, [0.5, 0.5]);
-// The wordmark alone, sized to the canvas height by its measured ink (see fitWord).
-const WORD = (ink) => ({ type: 'word', ground: null, ink });
-const GROUND = (ground) => ({ type: 'ground', ground });
+const entry = (dir, file, w, h, draw, use) => ({ dir, file, w, h, draw, use });
+const square = (dir, file, n, draw, use) => entry(dir, file, n, n, draw, use);
+const lockup = (dir, file, draw, use) => entry(dir, file, 1859, 460, draw, use);
 
-// Every file the kit contains: folder, name, kind (png, ico, svg or pdf), pixel size, the draw spec,
-// and the one line that goes into WHERE_TO_USE.txt.
+// Avatars: the word on an ink square, one file per platform.
+const AVATAR_FILES = [
+  ['avatar_Universal_Master_1000x1000.png', 1000, 'Master file for any platform not listed'],
+  ['avatar_LinkedIn_400x400.png', 400, 'LinkedIn profile picture'],
+  ['avatar_Instagram_320x320.png', 320, 'Instagram profile picture'],
+  ['avatar_Facebook_500x500.png', 500, 'Facebook profile picture'],
+  ['avatar_X_Twitter_400x400.png', 400, 'X (Twitter) profile picture'],
+  ['avatar_YouTube_800x800.png', 800, 'YouTube channel icon'],
+  ['avatar_WhatsApp_640x640.png', 640, 'WhatsApp Business profile picture'],
+  ['avatar_TikTok_200x200.png', 200, 'TikTok profile picture'],
+  ['avatar_Threads_400x400.png', 400, 'Threads profile picture'],
+  ['avatar_Pinterest_280x280.png', 280, 'Pinterest profile picture'],
+  ['avatar_GoogleBusiness_250x250.png', 250, 'Google Business Profile logo'],
+];
+
 const ENTRIES = [
-  // 01 Social avatars: ink tile, paper mark.
-  ...[
-    ['avatar_Universal_Master_1000x1000.png', 1000, 'Master file for any platform not listed'],
-    ['avatar_LinkedIn_400x400.png', 400, 'LinkedIn profile picture'],
-    ['avatar_Instagram_320x320.png', 320, 'Instagram profile picture'],
-    ['avatar_Facebook_500x500.png', 500, 'Facebook profile picture'],
-    ['avatar_X_Twitter_400x400.png', 400, 'X (Twitter) profile picture'],
-    ['avatar_YouTube_800x800.png', 800, 'YouTube channel icon'],
-    ['avatar_WhatsApp_640x640.png', 640, 'WhatsApp Business profile picture'],
-    ['avatar_TikTok_200x200.png', 200, 'TikTok profile picture'],
-    ['avatar_Threads_400x400.png', 400, 'Threads profile picture'],
-    ['avatar_Pinterest_280x280.png', 280, 'Pinterest profile picture'],
-    ['avatar_GoogleBusiness_250x250.png', 250, 'Google Business Profile logo'],
-  ].map(([file, size, use]) => ({
-    dir: '01_Social_Avatars', file, kind: 'png', w: size, h: size, draw: TILE, use,
-  })),
+  // 01 Social avatars.
+  ...AVATAR_FILES.map(([file, n, use]) => square('01_Social_Avatars', file, n, TILE, use)),
 
-  // 02 Social covers: ink ground, paper lockup, generous space. YouTube keeps the lockup in the
-  // centred 1546 x 423 safe area.
-  {
-    dir: '02_Social_Covers', file: 'LinkedIn_Personal_Cover_1584x396.png', kind: 'png', w: 1584, h: 396,
-    draw: COVER, use: 'LinkedIn personal header',
-  },
-  {
-    dir: '02_Social_Covers', file: 'LinkedIn_Company_Cover_1128x191.png', kind: 'png', w: 1128, h: 191,
-    draw: COVER, use: 'LinkedIn company page header',
-  },
-  {
-    dir: '02_Social_Covers', file: 'Facebook_Cover_820x312.png', kind: 'png', w: 820, h: 312,
-    draw: COVER, use: 'Facebook page cover',
-  },
-  {
-    dir: '02_Social_Covers', file: 'X_Twitter_Header_1500x500.png', kind: 'png', w: 1500, h: 500,
-    draw: COVER, use: 'X (Twitter) header',
-  },
-  {
-    dir: '02_Social_Covers', file: 'YouTube_Channel_Art_2560x1440_safe1546x423.png', kind: 'png', w: 2560, h: 1440,
-    draw: LOCKUP(PAPER, INK, [0.5, 0.5], [1546, 423]),
-    use: 'YouTube channel art (keep text inside the centre 1546 x 423)',
-  },
+  // 02 Social covers: ink ground, paper wordmark, generous empty space.
+  entry('02_Social_Covers', 'LinkedIn_Personal_Cover_1584x396.png', 1584, 396, wordmark(PAPER, INK, [0.5, 0.5]),
+    'LinkedIn personal header'),
+  entry('02_Social_Covers', 'LinkedIn_Company_Cover_1128x191.png', 1128, 191, wordmark(PAPER, INK, [0.5, 0.5]),
+    'LinkedIn company page header'),
+  entry('02_Social_Covers', 'Facebook_Cover_820x312.png', 820, 312, wordmark(PAPER, INK, [0.5, 0.5]),
+    'Facebook page cover'),
+  entry('02_Social_Covers', 'X_Twitter_Header_1500x500.png', 1500, 500, wordmark(PAPER, INK, [0.5, 0.5]),
+    'X (Twitter) header'),
+  entry('02_Social_Covers', 'YouTube_Channel_Art_2560x1440_safe1546x423.png', 2560, 1440,
+    wordmark(PAPER, INK, [0.8, 0.8], [1546, 423]),
+    'YouTube channel art (the wordmark stays in the centred 1546 x 423)'),
 
-  // 03 Social post templates: ink ground, paper lockup.
-  ...[
-    ['Instagram_Square_Post_1080x1080.png', 1080, 1080, 'Instagram and LinkedIn square post'],
-    ['Instagram_Portrait_1080x1350.png', 1080, 1350, 'Instagram portrait post'],
-    ['Story_Reel_TikTok_1080x1920.png', 1080, 1920, 'Instagram story, Reel or TikTok cover'],
-    ['Landscape_Post_1200x675.png', 1200, 675, 'X, LinkedIn or Facebook landscape post'],
-  ].map(([file, w, h, use]) => ({
-    dir: '03_Social_Post_Templates', file, kind: 'png', w, h, draw: LOCKUP(PAPER, INK, [0.6, 0.4]), use,
-  })),
+  // 03 Social post templates: ink ground, paper wordmark.
+  entry('03_Social_Post_Templates', 'Instagram_Square_Post_1080x1080.png', 1080, 1080,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram and LinkedIn square post'),
+  entry('03_Social_Post_Templates', 'Instagram_Portrait_1080x1350.png', 1080, 1350,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram portrait post'),
+  entry('03_Social_Post_Templates', 'Story_Reel_TikTok_1080x1920.png', 1080, 1920,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'Instagram story, Reel or TikTok cover'),
+  entry('03_Social_Post_Templates', 'Landscape_Post_1200x675.png', 1200, 675,
+    wordmark(PAPER, INK, [0.6, 0.4]), 'X, LinkedIn or Facebook landscape post'),
 
-  // 04 Web and app icons.
-  {
-    dir: '04_Web_App_Icons', file: 'favicon.ico', kind: 'ico', w: 32, h: 32, draw: ROUNDED_TILE,
-    use: 'Browser tab (32 px PNG in an ICO container)',
-  },
-  ...[16, 32, 48, 64].map((size) => ({
-    dir: '04_Web_App_Icons', file: `favicon_${size}_${size}x${size}.png`, kind: 'png', w: size, h: size,
-    draw: ROUNDED_TILE, use: `Browser tab, ${size} px`,
-  })),
-  {
-    dir: '04_Web_App_Icons', file: 'AppleTouch_180_180x180.png', kind: 'png', w: 180, h: 180, draw: TILE,
-    use: 'iPhone home screen (iOS rounds the corners)',
-  },
-  {
-    dir: '04_Web_App_Icons', file: 'PWA_192_192x192.png', kind: 'png', w: 192, h: 192, draw: ROUNDED_TILE,
-    use: 'Installable web app; the e-mail header logo',
-  },
-  {
-    dir: '04_Web_App_Icons', file: 'PWA_maskable_512_512x512.png', kind: 'png', w: 512, h: 512, draw: TILE,
-    use: 'Installable web app, maskable (mark in the centre 80%)',
-  },
-  {
-    dir: '04_Web_App_Icons', file: 'AppStore_1024_1024x1024.png', kind: 'png', w: 1024, h: 1024, draw: TILE,
-    use: 'App store listing icon (no transparency)',
-  },
-  {
-    dir: '04_Web_App_Icons', file: 'mark_transparent_1024.png', kind: 'png', w: 1024, h: 1024,
-    draw: MARK_ON_CLEAR, use: 'Mark alone, ink, no background',
-  },
-  {
-    dir: '04_Web_App_Icons', file: 'icon_256_256x256.png', kind: 'png', w: 256, h: 256, draw: MARK_ON_CLEAR,
-    use: 'Mark alone, ink, no background (small)',
-  },
+  // 04 Web and app icons: the word on a square.
+  entry('04_Web_App_Icons', 'favicon.ico', 32, 32, ROUNDED_TILE, 'Browser tab (32 px PNG in an ICO container)'),
+  ...[16, 32, 48, 64].map((n) => square('04_Web_App_Icons', `favicon_${n}_${n}x${n}.png`, n, ROUNDED_TILE,
+    `Browser tab, ${n} px`)),
+  square('04_Web_App_Icons', 'AppleTouch_180_180x180.png', 180, TILE, 'iPhone home screen (iOS rounds the corners)'),
+  square('04_Web_App_Icons', 'PWA_192_192x192.png', 192, ROUNDED_TILE, 'Installable web app; the e-mail header logo'),
+  square('04_Web_App_Icons', 'PWA_maskable_512_512x512.png', 512, TILE,
+    'Installable web app, maskable (the wordmark stays in the centre 80%)'),
+  square('04_Web_App_Icons', 'AppStore_1024_1024x1024.png', 1024, TILE, 'App store listing icon (no transparency)'),
+  square('04_Web_App_Icons', 'mark_transparent_1024.png', 1024, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, no background'),
+  square('04_Web_App_Icons', 'icon_256_256x256.png', 256, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, no background (small)'),
 
-  // 05 Logo lockups.
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_OnLight_transparent.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(INK), use: 'Default lockup on white or light grounds',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_OnDark_transparent.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(PAPER), use: 'Lockup on ink, navy, photographs or any dark ground',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_Black_Mono_transparent.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(BLACK), use: 'One colour: print, fax, engraving',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_White_Mono_transparent.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(WHITE), use: 'One colour, white, for dark or photographic grounds',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_on_white.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP(INK, WHITE, [0.8, 0.8]), use: 'Ready-made lockup on a white ground',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_on_navy.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP(PAPER, INK, [0.8, 0.8]), use: 'Ready-made lockup on an ink ground (name kept from the old kit)',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_OnDark_trimmed.png', kind: 'png', w: 1612, h: 180,
-    draw: WORD(PAPER), use: 'Wordmark alone, paper, left-aligned, 180 px high (size by height)',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'horizontal_OnLight_trimmed.png', kind: 'png', w: 1612, h: 180,
-    draw: WORD(INK), use: 'Wordmark alone, ink, left-aligned, 180 px high (size by height)',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'mark_only_transparent_1200.png', kind: 'png', w: 1200, h: 1200,
-    draw: MARK_ON_CLEAR, use: 'Mark alone, ink, on light grounds',
-  },
-  {
-    dir: '05_Logo_Lockups', file: 'mark_white_transparent_1200.png', kind: 'png', w: 1200, h: 1200,
-    draw: MARK_WHITE_ON_CLEAR, use: 'Mark alone, white, on dark or photographic grounds',
-  },
+  // 05 Logo lockups: the wordmark alone, centred; the trimmed pair is the word alone, left-aligned.
+  lockup('05_Logo_Lockups', 'horizontal_OnLight_transparent.png', wordmark(INK),
+    'Default wordmark on white or light grounds'),
+  lockup('05_Logo_Lockups', 'horizontal_OnDark_transparent.png', wordmark(PAPER),
+    'Wordmark on ink, navy, photographs or any dark ground'),
+  lockup('05_Logo_Lockups', 'horizontal_Black_Mono_transparent.png', wordmark(BLACK),
+    'One colour: print, fax, engraving'),
+  lockup('05_Logo_Lockups', 'horizontal_White_Mono_transparent.png', wordmark(WHITE),
+    'One colour, white, for dark or photographic grounds'),
+  lockup('05_Logo_Lockups', 'horizontal_on_white.png', wordmark(INK, WHITE), 'Ready-made wordmark on a white ground'),
+  lockup('05_Logo_Lockups', 'horizontal_on_navy.png', wordmark(PAPER, INK),
+    'Ready-made wordmark on an ink ground (name kept from the old kit)'),
+  entry('05_Logo_Lockups', 'horizontal_OnDark_trimmed.png', 1612, 180, TRIMMED(PAPER),
+    'Word alone, paper, left-aligned, ink 178 px high on a 1612 x 180 canvas (size by height)'),
+  entry('05_Logo_Lockups', 'horizontal_OnLight_trimmed.png', 1612, 180, TRIMMED(INK),
+    'Word alone, ink, left-aligned, ink 178 px high on a 1612 x 180 canvas (size by height)'),
+  square('05_Logo_Lockups', 'mark_only_transparent_1200.png', 1200, SQUARE_WORD(INK),
+    'Wordmark on a square, ink, on light grounds'),
+  square('05_Logo_Lockups', 'mark_white_transparent_1200.png', 1200, SQUARE_WORD(WHITE),
+    'Wordmark on a square, white, on dark or photographic grounds'),
 
-  // 06 Print: the business card carries the logo only (no name, no contact details).
-  {
-    dir: '06_Print_Business_Card', file: 'business_card_FRONT_1125x675_300dpi_bleed.png', kind: 'png',
-    w: 1125, h: 675, draw: LOCKUP(INK, WHITE, [0.6, 0.6]), use: 'Business card front (300 DPI, with bleed)',
-  },
-  {
-    dir: '06_Print_Business_Card', file: 'business_card_BACK_1125x675_300dpi_bleed.png', kind: 'png',
-    w: 1125, h: 675, draw: LOCKUP(PAPER, INK, [0.6, 0.6]), use: 'Business card back (300 DPI, with bleed)',
-  },
-  {
-    dir: '06_Print_Business_Card', file: 'logo_horizontal_on_white_print.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP(INK, WHITE, [0.8, 0.8]), use: 'Letterhead and invoices, on white',
-  },
-  {
-    dir: '06_Print_Business_Card', file: 'logo_horizontal_transparent_print.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(INK), use: 'Letterhead and invoices, transparent',
-  },
+  // 06 Print: the business card carries the wordmark only (no name, no contact details).
+  entry('06_Print_Business_Card', 'business_card_FRONT_1125x675_300dpi_bleed.png', 1125, 675,
+    wordmark(INK, WHITE, [0.6, 0.6]), 'Business card front (300 DPI, with bleed)'),
+  entry('06_Print_Business_Card', 'business_card_BACK_1125x675_300dpi_bleed.png', 1125, 675,
+    wordmark(PAPER, INK, [0.6, 0.6]), 'Business card back (300 DPI, with bleed)'),
+  lockup('06_Print_Business_Card', 'logo_horizontal_on_white_print.png', wordmark(INK, WHITE),
+    'Letterhead and invoices, on white'),
+  lockup('06_Print_Business_Card', 'logo_horizontal_transparent_print.png', wordmark(INK),
+    'Letterhead and invoices, transparent'),
 
   // 07 Trademark and licence artwork.
-  {
-    dir: '07_Trademark_and_License', file: 'BRAND_SQUARE_color_2000.png', kind: 'png', w: 2000, h: 2000,
-    draw: TILE, use: 'Trade-licence and trademark square',
-  },
-  {
-    dir: '07_Trademark_and_License', file: 'ORIGINAL_approved_master_800.png', kind: 'png', w: 800, h: 800,
-    draw: TILE, use: 'Approved master, 800 px (paper on ink, as the avatar tile)',
-  },
-  {
-    dir: '07_Trademark_and_License', file: 'LOCKUP_black_on_white.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP(BLACK, WHITE, [0.8, 0.8]), use: 'Trademark filing, black and white',
-  },
-  {
-    dir: '07_Trademark_and_License', file: 'LOCKUP_color_on_white.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP(INK, WHITE, [0.8, 0.8]), use: 'Trademark filing, colour on white',
-  },
-  {
-    dir: '07_Trademark_and_License', file: 'LOCKUP_color_transparent.png', kind: 'png', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(INK), use: 'Trademark filing, colour, transparent',
-  },
-  ...[
-    ['MARK_black_on_white_2000.png', { ...MARK_ON_CLEAR, ground: WHITE, ink: BLACK }],
-    ['MARK_color_on_white_2000.png', { ...MARK_ON_CLEAR, ground: WHITE, ink: INK }],
-    ['MARK_black_transparent_2000.png', { ...MARK_ON_CLEAR, ink: BLACK }],
-    ['MARK_color_transparent_2000.png', { ...MARK_ON_CLEAR, ink: INK }],
-  ].map(([file, draw]) => ({
-    dir: '07_Trademark_and_License', file, kind: 'png', w: 2000, h: 2000, draw, use: 'Trademark filing, mark alone',
-  })),
+  square('07_Trademark_and_License', 'BRAND_SQUARE_color_2000.png', 2000, TILE, 'Trade-licence and trademark square'),
+  square('07_Trademark_and_License', 'ORIGINAL_approved_master_800.png', 800, TILE,
+    'Approved master, 800 px: the word in paper on ink, as the avatar tile'),
+  lockup('07_Trademark_and_License', 'LOCKUP_black_on_white.png', wordmark(BLACK, WHITE),
+    'Trademark filing, black and white'),
+  lockup('07_Trademark_and_License', 'LOCKUP_color_on_white.png', wordmark(INK, WHITE),
+    'Trademark filing, colour on white'),
+  lockup('07_Trademark_and_License', 'LOCKUP_color_transparent.png', wordmark(INK),
+    'Trademark filing, colour, transparent'),
+  square('07_Trademark_and_License', 'MARK_black_on_white_2000.png', 2000, SQUARE_WORD(BLACK, WHITE),
+    'Trademark filing, wordmark on a square, black on white'),
+  square('07_Trademark_and_License', 'MARK_color_on_white_2000.png', 2000, SQUARE_WORD(INK, WHITE),
+    'Trademark filing, wordmark on a square, colour on white'),
+  square('07_Trademark_and_License', 'MARK_black_transparent_2000.png', 2000, SQUARE_WORD(BLACK),
+    'Trademark filing, wordmark on a square, black, transparent'),
+  square('07_Trademark_and_License', 'MARK_color_transparent_2000.png', 2000, SQUARE_WORD(INK),
+    'Trademark filing, wordmark on a square, colour, transparent'),
 
-  // 08 Vector source: the logo lockups as SVG (font embedded), the tile background, and PDFs with outlined text.
-  {
-    dir: '08_Vector_Source', file: 'mark_color.svg', kind: 'svg', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(INK), use: 'Logo lockup, colour, vector (font embedded)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'mark_black.svg', kind: 'svg', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(BLACK), use: 'Logo lockup, black, vector (font embedded)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'mark_white.svg', kind: 'svg', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(WHITE), use: 'Logo lockup, white, vector (font embedded)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'brand_square_bg.svg', kind: 'svg', w: 800, h: 800,
-    draw: GROUND(INK), use: 'Ink square, vector (background only)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'mark_color.pdf', kind: 'pdf', w: 1000, h: 1000,
-    draw: MARK_ON_CLEAR, use: 'Mark, colour, PDF (outlined)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'mark_black.pdf', kind: 'pdf', w: 1000, h: 1000,
-    draw: { ...MARK_ON_CLEAR, ink: BLACK }, use: 'Mark, black, PDF (outlined)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'lockup_color.pdf', kind: 'pdf', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(INK), use: 'Lockup, colour, PDF (outlined text)',
-  },
-  {
-    dir: '08_Vector_Source', file: 'lockup_black.pdf', kind: 'pdf', w: 1859, h: 460,
-    draw: LOCKUP_ON_CLEAR(BLACK), use: 'Lockup, black, PDF (outlined text)',
-  },
+  // 08 Vector source: wordmark SVGs (font embedded), the ink square, and PDFs with outlined glyphs.
+  lockup('08_Vector_Source', 'mark_color.svg', wordmark(INK), 'Wordmark lockup, colour, vector (font embedded)'),
+  lockup('08_Vector_Source', 'mark_black.svg', wordmark(BLACK), 'Wordmark lockup, black, vector (font embedded)'),
+  lockup('08_Vector_Source', 'mark_white.svg', wordmark(WHITE), 'Wordmark lockup, white, vector (font embedded)'),
+  entry('08_Vector_Source', 'brand_square_bg.svg', 800, 800, GROUND(INK), 'Ink square, vector (background only)'),
+  lockup('08_Vector_Source', 'lockup_color.pdf', wordmark(INK), 'Wordmark, colour, PDF (outlined text)'),
+  lockup('08_Vector_Source', 'lockup_black.pdf', wordmark(BLACK), 'Wordmark, black, PDF (outlined text)'),
+  square('08_Vector_Source', 'mark_color.pdf', 1000, SQUARE_WORD(INK), 'Wordmark on a square, colour, PDF (outlined)'),
+  square('08_Vector_Source', 'mark_black.pdf', 1000, SQUARE_WORD(BLACK), 'Wordmark on a square, black, PDF (outlined)'),
 
-  // Bucket root: the files the e-mail and PDF code read by exact path. Each is uploaded to the bucket root.
-  ...[
-    ['apple-touch.png', 180, 180, TILE, 'Apple touch icon, square (iOS rounds the corners)'],
-    ['favicon-16.png', 16, 16, ROUNDED_TILE, 'Browser tab, 16 px'],
-    ['favicon-32.png', 32, 32, ROUNDED_TILE, 'Browser tab, 32 px'],
-    ['favicon.ico', 32, 32, ROUNDED_TILE, 'Browser tab (32 px PNG in an ICO container)'],
-    ['icon_192.png', 192, 192, TILE, 'App icon, 192 px, square'],
-    ['qd_maskable_512.png', 512, 512, TILE, 'Maskable app icon, 512 px (mark in the centre 80%)'],
-    ['qd_mark_256.png', 256, 256, ROUNDED_TILE, 'Mark on a rounded tile, 256 px'],
-    ['wa_avatar_640_v2.png', 640, 640, TILE, 'WhatsApp avatar, version 2'],
-    ['wa_avatar_640_v3.png', 640, 640, TILE, 'WhatsApp avatar, version 3'],
-    ['logo.png', 1240, 280, LOCKUP(INK, WHITE, [0.8, 0.8]), 'Logo on white, opaque (e-mail and documents)'],
-    ['qd_lockup_dark.png', 1859, 460, LOCKUP_ON_CLEAR(PAPER), 'Lockup in paper, transparent'],
-    ['qd_lockup_light.png', 1859, 460, LOCKUP_ON_CLEAR(INK), 'Lockup in ink, transparent'],
-    ['qd_mark.png', 2000, 2000, MARK_ON_CLEAR, 'Mark alone, ink, transparent'],
-    ['qd_mark_white.png', 1200, 1200, MARK_WHITE_ON_CLEAR, 'Mark alone, white, transparent'],
-  ].map(([file, w, h, draw, use]) => ({
-    dir: BUCKET_ROOT, file, kind: file.endsWith('.ico') ? 'ico' : 'png', w, h, draw, use,
-  })),
+  // Bucket root: the files the brand bucket serves at its root, read by exact path (see README.md).
+  square(BUCKET_ROOT, 'apple-touch.png', 180, TILE, 'Apple touch icon, the word on an ink square (iOS rounds it)'),
+  square(BUCKET_ROOT, 'favicon-16.png', 16, ROUNDED_TILE, 'Browser tab, 16 px'),
+  square(BUCKET_ROOT, 'favicon-32.png', 32, ROUNDED_TILE, 'Browser tab, 32 px'),
+  entry(BUCKET_ROOT, 'favicon.ico', 32, 32, ROUNDED_TILE, 'Browser tab (32 px PNG in an ICO container)'),
+  square(BUCKET_ROOT, 'icon_192.png', 192, TILE, 'App icon, the word on a square, 192 px (code_email.ts logo)'),
+  square(BUCKET_ROOT, 'qd_maskable_512.png', 512, TILE, 'Maskable app icon, the word on a square, 512 px'),
+  square(BUCKET_ROOT, 'qd_mark_256.png', 256, ROUNDED_TILE, 'The word on a rounded ink tile, 256 px'),
+  square(BUCKET_ROOT, 'wa_avatar_640_v2.png', 640, TILE, 'WhatsApp avatar, version 2 (opaque)'),
+  square(BUCKET_ROOT, 'wa_avatar_640_v3.png', 640, TILE, 'WhatsApp avatar, version 3 (opaque)'),
+  entry(BUCKET_ROOT, 'logo.png', 1240, 280, wordmark(INK, WHITE), 'Ink wordmark centred on white, opaque'),
+  lockup(BUCKET_ROOT, 'qd_lockup_dark.png', wordmark(PAPER),
+    'Paper wordmark, transparent: for dark grounds (pdf_native fallback in the navy band)'),
+  lockup(BUCKET_ROOT, 'qd_lockup_light.png', wordmark(INK), 'Ink wordmark, transparent: for light grounds'),
+  square(BUCKET_ROOT, 'qd_mark.png', 2000, SQUARE_WORD(INK), 'The word on a square, ink, transparent'),
+  square(BUCKET_ROOT, 'qd_mark_white.png', 1200, SQUARE_WORD(WHITE), 'The word on a square, white, transparent'),
 ];
 
 const r3 = (n) => +n.toFixed(3);
 
-// The measured ink box of the mark (stroke included) and the width of the wordmark at 100 px.
-async function measure(page) {
-  return page.evaluate(
-    async ({ ring, check, stroke, family }) => {
-      await document.fonts.load(`700 100px ${family}`);
-      await document.fonts.load(`300 100px ${family}`);
-      const NS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('width', '1000');
-      svg.setAttribute('height', '1000');
-      svg.innerHTML = `<path d="${ring}"/><path d="${check}"/>`
-        + `<text x="0" y="200" font-family="${family}" font-size="100" letter-spacing="-2.6">`
-        + '<tspan font-weight="700">Quotes</tspan><tspan font-weight="300">Done</tspan></text>';
-      document.body.append(svg);
-      const [a, b] = svg.querySelectorAll('path');
-      const ra = a.getBBox();
-      const rb = b.getBBox();
-      const x0 = Math.min(ra.x, rb.x) - stroke / 2;
-      const y0 = Math.min(ra.y, rb.y) - stroke / 2;
-      const x1 = Math.max(ra.x + ra.width, rb.x + rb.width) + stroke / 2;
-      const y1 = Math.max(ra.y + ra.height, rb.y + rb.height) + stroke / 2;
-      const textWidth100 = svg.querySelector('text').getComputedTextLength();
-      return { ink: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, textWidth100 };
-    },
-    { ring: RING, check: CHECK, stroke: STROKE, family: FONT_FAMILY },
-  );
+// Ink metrics in em, read from Chromium's canvas at 100 px. Ink, not advance: Quotes overhangs its box,
+// so a centre taken from advances sits visibly off.
+async function measureInk(page) {
+  return page.evaluate(async (family) => {
+    await document.fonts.load(`700 100px ${family}`);
+    await document.fonts.load(`300 100px ${family}`);
+    const ctx = document.createElement('canvas').getContext('2d');
+    const metrics = (weight, text, spacing) => {
+      ctx.font = `${weight} 100px ${family}`;
+      ctx.letterSpacing = `${spacing}px`;
+      return ctx.measureText(text);
+    };
+    const quotes = metrics(700, 'Quotes', -2.6);
+    const done = metrics(300, 'Done', -2.6);
+    const cap = metrics(700, 'H', 0).actualBoundingBoxAscent;
+    const left = -quotes.actualBoundingBoxLeft;
+    const right = quotes.width + done.actualBoundingBoxRight;
+    return { word: { left: left / 100, width: (right - left) / 100 }, cap: cap / 100 };
+  }, FONT_FAMILY);
 }
 
-// Lockup geometry, in the mark's own units: the wordmark's cap height is the mark's height / 1.6.
-function lockupMetrics(m) {
-  const fontSize = m.ink.h / LOCKUP_HEIGHT_RATIO / CAP_HEIGHT;
-  return {
-    fontSize,
-    gap: LOCKUP_GAP * m.ink.w,
-    textWidth: (m.textWidth100 / 100) * fontSize,
-  };
-}
-
-function strokes(colour) {
-  return `<path d="${RING}" fill="none" stroke="${colour}" stroke-width="${STROKE}"/>`
-    + `<path d="${CHECK}" fill="none" stroke="${colour}" stroke-width="${STROKE}"`
-    + ' stroke-linecap="round" stroke-linejoin="round"/>';
-}
-
-// The wordmark: its left edge at x, its baseline at y, in the given size and colour.
+// The wordmark as SVG text, its left edge at x and its baseline at y.
 function wordText(x, y, size, colour) {
   return `<text x="${r3(x)}" y="${r3(y)}" font-family="${FONT_FAMILY}" font-size="${r3(size)}"`
     + ` letter-spacing="${r3(TRACKING * size)}" fill="${colour}">`
     + '<tspan font-weight="700">Quotes</tspan><tspan font-weight="300">Done</tspan></text>';
 }
 
-// The mark, centred on (cx, cy), measuring `width` across its ink.
-function markAt(m, cx, cy, width, colour) {
-  const s = width / m.ink.w;
-  const x = cx - width / 2;
-  const y = cy - (m.ink.h * s) / 2;
-  return `<g transform="translate(${r3(x)} ${r3(y)}) scale(${r3(s)}) translate(${r3(-m.ink.x)} ${r3(-m.ink.y)})">`
-    + `${strokes(colour)}</g>`;
-}
-
-// The lockup (mark, gap, wordmark), centred on (cx, cy), scaled to fit the box fitW x fitH.
-function lockupAt(m, cx, cy, fitW, fitH, colour) {
-  const { fontSize, gap, textWidth } = lockupMetrics(m);
-  const total = m.ink.w + gap + textWidth;
-  const s = Math.min(fitW / total, fitH / m.ink.h);
-  const x = cx - (total * s) / 2;
-  const y = cy - (m.ink.h * s) / 2;
-  const baseline = m.ink.h / 2 + (fontSize * CAP_HEIGHT) / 2;
-  return `<g transform="translate(${r3(x)} ${r3(y)}) scale(${r3(s)})">`
-    + `<g transform="translate(${r3(-m.ink.x)} ${r3(-m.ink.y)})">${strokes(colour)}</g>`
-    + wordText(m.ink.w + gap, baseline, fontSize, colour) + '</g>';
+// The wordmark: its ink box fits inside fitW x fitH (font size from the tighter of the two), and the
+// cap height is centred on cy. Returned as SVG text, so no font is needed beyond the embedded one.
+function wordmarkSvg(ink, cx, cy, fitW, fitH, colour) {
+  const fs = Math.min(fitW / ink.word.width, fitH / ink.cap);
+  const x = cx - (ink.word.width * fs) / 2 - ink.word.left * fs;
+  const y = cy + (ink.cap * fs) / 2;
+  return wordText(x, y, fs, colour);
 }
 
 function groundRect(colour, w, h, radius = 0) {
   return colour ? `<rect width="${w}" height="${h}" rx="${r3(radius * w)}" fill="${colour}"/>` : '';
 }
 
-function squareBody(m, w, h, d) {
-  const cx = w / 2 - (d.shift ?? 0) * w;
-  return groundRect(d.ground, w, h, d.radius) + markAt(m, cx, h / 2, d.markWidth * w, d.ink);
+// `placed` is the position of a trimmed wordmark (see fitWord); every other file centres the word in its box.
+// A ground with no word (the square background) is a plain rectangle.
+function drawBody(ink, e, placed) {
+  const { draw, w, h } = e;
+  if (draw.trim) return wordText(placed.x, placed.y, placed.size, draw.ink);
+  const [areaW, areaH] = draw.safe ?? [w, h];
+  return groundRect(draw.ground, w, h, draw.radius)
+    + (draw.ink ? wordmarkSvg(ink, w / 2, h / 2, draw.fit[0] * areaW, draw.fit[1] * areaH, draw.ink) : '');
 }
 
-function lockupBody(m, w, h, d) {
-  const [safeW, safeH] = d.safe ?? [w, h];
-  const fitW = d.fit[0] * safeW;
-  const fitH = d.fit[1] * safeH;
-  return groundRect(d.ground, w, h) + lockupAt(m, w / 2, h / 2, fitW, fitH, d.ink);
-}
-
-// `fit` is the placement of a word-only file (see fitWord); every other file ignores it.
-function drawBody(m, e, fit) {
-  const { draw: d } = e;
-  if (d.type === 'ground') return groundRect(d.ground, e.w, e.h);
-  if (d.type === 'word') return wordText(fit.x, fit.y, fit.size, d.ink);
-  return d.type === 'lockup' ? lockupBody(m, e.w, e.h, d) : squareBody(m, e.w, e.h, d);
-}
-
-const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
-
-// The @font-face that holds Montserrat, embedded so that no installed font is needed.
+// The @font-face that embeds Montserrat, so no installed font is needed to show the wordmark.
 function fontFace(fontBase64) {
   return `@font-face { font-family: ${FONT_FAMILY}; font-weight: 100 900;`
     + ` src: url(data:font/woff2;base64,${fontBase64}) format("woff2"); }`;
 }
 
-// An SVG document. A lockup carries its own font; the background has no text and needs none.
-function svgFile(m, e, fontBase64) {
-  const style = e.draw.type === 'lockup' ? `<style>${fontFace(fontBase64)}</style>` : '';
-  return `<svg ${SVG_NS} viewBox="0 0 ${e.w} ${e.h}" width="${e.w}" height="${e.h}">${style}${drawBody(m, e)}</svg>\n`;
+// An SVG document. A file that carries the word brings its own font; the ground needs none.
+function svgFile(ink, e, fontBase64) {
+  const style = e.draw.ink ? `<style>${fontFace(fontBase64)}</style>` : '';
+  const size = `viewBox="0 0 ${e.w} ${e.h}" width="${e.w}" height="${e.h}"`;
+  return `<svg ${SVG_NS} ${size}>${style}${drawBody(ink, e)}</svg>\n`;
 }
 
 // A page that holds one canvas of size w x h. The font is embedded, so no installed font is used.
@@ -416,12 +275,12 @@ async function renderBody(page, fontBase64, w, h, body, transparent) {
   return page.screenshot({ type: 'png', omitBackground: transparent, clip: { x: 0, y: 0, width: w, height: h } });
 }
 
-async function renderPng(page, fontBase64, m, e, fit) {
-  return renderBody(page, fontBase64, e.w, e.h, drawBody(m, e, fit), !e.draw.ground);
+async function renderPng(page, fontBase64, ink, e, placed) {
+  return renderBody(page, fontBase64, e.w, e.h, drawBody(ink, e, placed), !e.draw.ground);
 }
 
-async function renderPdf(page, fontBase64, m, e) {
-  await page.setContent(pageHtml(fontBase64, e.w, e.h, drawBody(m, e)));
+async function renderPdf(page, fontBase64, ink, e) {
+  await page.setContent(pageHtml(fontBase64, e.w, e.h, drawBody(ink, e)));
   await page.evaluate(() => document.fonts.ready);
   return page.pdf({ width: `${e.w}px`, height: `${e.h}px`, printBackground: true, pageRanges: '1' });
 }
@@ -455,9 +314,9 @@ async function inkBox(page, png, w, h) {
   );
 }
 
-// The wordmark alone, sized so its ink is the canvas height less 1 px at each edge and never wider than the
-// canvas, with its ink starting at x = 0. The size comes from a probe render's measured ink, not from font
-// metrics, and the final render is measured again: it must start at x <= 2 with at most 4 px spare top and bottom.
+// The trimmed wordmark: its ink is the canvas height less 1 px at each edge, starts at x = 0, and is no wider
+// than the canvas. The size comes from a probe render's measured ink, and the final render is measured again:
+// it must start at x <= 2, with at most 4 px spare at the top and at the bottom.
 async function fitWord(page, fontBase64, e) {
   const PROBE = 200;
   const PW = 2400;
@@ -466,18 +325,18 @@ async function fitWord(page, fontBase64, e) {
   const oy = 300;
   const probe = await renderBody(page, fontBase64, PW, PH, wordText(ox, oy, PROBE, e.draw.ink), true);
   const b = await inkBox(page, probe, PW, PH);
-  const k = Math.min((e.h - 2) / (b.y1 - b.y0), e.w / (b.x1 - b.x0)); // final px per probe px
-  const fit = {
+  const k = Math.min((e.h - 2) / (b.y1 - b.y0), e.w / (b.x1 - b.x0));
+  const placed = {
     size: PROBE * k,
     x: -(b.x0 - ox) * k,
     y: (e.h - (b.y1 - b.y0) * k) / 2 - (b.y0 - oy) * k,
   };
-  const png = await renderBody(page, fontBase64, e.w, e.h, drawBody(null, e, fit), true);
+  const png = await renderBody(page, fontBase64, e.w, e.h, drawBody(null, e, placed), true);
   const f = await inkBox(page, png, e.w, e.h);
-  if (f.x0 > 2 || f.y0 > 4 || e.h - f.y1 > 4 || f.x1 >= e.w) {
-    throw new Error(`${e.file}: ink box ${JSON.stringify(f)} does not fit ${e.w}x${e.h} at x = 0`);
+  if (f.x0 > 2 || f.y0 > 4 || e.h - f.y1 > 4) {
+    throw new Error(`${e.file}: ink box ${JSON.stringify(f)} is not left-aligned within ${e.w}x${e.h}`);
   }
-  return fit;
+  return placed;
 }
 
 // An ICO file that holds one PNG: a 6-byte header, one 16-byte directory entry, then the PNG.
@@ -501,26 +360,30 @@ function assertPngSize(png, e) {
   if (w !== e.w || h !== e.h) throw new Error(`${e.file}: rendered ${w}x${h}, expected ${e.w}x${e.h}`);
 }
 
-async function writeEntry(page, fontBase64, m, e) {
+async function renderBytes(page, fontBase64, ink, e) {
+  const ext = extname(e.file);
+  if (ext === '.pdf') return renderPdf(page, fontBase64, ink, e);
+  if (ext === '.svg') return Buffer.from(svgFile(ink, e, fontBase64));
+  const placed = e.draw.trim ? await fitWord(page, fontBase64, e) : undefined;
+  const png = await renderPng(page, fontBase64, ink, e, placed);
+  assertPngSize(png, e);
+  return ext === '.ico' ? icoFile(png, e.w) : png;
+}
+
+async function writeEntry(page, fontBase64, ink, e) {
   const path = join(OUT, e.dir, e.file);
   await mkdir(dirname(path), { recursive: true });
-  let bytes;
-  if (e.kind === 'svg') {
-    bytes = Buffer.from(svgFile(m, e, fontBase64));
-  } else if (e.kind === 'pdf') {
-    bytes = await renderPdf(page, fontBase64, m, e);
-  } else {
-    const fit = e.draw.type === 'word' ? await fitWord(page, fontBase64, e) : undefined;
-    const png = await renderPng(page, fontBase64, m, e, fit);
-    assertPngSize(png, e);
-    bytes = e.kind === 'ico' ? icoFile(png, e.w) : png;
-  }
+  const bytes = await renderBytes(page, fontBase64, ink, e);
   await writeFile(path, bytes);
   return { path, bytes: bytes.length };
 }
 
 function whereToUse() {
-  const lines = ENTRIES.map((e) => `${e.dir}/${e.file}  ${e.w ?? 'vector'}${e.w ? ` x ${e.h}` : ''}  ${e.use}`);
+  const lines = ENTRIES.map((e) => {
+    const dir = e.dir ? `${e.dir}/` : '';
+    const size = extname(e.file) === '.pdf' ? 'vector' : `${e.w} x ${e.h}`;
+    return `${dir}${e.file}  ${size}  ${e.use}`;
+  });
   return ['QUOTESDONE LOGO KIT  ·  WHERE TO USE WHAT', '', ...lines, ''].join('\n');
 }
 
@@ -531,7 +394,7 @@ async function writeManifest() {
   const dirents = await readdir(OUT, { recursive: true, withFileTypes: true });
   const pairs = dirents
     .filter((d) => d.isFile())
-    .map((d) => join(d.parentPath, d.name).slice(OUT.length + 1))
+    .map((d) => relative(OUT, join(d.parentPath, d.name)))
     .filter((rel) => !NOT_IN_MANIFEST.has(rel))
     .map((rel) => {
       const prefix = `${BUCKET_ROOT}/`;
@@ -545,15 +408,14 @@ async function writeManifest() {
 
 async function main() {
   const fontBase64 = (await readFile(FONT_FILE)).toString('base64');
-  // CHROMIUM_PATH picks a browser build other than the one the playwright package expects.
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     await page.setContent(pageHtml(fontBase64, 1, 1, ''));
-    const m = await measure(page);
+    const ink = await measureInk(page);
     for (const e of ENTRIES) {
-      const { path, bytes } = await writeEntry(page, fontBase64, m, e);
-      console.log(`${path.replace(`${ROOT}/`, '')}  ${bytes} bytes`);
+      const { path, bytes } = await writeEntry(page, fontBase64, ink, e);
+      console.log(`${relative(ROOT, path)}  ${bytes} bytes`);
     }
     await writeFile(join(OUT, 'WHERE_TO_USE.txt'), whereToUse());
     const keys = await writeManifest();
