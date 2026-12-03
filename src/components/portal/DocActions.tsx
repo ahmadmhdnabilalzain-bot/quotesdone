@@ -86,7 +86,7 @@ export default function DocActions({ lang, name, url, getUrl, onReplace, onRemov
         <Button type="button" size="sm" variant="outline" className={btn} disabled={!hasFile || !!busy} aria-busy={busy === 'download' || undefined} onClick={download}>{busy === 'download' ? w('working') : w('download')}</Button>
         {reason || !onReplace
           ? <Button type="button" size="sm" variant="outline" className={btn} aria-disabled="true" onClick={() => setMsg(reason || notReplaceable)}>{w('replace')}</Button>
-          : <label className={'inline-flex cursor-pointer items-center rounded-md border border-border px-3 text-[13px] font-medium text-foreground focus-within:ring-2 focus-within:ring-ring hover:bg-muted ' + btn}>
+          : <label className={'inline-flex cursor-pointer items-center rounded-md border border-border px-3 text-[13px] font-medium text-foreground focus-within:ring-2 focus-within:ring-ring hover:bg-secondary ' + btn}>
               {busy === 'replace' ? w('working') : w('replace')}
               <input type="file" accept={accept} className="sr-only" disabled={!!busy} aria-label={w('replace') + (name ? ' — ' + name : '')}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) replace(f); e.target.value = ''; }} />

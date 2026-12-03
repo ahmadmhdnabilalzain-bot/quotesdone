@@ -24,7 +24,7 @@ export function Stat({
 }) {
   const isEmpty = value === undefined || value === null || value === '';
   return (
-    <div className={cn('rounded-lg border border-border bg-white/3 px-3.5 py-3', className)}>
+    <div className={cn('rounded-lg border border-border bg-secondary/40 px-3.5 py-3', className)}>
       <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className={cn('mt-1 text-[19px] font-bold leading-tight', isEmpty ? 'text-muted-foreground' : 'text-foreground')}>
         {isEmpty ? '—' : value}
@@ -66,7 +66,7 @@ export function Notice({
  *  next to it — the bar alone is decoration. */
 export function Bar({ pct, className }: { pct: number; className?: string }) {
   return (
-    <div aria-hidden="true" className={cn('h-1.5 w-full overflow-hidden rounded-full bg-white/10', className)}>
+    <div aria-hidden="true" className={cn('h-1.5 w-full overflow-hidden rounded-full bg-secondary', className)}>
       <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
     </div>
   );

@@ -41,23 +41,23 @@ export default function SupplierCommandPalette({ tabs, labels, onGo, lang = 'en'
         className="qd-link hidden min-h-11 min-w-11 items-center text-xs text-muted-foreground pointer-fine:sm:inline-flex">{L.hint}</button>
 
       {open && (
-        <div className="fixed inset-0 z-60 flex items-start justify-center bg-black/50 pt-[12vh] backdrop-blur-xs"
+        <div className="fixed inset-0 z-60 flex items-start justify-center bg-foreground/25 pt-[12vh]"
           onClick={() => setOpen(false)}>
           <Command
             label={L.placeholder}
-            className="w-[min(34rem,92vw)] overflow-hidden rounded-xl bg-[#0b1220]/97 shadow-2xl ring-1 ring-cyan-400/25"
+            className="w-[min(34rem,92vw)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-e3"
             onClick={(e) => e.stopPropagation()}
           >
             <Command.Input autoFocus placeholder={L.placeholder}
-              className="w-full border-b border-white/10 bg-transparent px-4 py-3 text-[13.5px] text-white outline-hidden placeholder:text-muted-foreground" />
+              className="w-full border-b border-border bg-transparent px-4 py-3 text-[13.5px] text-foreground outline-hidden placeholder:text-muted-foreground" />
             <Command.List className="max-h-72 overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-6 text-center text-xs text-muted-foreground">{L.empty}</Command.Empty>
-              <Command.Group heading={L.go} className="px-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <Command.Group heading={L.go} className="px-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-muted-foreground">
                 {tabs.map((k) => (
                   <Command.Item
                     key={k} value={`${k} ${labels[k] || ''}`}
                     onSelect={() => { onGo(k); setOpen(false); }}
-                    className="cursor-pointer rounded-md px-3 py-2 text-[13px] text-white data-[selected=true]:bg-white/10"
+                    className="cursor-pointer rounded-md px-3 py-2 text-[13px] text-foreground data-[selected=true]:bg-secondary"
                   >
                     {labels[k] || k}
                   </Command.Item>

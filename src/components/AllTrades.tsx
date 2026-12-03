@@ -24,7 +24,7 @@ export function AllTrades() {
   return (
     <section id="all-trades" className="container-x scroll-mt-20 py-beat-s">
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4 border-b border-line pb-5">
-        <h2 className="font-head text-[clamp(20px,2vw,24px)] font-semibold tracking-snug text-white">{t('allTrades')}</h2>
+        <h2 className="font-head text-[clamp(20px,2vw,24px)] font-semibold tracking-snug text-paper">{t('allTrades')}</h2>
         <span className="tabular font-mono text-label text-faint">{t('tradesN', { n: ITEMS.length })}</span>
       </div>
       <label className="block max-w-md">

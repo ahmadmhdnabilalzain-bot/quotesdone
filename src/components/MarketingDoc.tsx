@@ -42,7 +42,7 @@ const L = {
 /** What "verified" means, as the checklist a supplier moves through (illustrative, labelled sample). */
 function VerifyFrame({ t }: { t: typeof L.en }) {
   return (
-    <ProductFrame title={t.verifyTitle} sampleLabel={t.sample} status={t.verifyStatus} className="shadow-e3">
+    <ProductFrame title={t.verifyTitle} sampleLabel={t.sample} status={t.verifyStatus} className="qd-ink shadow-e3">
       <div className="border-b border-line px-5 py-4 text-copy text-muted">
         {t.supplier} <span lang="en"><Seal>Sample Flooring Co.</Seal></span>
       </div>
@@ -64,12 +64,11 @@ function VerifyFrame({ t }: { t: typeof L.en }) {
 function ServiceIndex({ html }: { html: string }) {
   const links = [...html.matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => ({ href: m[1], label: textOf(m[2]) }));
   return (
-    <ul className="qd-ledger qd-ticks grid lg:grid-cols-2 lg:gap-x-12">
-      {links.map((l, i) => (
+    <ul className="qd-ledger grid lg:grid-cols-2 lg:gap-x-12">
+      {links.map((l) => (
         <li key={l.href}>
-          <a href={l.href} className="group grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-4 py-4 text-paper! focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal md:grid-cols-[4.5rem_minmax(0,1fr)_auto] md:gap-x-6">
-            <span className="qd-ledger-no" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
-            <span className="min-w-0 flex-1 font-head text-[16px] font-semibold leading-snug tracking-snug text-white">{l.label}</span>
+          <a href={l.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-4 text-paper! focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal">
+            <span className="min-w-0 flex-1 font-head text-[16px] font-semibold leading-snug tracking-snug text-paper">{l.label}</span>
             <span aria-hidden className="text-faint transition-transform duration-base group-hover:translate-x-1 group-hover:text-teal-light rtl:rotate-180 group-hover:rtl:-translate-x-1">→</span>
           </a>
         </li>
@@ -97,7 +96,7 @@ export function MarketingDoc({ slug, locale }: { slug: string; locale: string })
       <main id="main" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         <PageHero
           center={slug === 'about'}
-          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-white" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
+          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-paper" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
           title={<span className="[&_.g]:text-teal-light" dangerouslySetInnerHTML={{ __html: hero.title ?? d.title }} />}
           lead={hero.lead ? <span dangerouslySetInnerHTML={{ __html: hero.lead }} /> : undefined}
           actions={hero.actions.length ? hero.actions.map((a) => (

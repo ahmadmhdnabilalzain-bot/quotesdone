@@ -81,7 +81,7 @@ function AccountSettings({ token, lang, onChanged }) {
   if (!digits(me.phone)) missing.push('mobile_number');
   // A badge belongs to the channel that was verified, and a number that is not there is not verified.
   const phoneOk = !!me.phone_verified && !!digits(me.phone);
-  const badge = (ok) => <span className={ok ? 'text-primary font-bold' : ''}>{t(lang, ok ? 'verified' : 'acct_unverified')}</span>;
+  const badge = (ok) => <span className={ok ? 'text-ok-fg font-semibold' : ''}>{t(lang, ok ? 'verified' : 'acct_unverified')}</span>;
   const saveProfile = async () => {
     if (isUnder18(dob)) { setMsgErr(true); setMsg(t(lang, 'err_under_18')); return; }
     setBusy('save'); setMsg('');
@@ -142,7 +142,7 @@ function AccountSettings({ token, lang, onChanged }) {
           ? <div className="text-[13px] text-foreground">{tf(lang, 'acct_terms_ok', { v: termsV })}</div>
           : <div className="flex flex-col gap-2">
               <div className="text-[13px] text-warn-fg">{tf(lang, 'acct_terms_old', { old: me.tos_version || '—', v: termsV })}</div>
-              <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground"><input type="checkbox" checked={termsTick} onChange={(e) => setTermsTick(e.target.checked)} /> <a href={lang === 'ar' ? '/ar/terms' : '/terms'} target="_blank" rel="noopener" className="text-primary font-semibold">{t(lang, 'terms_read')}</a></label>
+              <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground"><input type="checkbox" checked={termsTick} onChange={(e) => setTermsTick(e.target.checked)} /> <a href={lang === 'ar' ? '/ar/terms' : '/terms'} target="_blank" rel="noopener" className="text-foreground font-semibold underline underline-offset-4">{t(lang, 'terms_read')}</a></label>
               <div><Button size="sm" disabled={!termsTick || busy === 'terms'} onClick={async () => { setBusy('terms'); setMsg(''); const j = await call('customer_api', { action: 'accept_terms' }, token); setBusy(''); setMsgErr(!(j && j.ok)); if (j && j.ok) { setMsg(t(lang, 'terms_accepted_ok')); setTermsTick(false); load(); } else setMsg(errText(j, lang, 'acct_failed')); }}>{t(lang, 'terms_accept_btn')}</Button></div>
             </div>}
       </Row> : null}

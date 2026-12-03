@@ -248,7 +248,7 @@ export function SupplierPortal() {
     // /supplier), so the portal rendered in the OS fallback and the Arabic portal lost Tajawal. It now
     // inherits the layout's var(--font-body) / var(--font-head), the same faces as the homepage.
     <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className="osx min-h-screen bg-background text-foreground">
-      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-card/70 backdrop-blur-xl border-b border-border">
+      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-card border-b border-border">
         {/* whitespace-nowrap + the sub-label hidden below sm: at 375px "QuotesDone / SUPPLIER / PORTAL"
             wrapped to three lines beside the buttons (audit mobile screenshot). */}
         {/* L6 (12 Nov 2026, browser walk): at 200 % zoom the wordmark ran under the buttons; it is the part that gives way (min-w-0

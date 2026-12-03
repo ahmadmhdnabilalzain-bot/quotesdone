@@ -82,7 +82,7 @@ export function Clarifications({ inq, token, lang, call }) {
                 className={cn('rounded-card border bg-secondary/20 p-3', it.kind === 'question' && !it.answered_at ? 'border-warn/40' : 'border-border')}>
                 {it.kind === 'question' && it.asked_by === 'customer' ? (
                   <>
-                    <div className="font-mono text-label uppercase tracking-caps text-primary">{tf(lang, 'cl_you_asked', { label: lang === 'ar' ? String(it.supplier_label || '').replace('Supplier', 'المورّد') : it.supplier_label })}</div>
+                    <div className="text-[12.5px] font-semibold text-foreground">{tf(lang, 'cl_you_asked', { label: lang === 'ar' ? String(it.supplier_label || '').replace('Supplier', 'المورّد') : it.supplier_label })}</div>
                     <p className="mt-0.5 text-[13px] text-foreground">{it.question}</p>
                     {it.answered_at ? (
                       <p className="mt-2 flex gap-1.5 text-[13px] text-muted-foreground"><CornerDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" aria-hidden /><span><b className="text-foreground">{t(lang, it.answered_by === 'sales_engineer' ? 'cl_by_engineer' : 'cl_by_supplier')}: </b>{it.answer}</span></p>
@@ -92,7 +92,7 @@ export function Clarifications({ inq, token, lang, call }) {
                   </>
                 ) : it.kind === 'question' ? (
                   <>
-                    <div className="font-mono text-label uppercase tracking-caps text-primary">{tf(lang, 'cl_asked', { label: lang === 'ar' ? String(it.supplier_label || '').replace('Supplier', 'المورّد') : it.supplier_label })}</div>
+                    <div className="text-[12.5px] font-semibold text-foreground">{tf(lang, 'cl_asked', { label: lang === 'ar' ? String(it.supplier_label || '').replace('Supplier', 'المورّد') : it.supplier_label })}</div>
                     <p className="mt-0.5 text-[13px] text-foreground">{it.question}</p>
                     {it.answered_at ? (
                       <p className="mt-2 flex gap-1.5 text-[13px] text-muted-foreground"><CornerDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" aria-hidden /><span><b className="text-foreground">{t(lang, 'cl_answered')}: </b>{it.answer}</span></p>
@@ -111,7 +111,7 @@ export function Clarifications({ inq, token, lang, call }) {
                   </>
                 ) : (
                   <>
-                    <div className="font-mono text-label uppercase tracking-caps text-muted-foreground">{t(lang, 'cl_you_added')}</div>
+                    <div className="text-[12.5px] font-semibold text-muted-foreground">{t(lang, 'cl_you_added')}</div>
                     <p className="mt-0.5 text-[13px] text-foreground">{it.answer}</p>
                   </>
                 )}

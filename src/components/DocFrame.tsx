@@ -70,12 +70,11 @@ export function PageHero({ kicker, title, lead, actions, aside, children, center
   kicker?: ReactNode; title: ReactNode; lead?: ReactNode; actions?: ReactNode; aside?: ReactNode; children?: ReactNode; center?: boolean; className?: string;
 }) {
   return (
-    <section className={cn('qd-keylight relative overflow-hidden border-b border-line', className)}>
-      <span className="grid-tech" aria-hidden />
+    <section className={cn('relative overflow-hidden border-b border-line', className)}>
       <div className={cn('container-x relative grid items-center gap-12 pb-16 pt-16 md:pb-20 md:pt-24', aside && 'lg:grid-cols-[1.08fr_.92fr]')}>
         <div className={cn('min-w-0', center && 'mx-auto max-w-[860px] text-center')}>
           {kicker ? <Kicker>{kicker}</Kicker> : null}
-          <h1 className={cn('mt-6 text-balance font-head text-display-sm text-white md:text-display', center ? 'mx-auto max-w-[20ch]' : 'max-w-[18ch]')}>{title}</h1>
+          <h1 className={cn('mt-6 text-balance font-head text-display-sm text-paper md:text-display', center ? 'mx-auto max-w-[20ch]' : 'max-w-[18ch]')}>{title}</h1>
           {lead ? <p className={cn('mt-6 max-w-[58ch] text-pretty text-lead text-muted', center && 'mx-auto')}>{lead}</p> : null}
           {actions ? <div className={cn('mt-9 flex flex-wrap gap-3', center && 'justify-center')}>{actions}</div> : null}
           {children}
@@ -93,7 +92,7 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
     <ol className="flex flex-col gap-0.5">
       {list.map((h, i) => (
         <li key={h.id}>
-          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-small leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-white">
+          <a href={`#${h.id}`} className="group flex gap-3 rounded-chip px-2 py-1.5 text-small leading-snug text-muted transition-colors duration-base hover:bg-teal-light/5 hover:text-paper">
             <span className="tabular w-5 shrink-0 font-mono text-label text-faint group-hover:text-teal-light">{String(i + 1).padStart(2, '0')}</span>
             <span className="min-w-0">{h.text.replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span>
           </a>
@@ -122,11 +121,10 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
 export function CtaPanel({ kicker, title, body, children }: { kicker?: ReactNode; title: ReactNode; body?: ReactNode; children?: ReactNode }) {
   return (
     <section className="container-x py-beat-s md:py-beat">
-      <div className="qd-env qd-env-lg qd-grain relative overflow-hidden px-6 py-14 text-center md:px-12 md:py-20">
-        <span className="grid-tech grid-tech-sm opacity-60" aria-hidden />
+      <div className="qd-env qd-env-lg relative overflow-hidden px-6 py-14 text-center md:px-12 md:py-20">
         <div className="relative mx-auto max-w-[680px]">
           {kicker ? <Kicker>{kicker}</Kicker> : null}
-          <h2 className="mt-5 text-balance font-head text-h2 text-white">{title}</h2>
+          <h2 className="mt-5 text-balance font-head text-h2 text-paper">{title}</h2>
           {body ? <p className="mx-auto mt-4 max-w-[52ch] text-lead text-muted">{body}</p> : null}
           {children ? <div className="mt-9 flex flex-wrap justify-center gap-3">{children}</div> : null}
         </div>

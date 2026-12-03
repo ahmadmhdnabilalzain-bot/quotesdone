@@ -1,8 +1,9 @@
 // COMPLAINT TICKETS: THE CONTRACT BETWEEN THE SQL, THE TWO EDGE FUNCTIONS AND THE STATUS PAGE.
 //
 // Agent: customer_support. The website audit of 14 Sep 2026 required a ticket number and a public
-// status page for every complaint, with the 2- and 10-working-day timers visible and the DET /
-// 800 1222 escalation printed on the final response. This check reads the repository (no network)
+// status page for every complaint, with the 2- and 10-working-day timers visible and the DET
+// escalation printed on the final response (the 800 1222 hotline left the page on 3 Dec 2026: no
+// phone numbers in the UI). This check reads the repository (no network)
 // and fails if any one of the four pieces drifts from the others.
 //
 //   node --test scripts/checks/complaint_ticket_contract.test.mjs
@@ -55,7 +56,15 @@ test('contact_submit opens a ticket for kind complaint', () => {
 });
 
 test('the status page carries the escalation and both Arabic status labels', () => {
-  for (const s of ['800 1222', 'tel:8001222', 'consumerrights.ae', 'تم الاستلام', 'قيد المراجعة', 'الرد النهائي']) {
+  for (const s of ['consumerrights.ae', 'Dubai Consumer app', 'تم الاستلام', 'قيد المراجعة', 'الرد النهائي']) {
     assert.ok(page.includes(s), 'missing: ' + s);
   }
+});
+
+// Founder, 3 Dec 2026: no phone number is shown anywhere in the UI. The Ministry hotline (800 1222)
+// was removed from the status page; the escalation is the DET Consumer Rights site and the Dubai
+// Consumer app, and the hotline stays in the Complaints Policy text (legal.json, versioned).
+test('the status page shows no phone number and no tel: link', () => {
+  assert.doesNotMatch(page, /tel:/);
+  assert.doesNotMatch(page, /800\s?1222|\+971/);
 });

@@ -95,7 +95,7 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
   return (
     <div className="flex flex-col gap-3" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-white">{t(lang, 'title')}</h2>
+        <h2 className="text-[15px] font-semibold text-foreground">{t(lang, 'title')}</h2>
         <p className="text-[11px] text-muted-foreground">{t(lang, 'ordered')}</p>
       </header>
 
@@ -121,7 +121,7 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-[13.5px] font-semibold text-white">{o.project_title}</h3>
+              <h3 className="text-[13.5px] font-semibold text-foreground">{o.project_title}</h3>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 {[o.category, o.emirate].filter(Boolean).join(' · ')}
                 {o.estimated_value != null && <> · {t(lang, 'value')} {o.estimated_value}</>}
@@ -130,7 +130,7 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
             {/* The match percentage. Null would mean unranked, so it is shown as such rather
                 than as a zero. */}
             <div className="shrink-0 text-end">
-              <div className="text-2xl font-semibold tabular-nums text-white">
+              <div className="text-2xl font-semibold tabular-nums text-foreground">
                 {o.match_pct == null ? '—' : o.match_pct + '%'}
               </div>
               <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t(lang, 'fit')}</div>
@@ -140,7 +140,7 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
           {/* The requirement, in the customer's own words. NULL is a state, not a blank line. */}
           <div className="mt-2.5">
             <h4 className="text-[10px] uppercase tracking-wide text-muted-foreground">{t(lang, 'requirement')}</h4>
-            <p className={o.requirement ? 'mt-0.5 text-[12.5px] leading-[1.65] text-white/85' : 'mt-0.5 text-[12.5px] italic text-muted-foreground/60'}>
+            <p className={o.requirement ? 'mt-0.5 text-[12.5px] leading-[1.65] text-foreground' : 'mt-0.5 text-[12.5px] italic text-muted-foreground/60'}>
               {o.requirement || t(lang, 'noBrief')}
             </p>
           </div>
@@ -154,10 +154,10 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
                   <li key={r.key} className="flex items-start gap-2 text-[12px] leading-[1.6]">
                     <span aria-hidden className={
                       'mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full '
-                      + (unanswerable ? 'bg-white/25' : r.applies ? 'bg-ok' : 'bg-white/20')}
+                      + (unanswerable ? 'bg-input' : r.applies ? 'bg-ok' : 'bg-input')}
                     />
                     <span className={unanswerable ? 'italic text-muted-foreground/70'
-                      : r.applies ? 'text-white/90' : 'text-muted-foreground'}>
+                      : r.applies ? 'text-foreground' : 'text-muted-foreground'}>
                       <b className="font-medium">
                         {(REASON_LABEL[r.key] || { en: r.key, ar: r.key })[lang] || r.key}
                       </b>

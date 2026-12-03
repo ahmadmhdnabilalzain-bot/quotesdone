@@ -86,12 +86,12 @@ type Rewrite = {
 type Step = 'understood' | 'questions' | 'check';
 
 const box = 'mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-[hsl(var(--primary))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
-const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 text-[15px] leading-snug text-foreground transition-colors hover:bg-muted/40 active:bg-muted/60';
+const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 text-[15px] leading-snug text-foreground transition-colors hover:bg-secondary/60 active:bg-secondary';
 const h2 = 'font-head text-[19px] font-semibold tracking-snug text-foreground';
 const h3 = 'text-[15px] font-bold tracking-[-.012em] text-foreground';
 const sub = 'text-[14px] leading-[1.6] text-muted-foreground max-w-[68ch]';
 const chip = 'flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px]';
-const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-muted/40 active:bg-muted/60 [&::-webkit-details-marker]:hidden');
+const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-secondary/60 active:bg-secondary [&::-webkit-details-marker]:hidden');
 // where this browser last was in the flow, and screen 1's ticks, for one reading (serviceQuestions.readFlow / writeFlow)
 const readStep = (readAt: string): Step | null => { const f = readFlow(readAt); return f && (f.step === 'understood' || f.step === 'questions' || f.step === 'check') ? f.step : null; };
 
@@ -585,7 +585,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
       <ul className="mt-1 flex flex-wrap gap-1.5">{keys.map((k) => (
         <li key={k} className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 ps-3 text-[14px] text-foreground">
           <span dir="auto">{labelOfKey(k)}</span>
-          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-muted-foreground/20" onClick={() => toggleDrop(isKey(k) ? k : wordKey(k))}>
+          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-secondary-foreground/20" onClick={() => toggleDrop(isKey(k) ? k : wordKey(k))}>
             <X aria-hidden className="h-4 w-4" /><span className="sr-only">{sc(lang, 'remove')}: {labelOfKey(k)}</span>
           </button>
         </li>))}</ul>
@@ -660,7 +660,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
               {sel.ownWords.map((wtext) => (
                 <li key={wtext} className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 ps-3 text-[14px] text-foreground">
                   <span dir="auto">“{wtext}”</span>
-                  <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-muted-foreground/20" onClick={() => toggleDrop(wordKey(wtext))}>
+                  <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full active:bg-secondary-foreground/20" onClick={() => toggleDrop(wordKey(wtext))}>
                     <X aria-hidden className="h-4 w-4" /><span className="sr-only">{sc(lang, 'remove')}: {wtext}</span>
                   </button>
                 </li>
@@ -740,7 +740,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
 
           {/* THE SALES ENGINEER'S VERSION — shown before anything is saved. */}
           {rw && (rw.service_keys.length > 0 || rw.own_words.length > 0 || rw.implied.length > 0 || (rw.meaning?.proposals || []).length > 0) && (
-            <div className="mt-3 rounded-md border border-border bg-muted/20 p-3" aria-labelledby={uid + '-rw'}>
+            <div className="mt-3 rounded-md border border-border bg-secondary/60 p-3" aria-labelledby={uid + '-rw'}>
               <h4 id={uid + '-rw'} className={h3}>{sc(lang, 'rewrite_title')}</h4>
               {/* SUPPLY ONLY — proposed by the words, confirmed or corrected by the supplier. */}
               {rw.supply_only && (rw.supply_only.proposed || rw.supply_only.applied !== rw.supply_only.proposed) && (
@@ -878,7 +878,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
       {/* The Confirm bar travels with the thumb (sticky) except while the keyboard is up, so it never covers the field being typed in;
           it is the last thing in the card, so at the bottom it sits below the last control. pe-16 on phones keeps it clear of the
           docked assistant bubble (measured 29px overlap, 14 Sep). */}
-      <div className={cn('mt-4 border-t border-border bg-card/90 px-5 pb-5 pt-3 backdrop-blur-md -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 sm:pe-5')} data-testid="confirm-bar">
+      <div className={cn('mt-4 border-t border-border bg-card px-5 pb-5 pt-3 -mx-5 -mb-5', !typing && 'sticky bottom-0 pe-16 sm:pe-5')} data-testid="confirm-bar">
         {/* THE ANSWER TO HIS PRESS, WHERE HIS THUMB IS (review of slice 4, finding 4: "Done" was drawn 490 px below a 844 px screen) */}
         <div role="status" aria-live="polite">
           {note && note.kind === 'ok' ? <p className="mb-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-[14px] font-semibold leading-snug text-foreground" data-testid="confirm-done">{note.text}{note.review ? ' ' + sc(lang, 'review_sent') : ''}</p> : null}

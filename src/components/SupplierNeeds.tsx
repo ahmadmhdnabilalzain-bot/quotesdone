@@ -54,7 +54,7 @@ export async function SupplierNeeds({ service, locale }: { service: string; loca
   if (!questions.length && !documents.length) return null;
   const t = await getTranslations({ locale, namespace: 'brief' });
   return (
-    <section aria-labelledby="supplier-needs" className="qd-frame qd-grain relative mt-8 overflow-hidden text-start">
+    <section aria-labelledby="supplier-needs" className="qd-frame relative mt-8 overflow-hidden text-start">
       <div className="qd-frame-bar"><i /><i /><i />
         <h2 id="supplier-needs" className="ms-2 truncate font-mono text-label text-muted">{t('serviceTitle')}</h2>
       </div>

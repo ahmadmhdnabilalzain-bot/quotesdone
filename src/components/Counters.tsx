@@ -27,11 +27,11 @@ export function Counters({ children }: { children: ReactNode }) {
 
   if (!items.length) return <>{children}</>;
   return (
-    <div className="relative z-10 border-t border-(--line) bg-navy-deep/60">
+    <div className="relative z-10 border-t border-(--line) bg-surf">
       <div className="container-x grid grid-cols-2 gap-px py-5 md:grid-cols-4">
         {items.map((it) => (
           <div key={it.k} className="px-4 py-2 text-start">
-            <div className="font-head text-[clamp(24px,3vw,34px)] font-semibold tracking-[-0.03em] text-white tabular">{it.v}</div>
+            <div className="font-head text-[clamp(24px,3vw,34px)] font-semibold tracking-[-0.03em] text-paper tabular">{it.v}</div>
             <div className="mt-1 text-[13px] text-muted">{it.k}</div>
           </div>
         ))}

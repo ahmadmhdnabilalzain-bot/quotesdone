@@ -21,7 +21,7 @@ export function ContactInner() {
     const MAX = 4000;
     const Ta = F.querySelector<HTMLTextAreaElement>('textarea[name="message"]');
     let Ct: HTMLElement | null = null;
-    const count = () => { if (Ta && Ct) { const n = [...Ta.value].length; Ct.textContent = n + ' / ' + MAX; Ct.style.color = n >= MAX ? '#ff9a9a' : 'var(--mut,#9DB2B2)'; } };
+    const count = () => { if (Ta && Ct) { const n = [...Ta.value].length; Ct.textContent = n + ' / ' + MAX; Ct.style.color = n >= MAX ? 'hsl(var(--danger-fg))' : 'var(--muted)'; } };
     if (Ta) {
       Ta.maxLength = MAX;
       Ct = Object.assign(document.createElement('div'), { id: 'cmsg-count' });
@@ -45,7 +45,7 @@ export function ContactInner() {
       e.preventDefault();
       if (sending) return;
       setBusy(true);
-      if (Mg) { Mg.style.color = 'var(--mut,#9DB2B2)'; Mg.textContent = locale === 'ar' ? 'جارٍ الإرسال…' : 'Sending…'; }
+      if (Mg) { Mg.style.color = 'var(--muted)'; Mg.textContent = locale === 'ar' ? 'جارٍ الإرسال…' : 'Sending…'; }
       const data: any = {}; new FormData(F).forEach((v, k) => { data[k] = v; });
       try {
         const r = await fetch(fnUrl('contact_submit'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON }, body: JSON.stringify(data) });
@@ -53,7 +53,7 @@ export function ContactInner() {
         const ar = locale === 'ar';
         if (r.ok && j && j.ok !== false) {
           if (Mg) {
-            Mg.style.color = '#ffffff';
+            Mg.style.color = 'var(--paper)';
             if (j.ticket) {
               // A complaint: show the ticket number and the way to watch it (built with DOM nodes, not html).
               Mg.textContent = ar ? 'تم استلام شكواك. رقم التذكرة: ' : 'Complaint received. Ticket number: ';
@@ -65,8 +65,8 @@ export function ContactInner() {
           }
           F.reset(); count();
         }
-        else { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = ar ? ((j && j.error_ar) || 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.') : ((j && j.error) || 'Could not send. Please email info@quotesdone.com.'); } }
-      } catch (_e) { if (Mg) { Mg.style.color = '#ff9a9a'; Mg.textContent = locale === 'ar' ? 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.' : 'Could not send. Please email info@quotesdone.com.'; } }
+        else { if (Mg) { Mg.style.color = 'hsl(var(--danger-fg))'; Mg.textContent = ar ? ((j && j.error_ar) || 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.') : ((j && j.error) || 'Could not send. Please email info@quotesdone.com.'); } }
+      } catch (_e) { if (Mg) { Mg.style.color = 'hsl(var(--danger-fg))'; Mg.textContent = locale === 'ar' ? 'تعذّر الإرسال. يُرجى مراسلتنا على info@quotesdone.com.' : 'Could not send. Please email info@quotesdone.com.'; } }
       finally { setBusy(false); }
     };
     F.addEventListener('submit', onsub);
@@ -77,7 +77,7 @@ export function ContactInner() {
     <>
       <main id="main" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         <PageHero
-          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-white" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
+          kicker={hero.kicker ? <span className="[&_a]:text-inherit [&_a:hover]:text-paper" dangerouslySetInnerHTML={{ __html: hero.kicker }} /> : undefined}
           title={<span dangerouslySetInnerHTML={{ __html: hero.title ?? d.title }} />}
           lead={hero.lead ? <span dangerouslySetInnerHTML={{ __html: hero.lead }} /> : undefined}
         />

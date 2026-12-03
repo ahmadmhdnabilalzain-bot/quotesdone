@@ -44,7 +44,7 @@ export function SpecOffer({ inq, token, lang, call, onDone }) {
             return (
               <M.div key={o.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 className={cn('rounded-card border bg-secondary/20 p-3', done[o.id] ? 'border-border' : 'border-warn/40')}>
-                <div className="font-mono text-label uppercase tracking-caps text-primary">{tf(lang, 'so_line', { n: o.line_no })} · {lang === 'ar' ? (o.label_ar || o.label_en) : o.label_en}</div>
+                <div className="text-[12.5px] font-semibold text-foreground">{tf(lang, 'so_line', { n: o.line_no })} · {lang === 'ar' ? (o.label_ar || o.label_en) : o.label_en}</div>
                 <p className="mt-0.5 text-[13px] font-medium text-foreground">{o.item}</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">{tf(lang, 'so_asked', { v: o.requested })}</p>
                 <div className="mt-2 flex flex-wrap gap-2">

@@ -72,7 +72,7 @@ export function PriceGuide({ slug }: { slug?: string }) {
   return (
     <div className={`qd-env relative overflow-hidden p-6 pt-8 text-start md:p-8 md:pt-10`}>
 
-      {slug && <h2 className="relative font-head text-[20px] font-semibold tracking-[-0.02em] text-white">{t('titleService')}</h2>}
+      {slug && <h2 className="relative font-head text-[20px] font-semibold tracking-[-0.02em] text-paper">{t('titleService')}</h2>}
       {/* method="post": the form is handled in JS (preventDefault); the attribute only stops a
           no-JS submit from putting the question in a GET query string. */}
       {!slug && (
@@ -82,7 +82,7 @@ export function PriceGuide({ slug }: { slug?: string }) {
             <input
               id={id} name="question" type="text" inputMode="text" autoComplete="off" enterKeyHint="search"
               dir="auto" value={q} maxLength={300} onChange={(e) => setQ(e.target.value)} placeholder={t('ph')}
-              className="min-w-0 flex-1 rounded-full border border-(--line2) bg-navy-deep/60 px-5 py-3 text-[14.5px] text-paper shadow-key outline-hidden placeholder:text-faint focus-visible:border-teal focus-visible:ring-2 focus-visible:ring-teal/30"
+              className="min-w-0 flex-1 rounded-full border border-(--line2) bg-surf px-5 py-3 text-[14.5px] text-paper shadow-key outline-hidden placeholder:text-faint focus-visible:border-teal focus-visible:ring-2 focus-visible:ring-teal/30"
             />
             <button type="submit" disabled={busy} aria-busy={busyShown || undefined} className="btn-key press inline-flex items-center justify-center gap-2 rounded-full bg-teal px-6 py-3 text-[14px] font-bold text-on-teal hover:bg-teal-light disabled:cursor-progress disabled:opacity-50">
               {busyShown ? <Spinner /> : null}
@@ -92,7 +92,7 @@ export function PriceGuide({ slug }: { slug?: string }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {chips.map((c) => (
               <button key={c} type="button" dir="auto" disabled={busy} onClick={() => { setQ(c); ask({ question: c }, c); }}
-                className="rounded-full border border-(--line) px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-teal/50 hover:text-white disabled:cursor-progress disabled:opacity-50">
+                className="rounded-full border border-(--line) px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-teal/50 hover:text-paper disabled:cursor-progress disabled:opacity-50">
                 {c}
               </button>
             ))}
@@ -106,9 +106,9 @@ export function PriceGuide({ slug }: { slug?: string }) {
           <>
             <ul className="divide-y divide-(--line) overflow-hidden rounded-[14px] border border-(--line2)">
               {res.bands.map((b) => (
-                <li key={b.item + b.low} className="flex flex-col gap-1 bg-navy-deep/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <li key={b.item + b.low} className="flex flex-col gap-1 bg-surf px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <span dir="ltr" className="text-start text-[13.5px] text-paper/90 rtl:text-end">{b.item}</span>
-                  <span className="tabular shrink-0 font-mono text-[14px] font-semibold text-white">
+                  <span className="tabular shrink-0 font-mono text-[14px] font-semibold text-paper">
                     <span dir="ltr">{money(b)}</span>
                     {b.unit && <span className="ms-1.5 font-sans text-[12px] font-normal text-muted">{t('per', { unit: units[b.unit] || b.unit })}</span>}
                   </span>

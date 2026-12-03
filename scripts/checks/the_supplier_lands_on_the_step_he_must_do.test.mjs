@@ -64,6 +64,6 @@ test('the tabs are one row on a phone that scrolls, with a fade while more follo
   assert.match(DASH, /data-testid="main-tabs" className=\{cn\('qd-tabs flex flex-nowrap gap-1 overflow-x-auto [^']*sm:flex-wrap sm:overflow-visible/);
   assert.doesNotMatch(DASH, /data-testid="main-tabs"[^>]*sm:inline-flex/, 'the desktop row must stay full width, as on main (review, item 4)');
   assert.match(DASH, /onFocus=\{\(e\) => \{ try \{ e\.currentTarget\.scrollIntoView\(\{ inline: 'nearest', block: 'nearest' \}\)/, 'a focused tab must scroll fully into view (review, item 5)');
-  assert.match(DASH, /\{tabMore\.end \? <span aria-hidden className="pointer-events-none absolute [^"]*bg-linear-to-l from-navy-deep/);
+  assert.match(DASH, /\{tabMore\.end \? <span aria-hidden className="pointer-events-none absolute [^"]*bg-linear-to-l from-secondary/);
   assert.match(DASH, /aria-current=\{tab === k \? 'page' : undefined\}/, 'the current tab is still announced');
 });

@@ -186,7 +186,7 @@ export default function SupplierInsightsSummary({ token, lang, goTo }: { token: 
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeOpacity={0.5} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} reversed={ar} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} orientation={ar ? 'right' : 'left'} domain={[0, (m: number) => Math.max(1, m)]} />
-              <Tooltip cursor={{ fillOpacity: 0.06 }} contentStyle={{ background: 'var(--card, #111)', border: '1px solid var(--line, #333)', borderRadius: 8, fontSize: 12 }}
+              <Tooltip cursor={{ fillOpacity: 0.06 }} contentStyle={{ background: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }}
                 formatter={(v, name) => [v, name === 'quotes' ? ws(lang, 'trend_quotes') : ws(lang, 'trend_reveals')]} />
               <Bar dataKey="quotes" radius={[4, 4, 0, 0]} fill="currentColor" className="text-primary" maxBarSize={14} />
               <Bar dataKey="reveals" radius={[4, 4, 0, 0]} fill="currentColor" className="text-primary/40" maxBarSize={14} />

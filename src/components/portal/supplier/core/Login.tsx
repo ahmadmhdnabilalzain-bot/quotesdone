@@ -136,10 +136,10 @@ function Login({ onAuth, lang, startMode, modeRequest = 0 }) {
   const verify = async () => { if (!code.trim()) { setMsg(t(lang, 'le_enter_code')); return; } setBusy('verify'); setMsg(''); setNote(''); preflightNow('supplier_api'); /* the first call after sign-in (create_company or me) finds its preflight paid: api.ts */ let j; try { j = await call('login_otp', { action: 'verify', user_kind: 'supplier', identifier: ident, code: code.trim() }); } catch (_e) { setBusy(''); setMsg(t(lang, 'err_incorrect')); return; } if (!j || !j.ok || !j.access_token) { setBusy(''); setMsg(j && (j.code === 'network' || j.code === 'timeout') ? srvMsg(lang, j, t(lang, 'err_incorrect')) : loginErr(lang, j, 'err_incorrect')); return; } setBusy(''); clearLoginDraft(tabStore()); onAuth(j.access_token, j.refresh_token, j.locale, typeof j.has_company === 'boolean' ? j.has_company : undefined); };
   const swap = (m) => { swapped.current = true; setMode(m); setStep('id'); setMsg(''); setNote(''); setCode(''); clearLoginDraft(tabStore()); };
   return (
-    <div className={S.center}><Card className="qd-login qd-panel w-full max-w-[410px] p-6 sm:p-7">
+    <div className={S.center}><Card className="qd-panel w-full max-w-[410px] p-6 sm:p-7">
       <div className="mb-5 flex flex-col items-center text-center">
         <Wordmark className="mb-4 text-xl text-foreground" />
-        <h1 className={cn(S.h1, 'qd-grad-text font-head')}>{isSignup ? t(lang, 'register_title') : t(lang, 'welcome_back')}</h1>
+        <h1 className={cn(S.h1, 'font-head')}>{isSignup ? t(lang, 'register_title') : t(lang, 'welcome_back')}</h1>
         {/* THE CODE STEP SAYS WHERE THE CODE WENT (28 Oct 2026, sales_engineer, production browser walk at 1366 and 390 px):
             after "Create my account" the subtitle still read "Enter your work email and we'll create your account", and
             nothing on the screen named the address, so a typo could only be found by waiting for a code that never came. */}

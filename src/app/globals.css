@@ -2016,17 +2016,23 @@
   }
   :is(.legalx, .mk) :is(h1, h2, h3) {
     font-family: var(--font-head);
-    color: #fff;
+    color: var(--paper);
     font-weight: var(--fw-display);
     text-wrap: balance;
   }
   :is(.legalx, .mk) :is(p, li) {
-    color: #c9dbd9;
+    color: var(--paper);
     line-height: 1.72;
   }
   :is(.legalx, .mk) b {
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
+  }
+  /* links in running text carry an underline: on paper a link and its sentence are the same ink */
+  :is(.legalx, .mk) :is(p, li, td) a:not(.btn):not(.on) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
   }
   :is(.legalx, .mk) a:not(.btn):not(.on) {
     color: var(--teal-light);
@@ -2034,7 +2040,7 @@
     transition: color var(--dur-base) var(--e);
   }
   :is(.legalx, .mk) a:not(.btn):not(.on):hover {
-    color: #fff;
+    color: var(--teal-deep);
   }
   :is(.legalx, .mk) img {
     max-width: 100%;
@@ -2065,15 +2071,15 @@
     font-size: 13px;
     font-weight: 500;
     color: var(--muted);
-    background: rgba(244, 246, 248, 0.035);
+    background: var(--surf);
     border: 1px solid var(--line);
     border-radius: 999px;
     padding: 8px 14px;
     transition: all var(--dur-base) var(--e);
   }
   .legalx .nav a:hover {
-    color: #fff;
-    border-color: var(--line2);
+    color: var(--paper);
+    border-color: var(--line3);
   }
   .legalx .nav a.on {
     background: var(--teal);
@@ -2086,23 +2092,8 @@
     border-radius: 20px;
     padding: 44px 48px;
     border: 1px solid var(--line);
-    box-shadow: var(--e2);
-    background:
-      linear-gradient(180deg, rgba(244, 246, 248, 0.04), transparent 30%),
-      linear-gradient(170deg, rgba(33, 41, 54, 0.8), rgba(8, 19, 27, 0.86));
-  }
-  .legalx .doc::before {
-    content: '';
-    position: absolute;
-    inset-inline: 20px;
-    top: -1px;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(244, 246, 248, 0.45),
-      transparent
-    );
+    box-shadow: var(--e1);
+    background: var(--surf);
   }
   .legalx .dochead {
     border-block-end: 1px solid var(--line2);
@@ -2155,7 +2146,7 @@
     padding-inline-start: 22px;
   }
   .legalx .note {
-    background: rgba(244, 246, 248, 0.06);
+    background: var(--surf-hi);
     border: 1px solid var(--line2);
     border-radius: 14px;
     padding: 14px 16px;
@@ -2194,11 +2185,6 @@
   .mk .hero {
     position: relative;
     padding-block: 84px 40px;
-    background: radial-gradient(
-      760px 360px at 20% -12%,
-      rgba(244, 246, 248, 0.14),
-      transparent 70%
-    );
   }
   .mk h1 {
     font-size: var(--fs-display-sm);
@@ -2207,26 +2193,10 @@
     margin: 0 0 16px;
   }
   .mk .hero h1 {
-    background-image: linear-gradient(
-      96deg,
-      #f4f6f8 0%,
-      #ffffff 45%,
-      #f4f6f8 64%,
-      #ffffff 100%
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--paper);
     padding-block: 0.06em;
   }
   [dir='rtl'] .mk .hero h1 {
-    background-image: linear-gradient(
-      264deg,
-      #f4f6f8 0%,
-      #ffffff 45%,
-      #f4f6f8 64%,
-      #ffffff 100%
-    );
     padding-block: 0.2em;
   }
   .mk .lead {
@@ -2241,7 +2211,7 @@
     align-items: center;
     gap: 9px;
     border: 1px solid var(--line2);
-    background: rgba(244, 246, 248, 0.05);
+    background: var(--surf);
     padding: 6px 14px;
     border-radius: 999px;
     font-family: var(--font-mono);
@@ -2258,7 +2228,6 @@
     height: 6px;
     border-radius: 99px;
     background: var(--teal);
-    box-shadow: 0 0 9px rgba(244, 246, 248, 0.95);
     flex: none;
   }
   .mk .crumb a {
@@ -2275,17 +2244,6 @@
   }
   .mk section h2 {
     position: relative;
-    padding-inline-start: 16px;
-  }
-  .mk section h2::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: 0;
-    top: 0.16em;
-    height: 0.8em;
-    width: 3px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, var(--teal-light), var(--teal-deep));
   }
   .mk .btn {
     display: inline-flex;
@@ -2307,21 +2265,26 @@
       background var(--dur-base);
   }
   .mk .btn:hover {
-    background: #f4f6f8;
+    background: var(--teal-deep);
     color: var(--on-teal);
+  }
+  .mk .btn:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
   }
   .mk .btn:active {
     transform: scale(0.97);
   }
   .mk .btn.o {
-    background: rgba(244, 246, 248, 0.04);
-    color: var(--teal-light);
-    border-color: var(--line2);
-    box-shadow: var(--key);
+    background: transparent;
+    color: var(--paper);
+    border-color: var(--line3);
+    box-shadow: none;
   }
   .mk .btn.o:hover {
-    color: #fff;
-    border-color: var(--teal);
+    background: var(--surf);
+    color: var(--paper);
+    border-color: var(--paper);
   }
   .mk .btn.g {
     background: var(--teal);
@@ -2363,16 +2326,14 @@
     min-width: 220px;
     padding: 26px 24px 28px;
   }
-  @media (min-width: 900px) {
-    .mk .step:nth-child(2) {
-      margin-block-start: 24px;
-    }
-    .mk .step:nth-child(3) {
-      margin-block-start: 48px;
-    }
-    .mk .step:nth-child(4) {
-      margin-block-start: 72px;
-    }
+  .mk .step :is(ul, ol) {
+    margin: 8px 0 0;
+    padding-inline-start: 18px;
+    list-style: disc;
+  }
+  .mk .step li {
+    margin-block: 4px;
+    line-height: 1.55;
   }
   .mk .step b {
     display: block;
@@ -2416,7 +2377,7 @@
   }
   .mk .chips a {
     display: inline-block;
-    background: rgba(244, 246, 248, 0.035);
+    background: var(--surf);
     border: 1px solid var(--line2);
     color: var(--paper);
     border-radius: 999px;
@@ -2427,19 +2388,15 @@
   }
   .mk .chips a:hover {
     border-color: var(--teal);
-    color: #fff;
+    color: var(--paper);
   }
   .mk .tldr {
-    background: linear-gradient(
-      180deg,
-      rgba(244, 246, 248, 0.1),
-      rgba(244, 246, 248, 0.03)
-    );
+    background: var(--surf);
     border: 1px solid var(--line2);
     border-radius: 14px;
     padding: 16px 18px;
     margin-block: 18px;
-    color: #e6eaee;
+    color: var(--paper);
     font-size: 15px;
   }
   .mk .tldr a {
@@ -2467,12 +2424,8 @@
     border-radius: 18px;
     overflow: hidden;
     color: inherit;
-    box-shadow: var(--e2);
-    background: linear-gradient(
-      170deg,
-      rgba(33, 41, 54, 0.78),
-      rgba(16, 21, 28, 0.72)
-    );
+    box-shadow: var(--e1);
+    background: var(--surf);
     transition:
       transform var(--dur-slow) var(--e),
       border-color var(--dur-slow) var(--e),
@@ -2506,7 +2459,7 @@
     letter-spacing: var(--ls-wide);
     text-transform: uppercase;
     color: var(--teal-light);
-    background: rgba(244, 246, 248, 0.1);
+    background: var(--surf-hi);
     border: 1px solid var(--line2);
     padding: 4px 10px;
     border-radius: 999px;
@@ -2547,7 +2500,7 @@
   }
   .mk form :is(input, textarea, select):focus {
     border-color: var(--teal);
-    box-shadow: 0 0 0 3px rgba(244, 246, 248, 0.18);
+    box-shadow: var(--ring);
     outline: none;
   }
 
@@ -2603,10 +2556,8 @@
   .mk-about .founder {
     position: relative;
     border: 1px solid var(--line);
-    box-shadow: var(--e2);
-    background:
-      linear-gradient(180deg, rgba(244, 246, 248, 0.045), transparent 40%),
-      linear-gradient(170deg, rgba(33, 41, 54, 0.78), rgba(16, 21, 28, 0.72));
+    box-shadow: var(--e1);
+    background: var(--surf);
   }
   .mk-about .flow {
     padding: 28px 26px;
@@ -2654,7 +2605,7 @@
   }
   @media (hover: hover) {
     .mk-about .acard:hover {
-      background: rgba(244, 246, 248, 0.025);
+      background: var(--surf);
     }
   }
   .mk-about .acard .ic {
@@ -2712,11 +2663,7 @@
     border-radius: 18px;
     overflow: hidden;
     border: 1px solid var(--line);
-    background: radial-gradient(
-      130% 130% at 30% 12%,
-      #262e3a,
-      var(--navy-deep)
-    );
+    background: var(--surf-hi);
     display: grid;
     place-items: center;
   }
@@ -2737,7 +2684,6 @@
     font-weight: 700;
     font-size: 52px;
     color: var(--teal-light);
-    box-shadow: 0 0 55px rgba(244, 246, 248, 0.3);
   }
   .mk-about .fname {
     font-family: var(--font-head);
@@ -2774,7 +2720,7 @@
     border: 1px solid var(--line);
     border-radius: 100px;
     padding: 5px 12px;
-    background: rgba(244, 246, 248, 0.03);
+    background: var(--surf);
   }
   .mk-about .reveal {
     opacity: 1;
@@ -2822,7 +2768,7 @@
     margin: 0 auto 22px;
     padding: 6px 15px;
     border: 1px solid var(--line2);
-    background: rgba(244, 246, 248, 0.05);
+    background: var(--surf);
     border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 12px;
@@ -2852,12 +2798,12 @@
     font-size: 15px;
     font-family: inherit;
     outline: none;
-    background: rgba(5, 12, 18, 0.6);
-    box-shadow: inset 0 1px 3px rgba(2, 8, 13, 0.6);
+    background: var(--surf);
+    box-shadow: var(--e1);
   }
   .mk-faq .search input:focus {
     border-color: var(--teal);
-    box-shadow: 0 0 0 3px rgba(244, 246, 248, 0.18);
+    box-shadow: var(--ring);
   }
   .mk-faq .search svg {
     position: absolute;
@@ -2908,11 +2854,11 @@
   }
   @media (hover: hover) {
     .mk-faq details.qa:hover {
-      background: rgba(244, 246, 248, 0.025);
+      background: var(--surf);
     }
   }
   .mk-faq details.qa[open] {
-    background: rgba(244, 246, 248, 0.035);
+    background: var(--surf);
   }
   .mk-faq details.qa summary {
     cursor: pointer;
@@ -3094,7 +3040,7 @@
 .osx ::-webkit-scrollbar{width:10px;height:10px}
 .osx ::-webkit-scrollbar-thumb{background:rgba(16,21,28,.22);border-radius:8px}
 .osx ::selection{background:rgba(16,21,28,.16);color:inherit}
-.osx :is(.rounded-lg.border,.rounded-xl.border){box-shadow:var(--e1)}
+.osx :is(.rounded-lg.border,.rounded-xl.border){box-shadow:none}
 /* The dark branch: a customer's per-device choice on the portal root (paper is the default). */
 .osx[data-theme="dark"]{
   color-scheme:dark;
@@ -3110,30 +3056,27 @@
   --ok:152 50% 52%; --ok-fg:152 60% 70%; --warn:40 80% 60%; --warn-fg:40 85% 72%;
   --info:208 75% 65%; --info-fg:208 80% 76%; --danger:7 81% 65%; --danger-fg:7 85% 75%;
   --chart-1:210 22% 96%; --chart-2:213 14% 70%; --chart-3:213 11% 52%; --chart-4:213 10% 38%; --chart-5:213 12% 28%;
+  /* The body is .qd-light, whose unlayered .qd-panel rule paints var(--surf); without these the dark
+     choice showed white cards under near-white text (measured 3 Dec 2026, /me dark opt-in). */
+  --surf:#171d26; --surf-hi:#212936; --paper:#f4f6f8; --muted:#aab2bc; --faint:#8791a0;
+  --line:rgba(244,246,248,.1); --line2:rgba(244,246,248,.2); --line3:rgba(244,246,248,.34); --redact:#262e3a;
   --key:inset 0 1px 0 rgba(244,246,248,.12);
   --e1:var(--key),0 1px 2px rgba(2,8,13,.5),0 4px 12px -6px rgba(2,8,13,.7);
   --e2:var(--key),0 18px 40px -22px rgba(2,8,13,.9);
   --e3:var(--key),0 18px 40px -22px rgba(2,8,13,.9)}
 .osx[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(244,246,248,.14)}
 .osx[data-theme="dark"] ::selection{background:rgba(244,246,248,.22)}
-/* Panels are paper cards on the default ground: a hairline and one soft step, no shadow stack. */
-.osx .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:var(--e1);backdrop-filter:none}
+/* Panels are paper cards on the default ground: a hairline and a surface step, no shadow (3 Dec 2026). */
+.osx .qd-panel{background:hsl(var(--card));border-color:hsl(var(--border));box-shadow:none;backdrop-filter:none}
 .osx .qd-panel::before{display:none}
 /* Panels written for the dark ground use text-white for headings; on a white card that is invisible.
    Inside a panel it follows the foreground — except in a dialog, which keeps its own overlay. */
 .osx .qd-panel .text-white:not([role="dialog"] *){color:hsl(var(--foreground))}
-.osx[data-theme="dark"] .qd-panel{background:hsl(var(--card));box-shadow:var(--e2)}
+.osx[data-theme="dark"] .qd-panel{background:hsl(var(--card));box-shadow:none}
 .qd-section + .qd-section{margin-top:26px}
-.qd-topbar{box-shadow:0 1px 0 var(--line),0 18px 40px -34px rgba(2,8,13,.9)}
-.qd-brandbadge{background:linear-gradient(168deg,rgba(244,246,248,.22),rgba(244,246,248,.05));border:1px solid var(--line2);
-  box-shadow:inset 0 1px 0 rgba(244,246,248,.28),0 18px 34px -18px rgba(244,246,248,.7)}
-.qd-login::after{content:'';position:absolute;inset:9px;pointer-events:none;opacity:.5;
-  background:
-   linear-gradient(#ffffff,#ffffff) 0 0/13px 1px,linear-gradient(#ffffff,#ffffff) 0 0/1px 13px,
-   linear-gradient(#ffffff,#ffffff) 100% 0/13px 1px,linear-gradient(#ffffff,#ffffff) 100% 0/1px 13px,
-   linear-gradient(#ffffff,#ffffff) 0 100%/13px 1px,linear-gradient(#ffffff,#ffffff) 0 100%/1px 13px,
-   linear-gradient(#ffffff,#ffffff) 100% 100%/13px 1px,linear-gradient(#ffffff,#ffffff) 100% 100%/1px 13px;
-  background-repeat:no-repeat}
+/* Paper (3 Dec 2026): the portal's top bar is a hairline, no cast shadow. The brand badge and the sign-in card's corner
+   brackets were removed with the classes that used them (supplier/core/Login.tsx). */
+.qd-topbar{box-shadow:none}
 
 /* ══════════════════════════════════════════════════════════════════════
    12 · REDUCED MOTION — the one net under everything (the 3D scenes also stop their loop).
@@ -3264,12 +3207,28 @@
 .qd-light .halo:not(.qd-ink *) {
   display: none;
 }
-.qd-light .qd-env:not(.qd-ink *) {
+.qd-light :is(.qd-env, .mk-about .flow, .mk-about .vision, .mk .step):not(.qd-ink *) {
   border-radius: 12px;
   background: var(--surf);
   box-shadow: inset 0 0 0 1px var(--line);
   clip-path: none;
 }
-.qd-light .qd-env:not(.qd-ink *)::before {
+.qd-light :is(.qd-env, .mk-about .flow, .mk-about .vision, .mk .step):not(.qd-ink *)::before {
   display: none;
+}
+/* A frame that holds real content (a table, a ticket) sits on paper; a product mock-up opts back
+   into ink by carrying .qd-ink itself or sitting inside it. */
+.qd-light .qd-frame:not(.qd-ink, .qd-ink *) {
+  background: var(--surf);
+  box-shadow: var(--e1);
+}
+.qd-light .qd-frame:not(.qd-ink, .qd-ink *)::before {
+  display: none;
+}
+.qd-light .qd-frame-bar:not(.qd-ink *) {
+  background: var(--surf-hi);
+}
+.qd-light .qd-frame-bar:not(.qd-ink *) i {
+  background: var(--line2);
+  box-shadow: none;
 }

@@ -258,8 +258,8 @@ function Dashboard({ token, lang, onExpired, noCompanyYet = false }) {
           <div ref={tabRow} onScroll={tabEdge} data-testid="main-tabs" className={cn('qd-tabs flex flex-nowrap gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden')}>
             {MAIN_TABS.map((k) => <button key={k} type="button" data-nav-id={k} aria-current={tab === k ? 'page' : undefined} className={cn(S.tab, 'min-h-11 whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', tab === k && S.tabOn)} onClick={() => setTab(k)} onFocus={(e) => { try { e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (_e) { /* old browser */ } }}>{k === 'rfqs' ? TAB.rfqs + (ov.active_matches ? ' (' + ov.active_matches + ')' : '') : k === 'messages' && unread ? <>{TAB[k]} <span className="ms-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground tabular-nums">{unread}</span><span className="sr-only">{ar ? ' رسائل غير مقروءة' : ' unread'}</span></> : TAB[k]}</button>)}
           </div>
-          {tabMore.end ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-e-px w-10 rounded-e-[inherit] bg-linear-to-l from-navy-deep to-transparent sm:hidden rtl:bg-linear-to-r" /> : null}
-          {tabMore.start ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-s-px w-10 rounded-s-[inherit] bg-linear-to-r from-navy-deep to-transparent sm:hidden rtl:bg-linear-to-l" /> : null}
+          {tabMore.end ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-e-px w-10 rounded-e-[inherit] bg-linear-to-l from-secondary to-transparent sm:hidden rtl:bg-linear-to-r" /> : null}
+          {tabMore.start ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-s-px w-10 rounded-s-[inherit] bg-linear-to-r from-secondary to-transparent sm:hidden rtl:bg-linear-to-l" /> : null}
         </nav>
       </div>
       <SupplierCommandPalette tabs={[...MAIN_TABS, ...ACCOUNT_TABS]} labels={TAB} onGo={go} lang={lang} />

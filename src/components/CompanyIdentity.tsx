@@ -28,7 +28,7 @@ export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: 
   }
 
   const row = (k: string, v: React.ReactNode) => (
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '6px 0', borderTop: '1px solid var(--line, rgba(255,255,255,.08))' }}>
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '6px 0', borderTop: '1px solid var(--line)' }}>
       <dt style={{ minWidth: 150, opacity: 0.7 }}>{k}</dt>
       <dd style={{ margin: 0, flex: 1 }}>{v}</dd>
     </div>
@@ -37,7 +37,7 @@ export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: 
     <section
       aria-labelledby="qd-company"
       dir={l === 'ar' ? 'rtl' : 'ltr'}
-      style={{ maxWidth: 880, margin: '28px auto', padding: '18px 20px', border: '1px solid var(--line2, rgba(255,255,255,.14))', borderRadius: 14, fontSize: 14, lineHeight: 1.6 }}
+      style={{ maxWidth: 880, margin: '28px auto', padding: '18px 20px', border: '1px solid var(--line2)', borderRadius: 14, fontSize: 14, lineHeight: 1.6 }}
     >
       <h2 id="qd-company" style={{ fontSize: 17, margin: '0 0 10px' }}>{C.heading[l]}</h2>
       <p style={{ margin: '0 0 10px', opacity: 0.85 }}>{C.licence_class[l]}</p>

@@ -25,7 +25,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as M from 'motion/react-m';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
-import { Paperclip, Mic, Square, SendHorizontal, Sparkles, AlertTriangle, Siren, UserRound, FileSpreadsheet } from 'lucide-react';
+import { Paperclip, Mic, Square, SendHorizontal, AlertTriangle, Siren, UserRound, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { categoryLabel } from '@/lib/categoryLabel';
@@ -630,7 +630,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   const urgencyIcon = meta.urgency === 'emergency' ? Siren : AlertTriangle;
   if (posted) return (
-    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 p-5 shadow-e2" aria-live="polite">
+    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 border border-border p-5" aria-live="polite">
       <h2 className="font-head text-[17px] font-semibold tracking-snug text-foreground">{t(lang, 'nr_posted')}</h2>
       {posted.none ? <p className="mt-2 text-copy leading-relaxed text-foreground">{t(lang, posted.matching ? 'nr_posted_matching' : 'nr_posted_none')}</p> : null}
       {!posted.none && posted.matching ? <p className="mt-2 text-copy leading-relaxed text-foreground">{t(lang, 'nr_posted_matching')}</p> : null}
@@ -644,14 +644,13 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
     </section>
   );
   return (
-    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel qd-grain mb-3.5 flex flex-col overflow-hidden shadow-e2" style={{ height: 'min(78vh, 720px)' }} aria-label={t(lang, 'nr_title')}>
-      {/* The command-surface status bar: window dots, the surface's name, and what it is doing now. */}
-      <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border bg-secondary/40 px-4">
-        <span className="flex gap-1.5" aria-hidden><i className="h-2 w-2 rounded-full bg-primary/25" /><i className="h-2 w-2 rounded-full bg-primary/25" /><i className="h-2 w-2 rounded-full bg-primary/25" /></span>
-        <span className="min-w-0 truncate font-mono text-label uppercase tracking-caps text-muted-foreground">{t(lang, 'nr_kicker')}</span>
-        <span className="ms-auto flex shrink-0 items-center gap-1.5 font-mono text-label text-primary" aria-hidden>
-          <span className={cn('h-1.5 w-1.5 rounded-full bg-primary', (thinking || analyzing) && 'motion-safe:animate-pulse')} />
-          {thinking || analyzing ? (analyzing ? readingText : t(lang, 'nr_typing')) : meta.readiness != null ? <span className="tabular">{meta.readiness}%</span> : null}
+    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 flex flex-col overflow-hidden border border-border" style={{ height: 'min(78vh, 720px)' }} aria-label={t(lang, 'nr_title')}>
+      {/* The status bar: the surface's name, and what it is doing now. */}
+      <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border bg-secondary/60 px-4">
+        <span className="min-w-0 truncate text-[12.5px] font-semibold text-muted-foreground">{t(lang, 'nr_kicker')}</span>
+        <span className="ms-auto flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-foreground" aria-hidden>
+          <span className={cn('h-1.5 w-1.5 rounded-full bg-foreground', (thinking || analyzing) && 'motion-safe:animate-pulse')} />
+          {thinking || analyzing ? (analyzing ? readingText : t(lang, 'nr_typing')) : meta.readiness != null ? <span className="tabular-nums">{meta.readiness}%</span> : null}
         </span>
       </div>
       <div className="flex items-center justify-between gap-2.5 border-b border-border px-5 py-3">
@@ -682,7 +681,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
             {m.chip !== undefined
               ? <div className="flex justify-end"><div className="flex items-center gap-1.5 rounded-2xl border border-primary/30 bg-primary/15 px-3 py-2 text-[13px] text-foreground"><Paperclip className="h-3.5 w-3.5" aria-hidden /><bdi>{m.chip}</bdi></div></div>
               : <div className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                  <div className={cn('max-w-[85%] whitespace-pre-wrap rounded-card px-3.5 py-2.5 text-copy leading-relaxed', m.role === 'user' ? 'bg-primary text-primary-foreground shadow-e1' : 'border border-border bg-secondary/40 text-foreground')}>{m.text}</div>
+                  <div className={cn('max-w-[85%] whitespace-pre-wrap rounded-card px-3.5 py-2.5 text-copy leading-relaxed', m.role === 'user' ? 'bg-primary text-primary-foreground' : 'border border-border bg-secondary/60 text-foreground')}>{m.text}</div>
                 </div>}
             {m === lastAssistant && m.retry && !thinking && (
               <div className="mt-1.5 ps-1">
@@ -698,7 +697,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
             {m === lastAssistant && Array.isArray(m.options) && m.options.length > 0 && !thinking && (
               <div className="mt-1.5 flex flex-wrap gap-1.5 ps-1" role="group" aria-label={m.next || t(lang, 'nr_chips_hint')}>
                 {m.options.map((o) => (
-                  <button key={o} type="button" onClick={() => sendText(o)} className={cn('rounded-full border px-3 py-1.5 text-[12.5px] font-semibold text-primary hover:bg-primary/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', o === m.suggested ? 'border-primary bg-primary/20 ring-1 ring-primary/40' : 'border-primary/45 bg-primary/10')}>{o}{o === m.suggested ? <span className="ms-1.5 text-[10.5px] font-normal uppercase tracking-wide opacity-80">{t(lang, 'nr_suggested')}</span> : null}</button>
+                  <button key={o} type="button" onClick={() => sendText(o)} className={cn('min-h-9 rounded-full border px-3 py-1.5 text-[13px] font-semibold text-foreground hover:bg-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', o === m.suggested ? 'border-foreground bg-secondary ring-1 ring-foreground/40' : 'border-border bg-card')}>{o}{o === m.suggested ? <span className="ms-1.5 text-[11.5px] font-normal text-muted-foreground">{t(lang, 'nr_suggested')}</span> : null}</button>
                 ))}
               </div>
             )}
@@ -733,8 +732,8 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
         <AnimatePresence>
           {ready && brief && (
             <M.div initial={reduce ? false : { opacity: 0, y: 10, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.28, ease: [0.2, 0.8, 0.2, 1] }}
-              className="rounded-2xl border border-primary/35 bg-primary/6 p-4 shadow-[0_18px_50px_-30px_rgba(244,246,248,.55)]">
-              <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" aria-hidden /><div className="text-[13.5px] font-bold text-foreground">{brief.category ? categoryLabel(brief.category, lang) : t(lang, 'rc_request')}{brief.emirate ? ' — ' + emirateName(brief.emirate, lang) : ''}</div></div>
+              className="rounded-2xl border border-foreground/25 bg-card p-4">
+              <div className="flex items-center gap-2"><div className="text-[14px] font-bold text-foreground">{brief.category ? categoryLabel(brief.category, lang) : t(lang, 'rc_request')}{brief.emirate ? ' — ' + emirateName(brief.emirate, lang) : ''}</div></div>
               {brief.summary ? <div className="mt-1 text-[13px] text-muted-foreground">{brief.summary}</div> : null}
               <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[12.5px] sm:grid-cols-2">
                 {brief.scope ? <Fact k={t(lang, 'nr_scope')} v={brief.scope} /> : null}
@@ -817,9 +816,9 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
         {!drawing && (
           <button type="button" disabled={analyzing || thinking} onClick={() => fileRef.current && fileRef.current.click()}
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!analyzing && !thinking) onAny(e.dataTransfer.files && e.dataTransfer.files[0]); }}
-            className="mb-2.5 flex h-10 w-full items-center gap-2.5 rounded-btn border border-dashed border-primary/35 bg-[repeating-linear-gradient(135deg,transparent_0_8px,hsl(var(--primary)/0.05)_8px_9px)] px-3 text-start transition-colors hover:border-primary/60 hover:bg-primary/6 disabled:opacity-40">
-            <Paperclip className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 truncate font-mono text-label text-muted-foreground">{t(lang, 'nr_drop')}</span>
+            className="mb-2.5 flex min-h-11 w-full items-center gap-2.5 rounded-btn border border-dashed border-foreground/30 bg-card px-3 text-start transition-colors hover:border-foreground/60 hover:bg-secondary/40 disabled:opacity-40">
+            <Paperclip className="h-4 w-4 shrink-0 text-foreground" aria-hidden />
+            <span className="min-w-0 truncate text-[12.5px] text-muted-foreground">{t(lang, 'nr_drop')}</span>
           </button>
         )}
         {/* THE BOX GETS ITS OWN LINE BELOW lg. Four tool buttons and Send share this row; at 375px they left the
@@ -831,7 +830,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
               moved first with order-first only, which left Tab visiting four buttons before it). On lg the tools sit
               before it visually via order, and Send after it. */}
           <label htmlFor="qd-intake-input" className="sr-only">{t(lang, 'nr_input_label')}</label>
-          <textarea id="qd-intake-input" ref={inputRef} className="min-h-[48px] scroll-mb-[calc(var(--qd-tabbar-h,0px)+16px)] min-w-0 basis-full resize-none lg:order-1 lg:basis-0 lg:flex-1 rounded-btn border border-input bg-background px-3.5 py-3 text-copy text-foreground shadow-e1 outline-hidden transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-primary/60 focus:shadow-ring" rows={2}
+          <textarea id="qd-intake-input" ref={inputRef} className="min-h-[48px] scroll-mb-[calc(var(--qd-tabbar-h,0px)+16px)] min-w-0 basis-full resize-none lg:order-1 lg:basis-0 lg:flex-1 rounded-btn border border-input bg-background px-3.5 py-3 text-copy text-foreground outline-hidden transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-foreground focus-visible:ring-2 focus-visible:ring-ring/30" rows={2}
             placeholder={rec ? t(lang, 'nr_listening') : t(lang, 'nr_ph')} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey} />
           {/* .dwg/.dxf listed as extensions too: some browsers send an empty MIME for CAD files. */}
           {/* Sheets are accepted here too, because the drop surface above advertises Excel and CSV; onAny routes them. */}
@@ -854,7 +853,7 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
           {voice === 'speech' && (
             <button type="button" disabled={rec} onClick={() => setDict((d) => (d === 'ar' ? 'en' : 'ar'))}
               title={tf(lang, 'nr_voice_dict', { l: DICT_NAME[lang === 'ar' ? 'ar' : 'en'][dict] })} aria-label={tf(lang, 'nr_voice_dict', { l: DICT_NAME[lang === 'ar' ? 'ar' : 'en'][dict] })}
-              className="grid h-10 w-9 shrink-0 place-items-center rounded-xl font-mono text-[12px] font-semibold text-primary hover:bg-primary/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+              className="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-[12px] font-semibold text-foreground hover:bg-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
               <span lang={dict}>{dict === 'ar' ? 'ع' : 'EN'}</span>
             </button>
           )}

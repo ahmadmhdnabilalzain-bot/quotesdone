@@ -298,7 +298,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
         "Good morning, ahmad test" at the top of it — the greeting is the Overview's identity, and a
         page that borrows another page's title is a page you cannot tell you have arrived at. The
         module panes each carry their own h1; these two now do too. */}
-    <section className="mb-5 overflow-hidden rounded-2xl border border-border bg-card/70 p-5 sm:p-6">
+    <section className="mb-5 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-head text-[24px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[28px]">
@@ -373,9 +373,9 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
     {/* Each alert opens what it is about (onAlert): "2 quotes to review on HVAC" was a box you could
         read and not act on, and the request it named was somewhere further down the page. */}
     {ov && !!(ov.alerts || []).length && <div className="mb-5 flex flex-col gap-2">{ov.alerts.map((a, i) => (
-      <button key={i} type="button" onClick={() => onAlert(a)} className="flex w-full items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 text-start transition-colors hover:border-primary/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+      <button key={i} type="button" onClick={() => onAlert(a)} className="flex w-full items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 text-start transition-colors hover:border-foreground/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <span className={cn('mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg',
-          a.severity === 'high' ? 'bg-danger/15 text-danger' : a.severity === 'medium' ? 'bg-warn/15 text-warn-fg' : 'bg-primary/15 text-primary')}>
+          a.severity === 'high' ? 'bg-danger/12 text-danger-fg' : a.severity === 'medium' ? 'bg-warn/12 text-warn-fg' : 'bg-info/12 text-info-fg')}>
           <BellRing className="h-3.5 w-3.5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1"><b className="block text-[13.5px] text-foreground">{a.title}</b>
@@ -435,7 +435,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
             return (<Card key={p.project_id} role="button" tabIndex={0} aria-label={p.name}
               onClick={() => openProject(p.project_id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(p.project_id); } }}
-              className="cursor-pointer p-3.5 transition-colors duration-200 hover:border-primary/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+              className="cursor-pointer p-3.5 transition-colors duration-200 hover:border-foreground/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
               <div className="flex justify-between items-center gap-2"><b className="text-[13.5px] text-foreground">{p.name}</b><span className={S.sub}>{projectStatusLabel(lang, p.status)}</span></div>
               <div className={cn(S.sub, 'mt-1')}>{tf(lang, 'rfqs_open_line', { open: openN, total: totalN })}{' · '}{tf(lang, 'suppliers_engaged_line', { n: Number(p.supplier_count) || 0 })}</div>
               <div className={cn(S.sub, 'mt-0.5')}>{budget == null ? t(lang, 'no_budget_set') : (t(lang, 'budget_label') + ': ' + aed(budget))}</div>
@@ -455,7 +455,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
     <div className="mb-2 mt-[22px] flex items-center justify-between gap-3">
       <h2 className="font-head text-[16px] font-bold tracking-tight text-foreground">{t(lang, 'your_requests')}</h2>
       {!onlyRequests && inqs.length > 3 ? (
-        <button type="button" onClick={() => setView('requests')} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary">
+        <button type="button" onClick={() => setView('requests')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-foreground underline-offset-4 hover:underline">
           {t(lang, 'view_all')}<ArrowRight className={cn('h-3.5 w-3.5', rtl && 'rotate-180')} aria-hidden />
         </button>) : null}
     </div>
@@ -470,7 +470,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
           .map(([k, n]) => (
             <button key={k} type="button" onClick={() => setBallFilter(k)} aria-pressed={ballFilter === k}
               className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                ballFilter === k ? 'border-primary/45 bg-primary/12 text-primary' : 'border-border bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-foreground')}>
+                ballFilter === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground')}>
               {t(lang, 'ball_' + k)}
               <span className="tabular-nums opacity-70">{n}</span>
             </button>
@@ -487,8 +487,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
     ) : !inqs.length ? (
       <Card className="mt-3 p-6 sm:p-8">
         <div className="mx-auto max-w-[54ch] text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/12 text-primary"><Sparkles className="h-5 w-5" aria-hidden /></span>
-          <h3 className="mt-3 font-head text-[17px] font-bold text-foreground">{t(lang, 'empty_title')}</h3>
+          <h3 className=" font-head text-[17px] font-bold text-foreground">{t(lang, 'empty_title')}</h3>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">{t(lang, 'empty_body')}</p>
           <Button className="mt-4 gap-1.5" onClick={() => setShowNew(true)}><Plus className="h-4 w-4" aria-hidden />{t(lang, 'post_first')}</Button>
         </div>
@@ -576,11 +575,11 @@ function WhatHappensNext({ lang, terms }) {
   const steps = ['next_1', 'next_2', 'next_3', 'next_4'];
   return (
     <div className="mx-auto mt-6 max-w-[62ch] border-t border-border pt-5 text-start">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t(lang, 'next_h')}</div>
+      <div className="text-[13px] font-semibold text-foreground">{t(lang, 'next_h')}</div>
       <ol className="mt-2.5 space-y-2.5">
         {steps.map((k, n) => (
           <li key={k} className="flex gap-3">
-            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/12 text-[11px] font-bold text-primary tabular-nums">{n + 1}</span>
+            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-bold text-foreground tabular-nums">{n + 1}</span>
             <span className="min-w-0 text-[13px] leading-relaxed text-muted-foreground">{t(lang, k)}{k === 'next_4' && refund ? ' ' + refund : ''}</span>
           </li>
         ))}
@@ -627,19 +626,19 @@ function QuickActions({ lang, onNew, onUpload, onCompare, comparable }) {
   ];
   return (
     <section className="mb-5" aria-label={t(lang, 'quick_actions')}>
-      <h2 className="mb-2 font-head text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground/70">{t(lang, 'quick_actions')}</h2>
+      <h2 className="mb-2 font-head text-[15px] font-bold text-foreground">{t(lang, 'quick_actions')}</h2>
       {/* One column below 420px: at 375 a two-up grid truncated every label to "New req…". */}
       <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
         {rows.map(({ icon: Icon, label, run, off, why }) => (
           <button key={label} type="button" onClick={run} disabled={!!off} title={off ? t(lang, why) : undefined}
-            className={cn('group flex items-center gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-start transition-[border-color,transform] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-              off ? 'cursor-not-allowed opacity-55' : 'hover:border-primary/40 motion-safe:hover:-translate-y-0.5')}>
-            <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', off ? 'bg-secondary/60 text-muted-foreground' : 'bg-primary/12 text-primary')}><Icon className="h-4 w-4" aria-hidden /></span>
+            className={cn('group flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-start transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+              off ? 'cursor-not-allowed opacity-55' : 'hover:border-foreground/30 hover:bg-secondary/40')}>
+            <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary', off ? 'text-muted-foreground' : 'text-foreground')}><Icon className="h-4 w-4" aria-hidden /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold text-foreground">{t(lang, label)}</span>
               {off ? <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{t(lang, why)}</span> : null}
             </span>
-            {!off ? <ArrowRight className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5', rtl && 'rotate-180 group-hover:-translate-x-0.5')} aria-hidden /> : null}
+            {!off ? <ArrowRight className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground', rtl && 'rotate-180')} aria-hidden /> : null}
           </button>
         ))}
       </div>
@@ -663,7 +662,7 @@ function ReceiptNote({ receipt, inqs, lang, onClose }) {
   return (<M.div role="status" initial={reduce ? false : { opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0 : 0.35, ease: [0.2, 0.8, 0.2, 1] }}
     className="qd-panel mb-5 flex items-start gap-3 p-4">
     <M.span initial={reduce ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 18, delay: reduce ? 0 : 0.12 }}
-      className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full', paid ? 'bg-primary/20 text-primary' : 'bg-secondary text-muted-foreground')}>
+      className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full', paid ? 'bg-ok/12 text-ok-fg' : 'bg-secondary text-muted-foreground')}>
       {paid ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />}
     </M.span>
     <div className="min-w-0 flex-1">

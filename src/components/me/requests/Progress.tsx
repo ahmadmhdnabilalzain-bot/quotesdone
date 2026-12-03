@@ -33,7 +33,7 @@ function RequestTracker({ inq, quotes, lang }) {
           <li key={st.key} aria-current={st.current ? 'step' : undefined} className="flex min-w-0 items-start gap-2 sm:flex-1 sm:flex-col sm:gap-1">
             <div className="flex items-center sm:w-full">
               <span aria-hidden className={cn('h-2.5 w-2.5 shrink-0 rounded-full border transition-colors duration-500',
-                st.done ? 'border-primary bg-primary' : st.current ? (tr.held && st.key === 'specs' ? 'border-warn bg-warn/30' : 'border-primary bg-primary/25 shadow-glow-teal motion-safe:animate-pulse') : 'border-border bg-card')} />
+                st.done ? 'border-primary bg-primary' : st.current ? (tr.held && st.key === 'specs' ? 'border-warn bg-warn/30' : 'border-primary bg-card') : 'border-border bg-card')} />
               {i < tr.stages.length - 1 ? <span aria-hidden className={cn('hidden h-px flex-1 sm:block', st.done ? 'bg-primary' : 'bg-border')} /> : null}
             </div>
             <div className="min-w-0 pe-1">
@@ -83,7 +83,7 @@ function QuoteSpread({ quotes, lang }) {
           </div>
           {/* One band. Not one bar per quote. */}
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-secondary/70">
-            <div className="h-full w-1/2 rounded-full bg-linear-to-r from-primary/35 via-primary/70 to-primary/35 motion-safe:transition-[width] motion-safe:duration-700" style={{ marginInlineStart: '25%' }} />
+            <div className="h-full w-1/2 rounded-full bg-primary/60 motion-safe:transition-[width] motion-safe:duration-700" style={{ marginInlineStart: '25%' }} />
           </div>
         </>
       ) : (

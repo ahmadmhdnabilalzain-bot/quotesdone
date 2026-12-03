@@ -13,11 +13,11 @@ import { call } from '../api';
 import { aed } from '../format';
 import { S } from '../styles';
 
-// The revealed name arrives sealed and the bar slides off in gold — once, on the reveal itself.
+// The revealed name arrives sealed and the bar slides off — once, on the reveal itself.
 function OpenSeal({ play, children }) {
   const [open, setOpen] = useState(!play);
   useEffect(() => { if (open) return; const id = setTimeout(() => setOpen(true), 80); return () => clearTimeout(id); }, []);
-  return <Seal open={open} className="qd-revealed text-accent! max-w-full">{children}</Seal>;
+  return <Seal open={open} className="qd-revealed max-w-full text-foreground">{children}</Seal>;
 }
 
 // WHAT DECIDED IT (16 Nov 2026, SUPPLIER hole 9): one optional question at the reveal. His words reach no supplier as written: the sales
@@ -117,16 +117,16 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
   const hire = async () => { if (!(await ask(t(lang, 'c_hire_confirm'), { title: t(lang, 'c_hire'), confirm: t(lang, 'c_hire') }))) return; await act.run('hire', async () => { const j = await call('customer_api', { action: 'complete_inquiry', quote_id: q.id }, token).catch(() => null); if (j && j.ok) { setDone(t(lang, 'c_hired')); if (onChange) onChange(); } else setDone(errText(j, lang, 'c_update_fail')); }); };
   const date = (d) => new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-AE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   return (<div className="mt-2.5 flex flex-col gap-2.5">{dialog}
-    <div className="rounded-card border border-accent/35 bg-accent/6 p-3.5">
-      <div className="flex flex-wrap items-center gap-2"><Badge variant="revealed" dot className="text-accent! font-mono uppercase tracking-caps">{t(lang, 'q_unlocked')}</Badge><div className="min-w-0 font-head text-[16px] font-semibold tracking-snug"><OpenSeal play={play}>{s.company_name || t(lang, 'c_supplier')}</OpenSeal></div></div>
+    <div className="rounded-card border border-ok/35 bg-card p-3.5">
+      <div className="flex flex-wrap items-center gap-2"><Badge variant="ok" dot className="font-semibold">{t(lang, 'q_unlocked')}</Badge><div className="min-w-0 font-head text-[16px] font-semibold tracking-snug"><OpenSeal play={play}>{s.company_name || t(lang, 'c_supplier')}</OpenSeal></div></div>
       {q && q.revealed_at ? <div className={cn(S.sub, 'mt-0.5')}>{tf(lang, 'c_revealed_on', { d: date(q.revealed_at) })}</div> : null}
-      {won ? <div className="mt-0.5 text-[12px] font-bold text-primary">🏆 {t(lang, 'c_hired_badge')}</div> : null}
+      {won ? <div className="mt-0.5 text-[12.5px] font-semibold text-ok-fg">{t(lang, 'c_hired_badge')}</div> : null}
       <div className={cn(S.sub, 'mt-0.5')}>{tf(lang, 'c_paid', { fee: aed(q.total_charged ?? q.reveal_fee) })}</div>
-      <div className="mt-1.5 flex flex-wrap gap-3.5">
-        {s.phone && <a href={'tel:' + s.phone} className="font-semibold text-primary">📞 <bdi dir="ltr">{s.phone}</bdi></a>}
-        {s.whatsapp && <a href={'https://wa.me/' + String(s.whatsapp).replace(/[^0-9]/g, '')} target="_blank" rel="noopener" className="font-semibold text-primary">WhatsApp</a>}
-        {s.email && <a href={'mailto:' + s.email} className="font-semibold text-primary">✉ <bdi dir="ltr">{s.email}</bdi></a>}
-        {s.website && <a href={/^https?:/.test(s.website) ? s.website : 'https://' + s.website} target="_blank" rel="noopener" className="font-semibold text-primary">{t(lang, 'c_website')}</a>}
+      <div className="mt-1 flex flex-wrap gap-x-4">
+        {s.phone && <a href={'tel:' + s.phone} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"><bdi dir="ltr" className="tabular-nums">{s.phone}</bdi></a>}
+        {s.whatsapp && <a href={'https://wa.me/' + String(s.whatsapp).replace(/[^0-9]/g, '')} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">WhatsApp</a>}
+        {s.email && <a href={'mailto:' + s.email} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"><bdi dir="ltr">{s.email}</bdi></a>}
+        {s.website && <a href={/^https?:/.test(s.website) ? s.website : 'https://' + s.website} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">{t(lang, 'c_website')}</a>}
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-4">
         {/* A11Y (5 Aug 2026): real buttons carrying their value, in a labelled group. */}
@@ -134,7 +134,7 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
             review row, so pressing another star CHANGES the rating rather than adding a second one.
             A rating from an earlier visit is a star value this component does not hold, so those
             stars show empty with "you have rated — press a star to change it" beside them. */}
-        <span role="group" aria-label={t(lang, rated ? 'c_rate_change' : 'c_rate_group')} aria-busy={(act.busy && act.key === 'rate') || undefined} className="text-lg tracking-widest text-muted-foreground/50">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={act.pending} onClick={() => rate(n)} aria-label={tf(lang, 'c_rate_n', { n })} className={cn('cursor-pointer border-0 bg-transparent p-0 leading-none disabled:cursor-progress', n <= rating && 'text-amber-400')}>★</button>)}</span>
+        <span role="group" aria-label={t(lang, rated ? 'c_rate_change' : 'c_rate_group')} aria-busy={(act.busy && act.key === 'rate') || undefined} className="text-lg tracking-widest text-muted-foreground/60">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={act.pending} onClick={() => rate(n)} aria-label={tf(lang, 'c_rate_n', { n })} className={cn('cursor-pointer border-0 bg-transparent p-0 leading-none disabled:cursor-progress', n <= rating && 'text-foreground')}>★</button>)}</span>
         {rated ? <span className={S.sub}>{t(lang, rating >= 1 ? 'c_rated' : 'c_rate_change')}</span> : null}
         <BusyNote busy={act.busy && act.key === 'rate'}>{t(lang, 'q_wait')}</BusyNote>
         <BusyButton busy={act} act="hire" variant="link" className="h-auto px-0" busyLabel={t(lang, 'q_wait')} onClick={hire}>{t(lang, 'c_hire')}</BusyButton>
@@ -142,7 +142,7 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
         <button type="button" className="h-auto cursor-pointer border-0 bg-transparent px-0 text-sm font-medium text-primary underline-offset-4 hover:underline" aria-expanded={probOpen} aria-controls={'jp-' + q.id} onClick={() => { setProbOpen(!probOpen); setProbErr(''); }}>{t(lang, 'c_problem')}</button>
       </div>
       {probOpen ? (
-        <div id={'jp-' + q.id} className="mt-2.5 border-t border-accent/25 pt-2.5">
+        <div id={'jp-' + q.id} className="mt-2.5 border-t border-border pt-2.5">
           <label className="block text-[12px] font-semibold text-muted-foreground" htmlFor={'jpt-' + q.id}>{t(lang, 'c_problem_h')}</label>
           <textarea id={'jpt-' + q.id} value={probText} maxLength={4000} rows={3} aria-invalid={probErr ? true : undefined} aria-describedby={probErr ? 'jpe-' + q.id : undefined} onChange={(e) => { setProbText(e.target.value); setProbErr(''); }} placeholder={t(lang, 'c_problem_ph')} className="mt-1.5 w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-[14px]" />
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -156,7 +156,7 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
           `Input` rather than a textarea on purpose: "a few words" is one line, and the kit has no
           textarea — a new control for one field is a control to maintain for one field. */}
       {rated && rating >= 1 && !noteSaved ? (
-        <div className="mt-2.5 border-t border-accent/25 pt-2.5">
+        <div className="mt-2.5 border-t border-border pt-2.5">
           <label className="block text-[12px] font-semibold text-muted-foreground" htmlFor={'rv-' + q.id}>{t(lang, 'c_note_h')}</label>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {/* rate_supplier accepts stars alone; a comment, if given, must be 10+ characters
@@ -170,7 +170,7 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
         </div>
       ) : null}
       {rated ? (
-        <div className="mt-2.5 border-t border-accent/25 pt-2.5">
+        <div className="mt-2.5 border-t border-border pt-2.5">
           <label className="block text-[12px] font-semibold text-muted-foreground" htmlFor={'rp-' + q.id}>{t(lang, 'c_ph_h')}</label>
           {photoUrls.length ? <div className="mt-1.5 flex flex-wrap gap-2">{photoUrls.map((u, i) => <img key={u} src={u} alt={tf(lang, 'c_ph_alt', { n: i + 1 })} width={64} height={64} loading="lazy" className="size-16 rounded-md border border-border object-cover" />)}</div> : null}
           {photoUrls.length < 5 ? <div className="mt-1.5 flex flex-wrap items-center gap-2">

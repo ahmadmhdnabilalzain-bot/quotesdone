@@ -59,10 +59,10 @@ const IMPACT_LABEL: Record<Lang, Record<Cert['impact_level'], string>> = {
 };
 
 const DOT: Record<Cert['document_status'], string> = {
-  valid: 'bg-ok', expiring: 'bg-warn', expired: 'bg-danger', missing: 'bg-white/25',
+  valid: 'bg-ok', expiring: 'bg-warn', expired: 'bg-danger', missing: 'bg-input',
 };
 const IMPACT_STYLE: Record<Cert['impact_level'], string> = {
-  critical: 'text-danger-fg', high: 'text-warn-fg', medium: 'text-white/70', low: 'text-muted-foreground',
+  critical: 'text-danger-fg', high: 'text-warn-fg', medium: 'text-muted-foreground', low: 'text-muted-foreground',
 };
 
 export default function SupplierCertifications({ token, lang = 'en', goTo }:
@@ -89,7 +89,7 @@ export default function SupplierCertifications({ token, lang = 'en', goTo }:
   return (
     <div className="flex flex-col gap-3" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-white">{L.title}</h2>
+        <h2 className="text-[15px] font-semibold text-foreground">{L.title}</h2>
         <p className="text-[11px] text-muted-foreground">
           {/* Counted from the rows on screen, so the fraction always matches the list beneath it. */}
           <span className="tabular-nums">{certs.filter((c) => c.held).length}/{certs.length}</span> {L.held}
@@ -108,7 +108,7 @@ export default function SupplierCertifications({ token, lang = 'en', goTo }:
             <div className="flex min-w-0 items-start gap-2.5">
               <span aria-hidden className={'mt-[7px] h-2 w-2 shrink-0 rounded-full ' + DOT[c.document_status]} />
               <div className="min-w-0">
-                <p className="text-[13px] font-medium text-white">{(ar && c.label_ar) || c.label}</p>
+                <p className="text-[13px] font-medium text-foreground">{(ar && c.label_ar) || c.label}</p>
                 <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {L.status[c.document_status]}
                   {c.expiry && c.days_left != null && (

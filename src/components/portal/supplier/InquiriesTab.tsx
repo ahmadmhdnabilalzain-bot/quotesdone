@@ -131,7 +131,7 @@ function Detail({ token, lang, id, onQuote, renderQuoteForm }: { token: string; 
   const load = useCallback(() => qr.inquiry(token, id).then((j) => { if (!alive.current) return; if (failed(j)) setErr(srvMsg(lang, j, t.err)); else setD(j.inquiry); }), [token, id, lang, t.err]);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, [load]);
   if (err) return <p role="alert" className="px-4 pb-4 text-[13px] text-danger-fg">{err}</p>;
-  if (!d) return <div className="space-y-2 px-4 pb-4" aria-busy="true">{[70, 90, 55].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/6 motion-reduce:animate-none" style={{ width: w + '%' }} />)}</div>;
+  if (!d) return <div className="space-y-2 px-4 pb-4" aria-busy="true">{[70, 90, 55].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-secondary/70 motion-reduce:animate-none" style={{ width: w + '%' }} />)}</div>;
   const canQuote = !d.concluded && !d.revealed;
   const q = d.quotes[0];
   return (

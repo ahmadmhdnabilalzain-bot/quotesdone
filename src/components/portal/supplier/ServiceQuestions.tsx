@@ -19,10 +19,10 @@ import { advance, back, canSend, failedIds, splitPrompt, tapAllowed, togglePick,
 // a chip: a 44 px target that shows it is pressed (scale and colour) and shows it is chosen (tick and teal)
 export const chipCls = (on: boolean) => cn(
   'inline-flex min-h-11 select-none items-center gap-1.5 rounded-full border px-4 py-2 text-left text-[15px] leading-snug transition-[transform,background-color,border-color] duration-100 active:scale-[.96] motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-  on ? 'border-primary bg-primary/15 font-medium text-foreground' : 'border-line2 bg-transparent text-foreground hover:border-teal');
+  on ? 'border-primary bg-primary/15 font-medium text-foreground' : 'border-line2 bg-transparent text-foreground hover:border-foreground/40');
 const segCls = (on: boolean) => cn(
   'min-h-11 min-w-0 flex-1 select-none whitespace-nowrap rounded-md border px-1 text-[13.5px] transition-[transform,background-color,border-color] duration-100 active:scale-[.96] motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-  on ? 'border-primary bg-primary/15 font-semibold text-foreground' : 'border-line2 text-foreground hover:border-teal');
+  on ? 'border-primary bg-primary/15 font-semibold text-foreground' : 'border-line2 text-foreground hover:border-foreground/40');
 const inputCls = 'w-full rounded-md border border-input bg-transparent px-3 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 
@@ -81,7 +81,7 @@ export default function ServiceQuestions({ questions, cards, setCards, send, ret
         <h2 className="font-head text-[19px] font-semibold tracking-snug text-foreground">{F.questions_title}</h2>
         <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground" data-testid="progress">{F.progress(cards.index + 1, cards.ids.length)}</span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
         <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${((cards.index + 1) / cards.ids.length) * 100}%` }} />
       </div>
 

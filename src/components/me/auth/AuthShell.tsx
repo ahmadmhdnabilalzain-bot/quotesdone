@@ -1,6 +1,4 @@
 'use client';
-import { Seal, Kicker } from '@/components/ui/sealed';
-import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../portalText';
 
@@ -20,17 +18,15 @@ function AuthShell({ lang, children }: { lang: string; children: ReactNode }) {
   return (
     <div className="mx-auto grid w-full max-w-[1080px] items-center gap-10 px-4 py-10 sm:px-5 md:min-h-[76vh] md:grid-cols-[1.05fr_minmax(380px,420px)] md:py-16">
       <div className="hidden md:block">
-        <Kicker>{t(lang, 'auth_kicker')}</Kicker>
-        <h2 className="mt-5 font-head text-h2 text-foreground">{t(lang, 'auth_h')}</h2>
+        <p className="text-[13px] font-semibold text-muted-foreground">{t(lang, 'auth_kicker')}</p>
+        <h2 className="mt-3 font-head text-h2 text-foreground">{t(lang, 'auth_h')}</h2>
         <p className="mt-4 max-w-[46ch] text-lead text-muted-foreground">{t(lang, 'auth_sub')}</p>
-        {/* The promise, under the brand's own redaction bar: it seals and unseals on a loop. */}
-        <p className="mt-6 font-head text-[17px] font-semibold tracking-snug text-foreground"><Seal loop className="max-w-full">{t(lang, 'auth_seal')}</Seal></p>
-        <ol className="qd-stagger reveal-stagger mt-8 flex flex-col divide-y divide-border border-y border-border">
+        <p className="mt-6 font-head text-[17px] font-semibold tracking-snug text-foreground">{t(lang, 'auth_seal')}</p>
+        <ol className="mt-8 flex flex-col divide-y divide-border border-y border-border">
           {points.map((k, i) => (
             <li key={k} className="flex items-start gap-4 py-3.5">
-              <span className="tabular mt-0.5 w-6 shrink-0 font-mono text-label text-primary">{String(i + 1).padStart(2, '0')}</span>
+              <span className="mt-0.5 w-6 shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
               <span className="text-copy leading-relaxed text-foreground/90">{t(lang, k)}</span>
-              <Check className="ms-auto mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
             </li>
           ))}
         </ol>

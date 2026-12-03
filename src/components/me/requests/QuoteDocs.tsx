@@ -20,7 +20,7 @@ function QuotePdfLink({ q, token, lang }) {
   };
   const prep = lang === 'ar' ? 'جارٍ التحضير…' : 'Preparing…';
   return (<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-    <button type="button" className="text-primary font-semibold text-[12.5px]" disabled={!!busy} onClick={open(mine)}>{busy === mine ? prep : (mine === 'ar' ? '📄 عرض السعر (PDF)' : '📄 View quote (PDF)')}</button>
+    <button type="button" className="min-h-9 text-foreground font-semibold text-[13px] underline-offset-4 hover:underline" disabled={!!busy} onClick={open(mine)}>{busy === mine ? prep : (mine === 'ar' ? 'عرض السعر (PDF)' : 'View quote (PDF)')}</button>
     <button type="button" lang={other} className="text-muted-foreground underline underline-offset-2 text-[11.5px]" disabled={!!busy} onClick={open(other)}>{busy === other ? prep : (other === 'ar' ? 'النسخة العربية' : 'English version')}</button>
     {msg ? <span className={cn(S.sub, 'text-danger')}>{msg}</span> : null}
   </span>);
@@ -37,7 +37,7 @@ function InvoicePdfLink({ q, token, lang }) {
     const ok = await openDocument(lang, async () => { j = await call('reveal_invoice', { quote_id: q.id, doc, lang: docLang }, token); return j && j.ok && j.url ? j.url : null; });
     setBusy(''); if (!ok) setMsg(errText(j, lang, 'q_inv_fail'));
   };
-  const btn = (doc, key) => (<button type="button" className="text-primary font-semibold text-[12.5px]" disabled={!!busy} onClick={open(doc, mine)}>{busy === doc + mine ? t(lang, 'q_pdf_busy') : '🧾 ' + t(lang, key)}</button>);
+  const btn = (doc, key) => (<button type="button" className="min-h-9 text-foreground font-semibold text-[13px] underline-offset-4 hover:underline" disabled={!!busy} onClick={open(doc, mine)}>{busy === doc + mine ? t(lang, 'q_pdf_busy') : t(lang, key)}</button>);
   return (<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
     {btn('invoice', 'q_inv_pdf')}{btn('receipt', 'q_rcpt_pdf')}
     <button type="button" lang={other} className="text-muted-foreground underline underline-offset-2 text-[11.5px]" disabled={!!busy} onClick={open('invoice', other)}>{busy === 'invoice' + other ? t(lang, 'q_pdf_busy') : (other === 'ar' ? 'الفاتورة بالعربية' : 'Invoice in English')}</button>

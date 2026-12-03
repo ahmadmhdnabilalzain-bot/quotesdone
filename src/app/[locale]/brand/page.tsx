@@ -45,8 +45,7 @@ function Section({ n, title, kicker, children, id }: { n: string; title: string;
       <div className="container-x">
         <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <div className="font-mono text-label text-teal-light">{n}</div>
-            <h2 className="mt-3 font-head text-display-sm text-white">{title}</h2>
+            <h2 className="font-head text-display-sm text-paper">{title}</h2>
             <div className="mt-3 font-mono text-label uppercase tracking-caps text-faint">{kicker}</div>
           </div>
           <div className="min-w-0">{children}</div>
@@ -93,12 +92,11 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
       <SiteHeader />
       <main id="main">
         {/* ── COVER ─────────────────────────────────────────────────────── */}
-        <section className="qd-keylight relative overflow-hidden">
-          <div className="grid-tech" aria-hidden />
+        <section className="relative overflow-hidden">
           <div className="container-x relative grid min-h-[86vh] items-center gap-12 py-24 lg:grid-cols-[1.1fr_1fr]">
             <div>
               <Kicker>QuotesDone · {t.cover}</Kicker>
-              <h1 className="mt-8 font-head text-display-xl text-white">
+              <h1 className="mt-8 font-head text-display-xl text-paper">
                 {/* bdi: the Latin brand word keeps its own order inside the Arabic page (it read ".Sealed") */}
                 <Seal loop><bdi>Sealed.</bdi></Seal>
               </h1>
@@ -128,7 +126,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                       <div key={s.token} className="qd-panel overflow-hidden">
                         <div className="h-24 border-b border-line" style={{ background: s.hex }} />
                         <div className="flex flex-col gap-1 p-4">
-                          <span className="text-small font-medium text-white">{s.name}</span>
+                          <span className="text-small font-medium text-paper">{s.name}</span>
                           <span className="font-mono text-label text-muted" dir="ltr">{s.hex} · {s.token}</span>
                           <span className="text-label text-faint">{s.role}</span>
                           <span className="font-mono text-label text-faint" dir="ltr">{onNavy.toFixed(2)}:1 on navy</span>
@@ -157,8 +155,8 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               <div className="mt-8 flex flex-col divide-y divide-(--line)">
                 {EN_SCALE.map(([name, cls, spec]) => (
                   <div key={name} className="grid gap-2 py-5 md:grid-cols-[140px_1fr] md:items-baseline">
-                    <div className="flex flex-col"><span className="text-small text-white">{name}</span><Spec k="" v={spec} /></div>
-                    <div className={`${cls} ${cls === 'text-label' ? 'font-mono uppercase tracking-caps text-teal-light' : 'font-head text-white'} min-w-0 text-balance`}>
+                    <div className="flex flex-col"><span className="text-small text-paper">{name}</span><Spec k="" v={spec} /></div>
+                    <div className={`${cls} ${cls === 'text-label' ? 'font-mono uppercase tracking-caps text-teal-light' : 'font-head text-paper'} min-w-0 text-balance`}>
                       {cls === 'text-label' ? 'Quote Q-0412 · Levelled' : cls.startsWith('text-display') || cls === 'text-h2' ? 'Only the best one opened.' : 'Describe the job once. Licence-verified suppliers quote blind.'}
                     </div>
                   </div>
@@ -170,8 +168,8 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               <div className="mt-8 flex flex-col divide-y divide-(--line)">
                 {AR_SCALE.map(([name, cls, spec]) => (
                   <div key={name} className="grid gap-2 py-5 md:grid-cols-[140px_1fr] md:items-baseline">
-                    <div className="flex flex-col"><span className="text-small text-white">{name}</span><span dir="ltr" className="text-end"><Spec k="" v={spec} /></span></div>
-                    <div className={`${cls} min-w-0 text-balance font-head text-white`}>
+                    <div className="flex flex-col"><span className="text-small text-paper">{name}</span><span dir="ltr" className="text-end"><Spec k="" v={spec} /></span></div>
+                    <div className={`${cls} min-w-0 text-balance font-head text-paper`}>
                       {cls.startsWith('text-display') || cls === 'text-h2' ? 'كل عرض مختوم.' : 'صِف عملك مرة واحدة، ويقدّم الموردون المرخّصون عروضهم دون أن يعرفوا هويتك.'}
                     </div>
                   </div>
@@ -186,7 +184,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               </div>
               <div className="qd-panel p-6">
                 <Kicker>Tracking scale</Kicker>
-                <div className="mt-5 flex flex-col gap-2 text-copy text-white">
+                <div className="mt-5 flex flex-col gap-2 text-copy text-paper">
                   {TRACK.map(([k, cls]) => <span key={k} className={cls}>tracking-{k} · Sealed</span>)}
                 </div>
               </div>

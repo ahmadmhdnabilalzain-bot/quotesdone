@@ -89,7 +89,7 @@ export function LegalDoc({ slug, locale, lead }: { slug: string; locale: string;
                         <a href={o.href} aria-current={o.on ? 'page' : undefined}
                           className={o.on
                             ? 'block rounded-chip bg-teal/10 px-2 py-1.5 text-small font-medium text-teal-light!'
-                            : 'block rounded-chip px-2 py-1.5 text-small text-muted! transition-colors hover:bg-teal-light/5 hover:text-white!'}>
+                            : 'block rounded-chip px-2 py-1.5 text-small text-muted! transition-colors hover:bg-teal-light/5 hover:text-paper!'}>
                           {o.label}
                         </a>
                       </li>

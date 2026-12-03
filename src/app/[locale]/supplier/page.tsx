@@ -67,7 +67,7 @@ export default async function SupplierLanding(props: { params: Promise<{ locale:
             {econ[0] ? (
               <SealedCard size="lg" className="flex flex-col gap-3 self-start p-7 pt-14 md:p-9 md:pt-16">
                 <Stamp n={1} />
-                <h3 className="mt-3 text-balance font-head text-h3 text-white">{econ[0].k}</h3>
+                <h3 className="mt-3 text-balance font-head text-h3 text-paper">{econ[0].k}</h3>
                 <p className="text-copy text-muted">{econ[0].v}</p>
               </SealedCard>
             ) : null}
@@ -75,13 +75,13 @@ export default async function SupplierLanding(props: { params: Promise<{ locale:
           </div>
         </section>
 
-        <section className="border-y border-line bg-navy-deep/40">
+        <section className="border-y border-line">
           <div className="container-x grid gap-14 py-beat-s md:py-beat lg:grid-cols-[1fr_1fr] lg:items-center">
             <div>
               <SectionHead kicker={x.stepsKicker} title={t('stepsTitle')} />
-              <Stepper className="mt-12" steps={steps.map((s, i) => ({ title: s.title, body: s.body, meta: String(i + 1).padStart(2, '0'), state: i === 0 ? 'current' : 'next' }))} />
+              <Stepper className="mt-12" steps={steps.map((s, i) => ({ title: s.title, body: s.body, state: i === 0 ? 'current' : 'next' }))} />
             </div>
-            <figure className="qd-frame qd-grain relative overflow-hidden">
+            <figure className="qd-frame relative overflow-hidden">
               <div className="qd-frame-bar"><i /><i /><i /><span className="ms-2 font-mono text-label text-muted">{x.coverage}</span></div>
               <div className="relative aspect-16/11 w-full empty:hidden"><EmiratesMap locale={lang} /></div>
               <figcaption className="border-t border-line px-5 py-3.5 text-small text-muted">{x.coverageNote}</figcaption>
@@ -93,7 +93,7 @@ export default async function SupplierLanding(props: { params: Promise<{ locale:
           <div className="qd-env qd-env-lg grid gap-8 p-7 pt-12 md:grid-cols-[220px_1fr] md:p-10 md:pt-14">
             <div>
               <Kicker>{x.ruleKicker}</Kicker>
-              <h2 className="mt-4 font-head text-h3 text-white">{t('ruleTitle')}</h2>
+              <h2 className="mt-4 font-head text-h3 text-paper">{t('ruleTitle')}</h2>
             </div>
             <div>
               <p className="max-w-[70ch] text-copy text-paper/90">{t('ruleBody')}</p>

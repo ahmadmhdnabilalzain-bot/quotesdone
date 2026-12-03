@@ -31,7 +31,7 @@ export function BlogIndex({ locale }: { locale: string }) {
       <main id="main" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         <PageHero
           kicker={<nav aria-label={T.crumb} className="inline-flex items-center gap-2">
-            <Link href="/" className="transition-colors hover:text-white">{T.home}</Link>
+            <Link href="/" className="transition-colors hover:text-paper">{T.home}</Link>
             <span aria-hidden className="text-faint">/</span>
             <span>{T.blog}</span>
           </nav>}
@@ -47,16 +47,15 @@ export function BlogIndex({ locale }: { locale: string }) {
               <li key={p.slug} className={lead ? 'sm:col-span-2' : undefined}>
                 <Link
                   href={`/blog/${p.slug}/`}
-                  className={`qd-env qd-env-hover qd-lit group flex h-full flex-col p-6 pt-8 md:p-7 md:pt-9 ${lead ? 'qd-env-lg md:min-h-[300px]' : ''}`}
+                  className={`qd-env qd-env-hover group flex h-full flex-col p-6 pt-8 md:p-7 md:pt-9 ${lead ? 'qd-env-lg md:min-h-[300px]' : ''}`}
                 >
                   <span className="flex items-center justify-between gap-3">
-                    {t.category ? <span className="font-mono text-label uppercase tracking-caps text-teal-light">{t.category}</span> : <span />}
-                    <span className="tabular font-mono text-label text-faint">{String(i + 1).padStart(2, '0')}</span>
+                    {t.category ? <span className="font-mono text-label uppercase tracking-caps text-muted">{t.category}</span> : <span />}
                   </span>
                   {/* oxlint-disable-next-line jsx-a11y/heading-has-content -- false positive: content arrives through the spread (children or dangerouslySetInnerHTML) */}
                   <h2
                     lang={t.lang} dir={rtl ? 'rtl' : 'ltr'}
-                    className={`mt-5 text-balance font-head font-semibold tracking-snug text-white ${lead ? 'text-h2' : 'text-[19px] leading-snug'}`}
+                    className={`mt-5 text-balance font-head font-semibold tracking-snug text-paper ${lead ? 'text-h2' : 'text-[19px] leading-snug'}`}
                     {...(rtl ? { dangerouslySetInnerHTML: { __html: bidiText(t.title) } } : { children: t.title })}
                   />
                   {t.excerpt && (
@@ -66,7 +65,7 @@ export function BlogIndex({ locale }: { locale: string }) {
                       {...(rtl ? { dangerouslySetInnerHTML: { __html: bidiText(t.excerpt) } } : { children: t.excerpt })}
                     />
                   )}
-                  <span className="mt-6 border-t border-line pt-4 text-small font-semibold text-teal-light transition-colors group-hover:text-white">{T.read}</span>
+                  <span className="mt-6 border-t border-line pt-4 text-small font-semibold text-teal-light transition-colors group-hover:text-paper">{T.read}</span>
                 </Link>
               </li>
             );

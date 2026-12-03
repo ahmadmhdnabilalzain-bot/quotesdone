@@ -127,7 +127,7 @@ export default function SupplierCatalogUpload({ token, lang = 'en', onDone }:
 
   return (
     <section className="qd-panel p-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <h3 className="text-[13.5px] font-semibold text-white">{t(lang, 'title')}</h3>
+      <h3 className="text-[13.5px] font-semibold text-foreground">{t(lang, 'title')}</h3>
       <p className="mt-1 text-[12px] leading-[1.7] text-muted-foreground">{t(lang, 'lead')}</p>
       <p className="mt-1 text-[11px] leading-[1.7] text-muted-foreground/70">{t(lang, 'formats')}</p>
 
@@ -142,7 +142,7 @@ export default function SupplierCatalogUpload({ token, lang = 'en', onDone }:
       {res && (
         <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mt-3 text-[12.5px] leading-[1.7]">
           {status === 'extracted' && (
-            <p className="text-white">
+            <p className="text-foreground">
               <b className="tabular-nums">{res.products_created}</b> {t(lang, 'created')}
               {typeof res.products_found === 'number' && res.products_found !== res.products_created && (
                 <span className="text-muted-foreground"> · {res.products_found} {t(lang, 'found')}</span>

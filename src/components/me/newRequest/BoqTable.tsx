@@ -18,7 +18,7 @@ export function BoqTable({ boq, lang }: { boq: any; lang: string }) {
       </div>
       <div className="mt-2 max-h-[240px] overflow-auto rounded-lg border border-border">
         <table className="w-full text-[12px]">
-          <thead className="sticky top-0 bg-secondary font-mono text-label uppercase tracking-caps text-muted-foreground"><tr>
+          <thead className="sticky top-0 bg-secondary text-[12.5px] font-semibold text-muted-foreground"><tr>
             <th scope="col" className="px-2.5 py-1.5 text-start font-semibold">{t(lang, 'nr_boq_item')}</th>
             <th scope="col" className="px-2.5 py-1.5 text-end font-semibold">{t(lang, 'nr_boq_qty')}</th>
             <th scope="col" className="px-2.5 py-1.5 text-start font-semibold">{t(lang, 'nr_boq_unit')}</th>
@@ -27,7 +27,7 @@ export function BoqTable({ boq, lang }: { boq: any; lang: string }) {
           <tbody>{rows.map((r: any, i: number) => (
             <tr key={i} className="border-t border-border/60">
               <td className="px-2.5 py-1.5 text-foreground">{r.description || r.item || r.name || '—'}</td>
-              <td className="tabular px-2.5 py-1.5 text-end font-mono text-foreground">{r.qty ?? r.quantity ?? '—'}</td>
+              <td className="px-2.5 py-1.5 text-end tabular-nums text-foreground">{r.qty ?? r.quantity ?? '—'}</td>
               <td className="px-2.5 py-1.5 text-muted-foreground">{r.unit || '—'}</td>
               <td className="px-2.5 py-1.5 text-end tabular-nums text-muted-foreground">{conf(r.confidence)}</td>
             </tr>

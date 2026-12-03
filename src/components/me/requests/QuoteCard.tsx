@@ -30,7 +30,7 @@ import { QuotePdfLink, InvoicePdfLink } from './QuoteDocs';
 // The three lines the invoice prints, shown before the customer pays.
 function FeeBreakdown({ r, price, lang }) {
   if (!r || r.total_charged == null) return null;
-  const row = (k, v, strong = false) => (<div className={cn('flex justify-between gap-4', strong && 'font-semibold text-foreground border-t border-border pt-1')}><span>{k}</span><span className="tabular font-mono">{v}</span></div>);
+  const row = (k, v, strong = false) => (<div className={cn('flex justify-between gap-4', strong && 'font-semibold text-foreground border-t border-border pt-1')}><span>{k}</span><span className="tabular-nums">{v}</span></div>);
   return (<div className="mb-3 rounded-md border border-border bg-secondary/20 p-3 text-[12.5px] text-muted-foreground">
     {row(tf(lang, 'q_bd_fee', { price }), aed(r.reveal_fee))}
     {row(t(lang, 'q_bd_proc'), aed(0))}
@@ -127,12 +127,12 @@ function QuoteCard({ q, token, concluded, onChange, vscore, best, lang, hired, t
   // sitting on 'settling' until the customer reloaded — the copy promises it opens by itself.
   useEffect(() => { if (q.revealed && state !== 'revealed') setState('revealed'); }, [q.revealed]);
   const revealed = state === 'revealed';
-  return (<div ref={hlRef} id={'quote-' + q.id} className={cn('scroll-mt-24 rounded-card border p-3.5 transition-colors duration-500 sm:p-4', lit && 'ring-2 ring-primary ring-offset-2 ring-offset-background', revealed ? 'border-accent/40 bg-accent/4' : best ? 'border-primary/35 bg-primary/3' : 'border-border bg-secondary/15')}>{dialog}
+  return (<div ref={hlRef} id={'quote-' + q.id} className={cn('scroll-mt-24 rounded-card border p-3.5 transition-colors duration-500 sm:p-4', lit && 'ring-2 ring-primary ring-offset-2 ring-offset-background', revealed ? 'border-ok/35 bg-card' : best ? 'border-foreground/35 bg-card' : 'border-border bg-card')}>{dialog}
     <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0"><b className="font-head font-semibold tracking-snug">{supLabel(q.label, lang)}</b>{!revealed ? <span aria-hidden className="ms-2 inline-block align-middle leading-none"><Seal className="text-[11px]">{'••••••••••'}</Seal></span> : null}{best ? <span className="ms-1.5 rounded-chip border border-primary/30 bg-primary/12 px-1.5 py-0.5 align-middle font-mono text-[10px] font-semibold text-primary">{t(lang, 'q_best')}</span> : null}{q.verified ? <span className="text-[11px] font-bold text-primary"> ✓ {t(lang, 'q_verified')}</span> : null}{q.rating != null ? <span className="text-[12px] font-semibold text-accent"> ★ {q.rating}{q.rating_count != null ? ' (' + q.rating_count + ')' : ''}</span> : <span className="text-[11px] text-muted-foreground" title={t(lang, 'q_unrated_tip')}> {t(lang, 'q_unrated')}</span>}</div>
-      <div className="shrink-0 text-end"><div className="tabular font-mono text-[18px] font-semibold text-foreground">{aed(q.price)}</div>{vscore != null ? <div className="tabular font-mono text-[10.5px] text-muted-foreground" title={t(lang, 'q_value_tip')}>{t(lang, 'q_value')} {vscore}/100</div> : null}</div>
+      <div className="min-w-0"><b className="font-head font-semibold tracking-snug">{supLabel(q.label, lang)}</b>{!revealed ? <span aria-hidden className="ms-2 inline-block align-middle leading-none"><Seal className="text-[11px]">{'••••••••••'}</Seal></span> : null}{best ? <span className="ms-1.5 rounded-chip border border-foreground/30 bg-secondary px-1.5 py-0.5 align-middle text-[11px] font-semibold text-foreground">{t(lang, 'q_best')}</span> : null}{q.verified ? <span className="ms-1.5 text-[12px] font-semibold text-ok-fg">{t(lang, 'q_verified')}</span> : null}{q.rating != null ? <span className="ms-1.5 text-[12px] font-semibold tabular-nums text-foreground">★ {q.rating}{q.rating_count != null ? ' (' + q.rating_count + ')' : ''}</span> : <span className="ms-1.5 text-[12px] text-muted-foreground" title={t(lang, 'q_unrated_tip')}>{t(lang, 'q_unrated')}</span>}</div>
+      <div className="shrink-0 text-end"><div className="text-[18px] font-semibold tabular-nums text-foreground">{aed(q.price)}</div>{vscore != null ? <div className="text-[12px] tabular-nums text-muted-foreground" title={t(lang, 'q_value_tip')}>{t(lang, 'q_value')} {vscore}/100</div> : null}</div>
     </div>
-    <div className="mt-0.5 text-[11.5px] text-muted-foreground">{[q.lead_time ? t(lang, 'q_lead') + ': ' + q.lead_time : '', q.warranty ? t(lang, 'q_warranty') + ': ' + durationLabel(q.warranty, lang) : '', q.payment_terms ? t(lang, 'q_terms') + ': ' + q.payment_terms : '', q.win_rate != null ? t(lang, 'q_win') + ' ' + Math.round(q.win_rate) + '%' : ''].filter(Boolean).join(' · ')}</div>
+    <div className="mt-0.5 text-[12.5px] text-muted-foreground">{[q.lead_time ? t(lang, 'q_lead') + ': ' + q.lead_time : '', q.warranty ? t(lang, 'q_warranty') + ': ' + durationLabel(q.warranty, lang) : '', q.payment_terms ? t(lang, 'q_terms') + ': ' + q.payment_terms : '', q.win_rate != null ? t(lang, 'q_win') + ' ' + Math.round(q.win_rate) + '%' : ''].filter(Boolean).join(' · ')}</div>
     {/* W9: anonymous facts about the supplier, served per quote; each badge hides when its value is absent. */}
     {/* Rulings 1207/1208: the supplier's price exactly as stated ("AED 2,000, after discount AED 1,700") and its VAT as
         stated, served by my_inquiries from _shared/stated_price.ts; QuotesDone is not responsible for those details. */}
@@ -171,7 +171,7 @@ function QuoteCard({ q, token, concluded, onChange, vscore, best, lang, hired, t
       : (<div className="mt-3 flex flex-col items-stretch gap-2.5 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Stacked below sm: beside the button the fee sentence was squeezed to 1-2 words a line at 375px. */}
           <div className={cn(S.sub, 'min-w-0 sm:flex-1')}>{w && c ? tf(lang, 'q_fee_line', { fee: aed(q.reveal_fee), w, c }) : aed(q.reveal_fee)}{q.fee_basis ? <div className="mt-0.5">{lang === 'ar' ? q.fee_basis_ar : q.fee_basis}</div> : null}</div>
-          {/* Gold: the one action in the product that unseals an identity. */}
+          {/* The one action in the product that unseals an identity. */}
           <Button variant="reveal" aria-busy={revealSpin || undefined} disabled={busy || concluded} onClick={reveal}>{revealSpin ? <Spinner /> : <Lock aria-hidden />}{busy ? t(lang, leaving ? 'q_redirecting' : 'q_wait') : t(lang, 'q_reveal')}</Button>
         </div>)}
     {settling ? (<div className="mt-3 rounded-card border border-primary/30 bg-primary/5 p-3.5">

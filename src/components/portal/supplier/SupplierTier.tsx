@@ -69,7 +69,7 @@ const TIER_LABEL: Record<string, { en: string; ar: string }> = {
 const tierName = (lang: Lang, code: string): string =>
   (TIER_LABEL[code] ? TIER_LABEL[code][lang === 'ar' ? 'ar' : 'en'] : code);
 const STYLE: Record<string, string> = {
-  bronze: 'text-amber-600', silver: 'text-slate-300', gold: 'text-yellow-400', platinum: 'text-cyan-200',
+  bronze: 'text-foreground', silver: 'text-foreground', gold: 'text-foreground', platinum: 'text-foreground',
 };
 
 export default function SupplierTier({ token, lang = 'en' }: { token?: string | null; lang?: Lang }) {
@@ -97,13 +97,13 @@ export default function SupplierTier({ token, lang = 'en' }: { token?: string | 
 
   return (
     <div className="flex flex-col gap-3" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <h2 className="text-[15px] font-semibold text-white">{t(lang, 'title')}</h2>
+      <h2 className="text-[15px] font-semibold text-foreground">{t(lang, 'title')}</h2>
 
       <section className="qd-panel p-4">
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t(lang, 'yourTier')}</div>
         <motion.div
           initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
-          className={'mt-0.5 text-2xl font-semibold ' + (ranked ? (STYLE[tier] || 'text-white') : 'text-muted-foreground')}
+          className={'mt-0.5 text-2xl font-semibold ' + (ranked ? (STYLE[tier] || 'text-foreground') : 'text-muted-foreground')}
         >
           {ranked ? tierName(lang, tier) : t(lang, 'unranked')}
         </motion.div>
@@ -116,8 +116,8 @@ export default function SupplierTier({ token, lang = 'en' }: { token?: string | 
         <ol className="flex flex-col gap-1.5">
           {ladder.map((r) => (
             <li key={r.tier} className="flex items-baseline gap-2 text-[12.5px]">
-              <span className={'w-18 shrink-0 font-medium ' + (STYLE[r.tier] || 'text-white')}>{tierName(lang, r.tier)}</span>
-              <span className={r.tier === tier ? 'text-white' : 'text-muted-foreground'}>{(ar && r.needs_ar) || r.needs}</span>
+              <span className={'w-18 shrink-0 font-medium ' + (STYLE[r.tier] || 'text-foreground')}>{tierName(lang, r.tier)}</span>
+              <span className={r.tier === tier ? 'text-foreground' : 'text-muted-foreground'}>{(ar && r.needs_ar) || r.needs}</span>
               {r.tier === tier && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ok" />}
             </li>
           ))}
@@ -136,7 +136,7 @@ export default function SupplierTier({ token, lang = 'en' }: { token?: string | 
           ] as [string, number | null | undefined, boolean][]).map(([label, v, nullable]) => (
             <div key={label} className="flex flex-col gap-0.5">
               <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-              <dd className={v == null && nullable ? 'text-[12px] italic text-muted-foreground/60' : 'tabular-nums text-white'}>
+              <dd className={v == null && nullable ? 'text-[12px] italic text-muted-foreground/60' : 'tabular-nums text-foreground'}>
                 {v == null && nullable ? t(lang, 'notRated') : String(v ?? 0)}
               </dd>
             </div>
@@ -147,7 +147,7 @@ export default function SupplierTier({ token, lang = 'en' }: { token?: string | 
       <section className="qd-panel p-4">
         <h3 className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">{t(lang, 'benefits')}</h3>
         <p className="text-xs leading-[1.7] text-muted-foreground">
-          {!d.benefits_active && <b className="text-white/80">{t(lang, 'notYet')} · </b>}
+          {!d.benefits_active && <b className="text-foreground">{t(lang, 'notYet')} · </b>}
           {(ar && d.benefits_note_ar) || d.benefits_note}
         </p>
       </section>

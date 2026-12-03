@@ -45,7 +45,7 @@ export function SitePhotos({ photos }: { photos: SitePhotosView }) {
           {photos.urls.map((u, k) => (
             <li key={k}>
               <a href={u} target="_blank" rel="noopener noreferrer" aria-label={'Open photo ' + (k + 1)}
-                className="block aspect-4/3 w-full overflow-hidden rounded-chip border border-(--line2) bg-black/30 hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                className="block aspect-4/3 w-full overflow-hidden rounded-chip border border-(--line2) bg-secondary hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                 {/* oxlint-disable-next-line nextjs/no-img-element */}
                 <img src={u} alt={'Photo from the site ' + (k + 1)} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </a>
@@ -107,7 +107,7 @@ export function DrawingGallery({ pages: all, lang, failed = 0 }: { pages: string
             <motion.button type="button"
               onClick={(e) => { opener.current = e.currentTarget; setOpen(k); }}
               whileHover={reduce ? undefined : { y: -2 }} transition={{ duration: 0.2 }}
-              className="group relative block aspect-3/4 w-full overflow-hidden rounded-chip border border-(--line2) bg-black/30 shadow-e1 transition-colors hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="group relative block aspect-3/4 w-full overflow-hidden rounded-chip border border-(--line2) bg-secondary shadow-e1 transition-colors hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={(ar ? 'فتح صفحة المخطط ' : 'Open drawing page ') + (k + 1)}>
               {/* oxlint-disable-next-line nextjs/no-img-element */}
               <img src={u} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100" />
@@ -150,7 +150,7 @@ export function DrawingGallery({ pages: all, lang, failed = 0 }: { pages: string
                 className="max-h-full max-w-full rounded-md bg-white object-contain shadow-lift"
                 initial={reduce ? false : { opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35, ease: EASE }} />
             </div>
-            <p className="px-4 pb-3 text-center text-[11.5px] text-white/60">{ar ? 'أُزيلت بيانات العميل والمشروع من المخطط. تنتهي صلاحية الرابط بعد ساعة — أعيدوا فتح التبويب لتحديثه.' : 'Client and project details were removed from this drawing. The link expires after an hour — reopen the tab to refresh it.'}</p>
+            <p className="px-4 pb-3 text-center text-[11.5px] text-muted-foreground">{ar ? 'أُزيلت بيانات العميل والمشروع من المخطط. تنتهي صلاحية الرابط بعد ساعة — أعيدوا فتح التبويب لتحديثه.' : 'Client and project details were removed from this drawing. The link expires after an hour — reopen the tab to refresh it.'}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -163,7 +163,7 @@ export type BoqRow = { section?: string; description?: string; section_ar?: stri
 const CONF: Record<string, { en: string; ar: string; cls: string }> = {
   high: { en: 'high', ar: 'عالية', cls: 'bg-primary/15 text-primary border-primary/40' },
   medium: { en: 'medium', ar: 'متوسطة', cls: 'bg-warn/10 text-warn-fg border-warn/30' },
-  low: { en: 'low', ar: 'منخفضة', cls: 'bg-white/5 text-muted-foreground border-white/15' },
+  low: { en: 'low', ar: 'منخفضة', cls: 'bg-secondary/70 text-muted-foreground border-border' },
 };
 export function BoqTable({ boq, confidence, lang, onQuote }: { boq: any; confidence?: string | null; lang: Lang; onQuote?: (rows: BoqRow[]) => void }) {
   const ar = lang === 'ar';
@@ -217,8 +217,8 @@ export function BoqTable({ boq, confidence, lang, onQuote }: { boq: any; confide
               if (head) lastSection = sec;
               const c = CONF[String(r.confidence || '')];
               return [
-                head ? <tr key={'s' + i}><th colSpan={5} scope="colgroup" className="border-t border-(--line) bg-white/3 px-3 pb-1.5 pt-3 text-start font-mono text-label uppercase tracking-caps text-primary">{head}</th></tr> : null,
-                <tr key={i} className="border-t border-(--line) align-top transition-colors hover:bg-white/2">
+                head ? <tr key={'s' + i}><th colSpan={5} scope="colgroup" className="border-t border-(--line) bg-secondary/40 px-3 pb-1.5 pt-3 text-start font-mono text-label uppercase tracking-caps text-primary">{head}</th></tr> : null,
+                <tr key={i} className="border-t border-(--line) align-top transition-colors hover:bg-secondary/40">
                   <td className="px-3 py-2.5 font-mono text-label tabular-nums text-primary">{String(i + 1).padStart(3, '0')}</td>
                   <td className="px-3 py-2.5 text-foreground">
                     {ar && r.description_ar
@@ -329,7 +329,7 @@ export function ClarifyThread({ inquiryId, token, lang, canAsk }: { inquiryId: s
   return (
     <div className="mt-3">
       {list.length > 0 && (
-        <div className="rounded-lg border border-(--line) bg-white/2 p-3">
+        <div className="rounded-lg border border-(--line) bg-secondary/40 p-3">
           <div className="mb-2 text-[11.5px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{ar ? 'أسئلة وأجوبة قبل الكشف' : 'Questions before the reveal'}</div>
           <ol className="flex flex-col gap-2.5">
             {list.map((c) => (

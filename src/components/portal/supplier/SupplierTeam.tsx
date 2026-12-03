@@ -18,7 +18,7 @@ type Team = { me: { role: 'owner' | 'estimator' | 'viewer'; email: string }; own
 type Law = { kept_until?: string; kept?: string[]; law?: string; legal_hold?: boolean };
 
 const btn = 'min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50';
-const ghost = 'min-h-11 rounded-md border border-input px-4 py-2 text-sm text-foreground hover:bg-muted disabled:opacity-50';
+const ghost = 'min-h-11 rounded-md border border-input px-4 py-2 text-sm text-foreground hover:bg-secondary disabled:opacity-50';
 const field = 'w-full rounded-md border border-input bg-card text-foreground px-3 py-2 text-sm outline-hidden focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:text-[16px] pointer-coarse:min-h-11';
 const ROLE = { estimator: 'Estimator: reads requests and sends quotations', viewer: 'Viewer: reads requests and quotations' } as const;
 

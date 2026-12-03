@@ -15,7 +15,7 @@ import { aed, supLabel } from '../format';
 import { S } from '../styles';
 import { starsOf } from './stars';
 
-// The comparison rows: one qd-row per quote over the same five columns, the best-value row lit teal,
+// The comparison rows: one qd-row per quote over the same five columns, the best-value row marked,
 // a term the supplier did not state flagged in warn. Real fields only — nothing here is sample data.
 function LevelledRows({ quotes, vmap, bestId, lang }) {
   const cols = 'minmax(128px,1.3fr) minmax(96px,1fr) repeat(2,minmax(88px,1fr)) minmax(64px,.6fr)';
@@ -23,11 +23,11 @@ function LevelledRows({ quotes, vmap, bestId, lang }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[540px]" role="table" aria-label={tf(lang, 'rc_quotes_received', { n: quotes.length })}>
-        <div className="qd-row bg-secondary/25 font-mono text-label uppercase tracking-caps text-muted-foreground" style={{ gridTemplateColumns: cols }} role="row">
+        <div className="qd-row bg-secondary/60 text-[12.5px] font-semibold text-muted-foreground" style={{ gridTemplateColumns: cols }} role="row">
           <span role="columnheader">{t(lang, 'lv_supplier')}</span><span role="columnheader" className="text-end">{t(lang, 'lv_price')}</span>
           <span role="columnheader">{t(lang, 'q_lead')}</span><span role="columnheader">{t(lang, 'q_warranty')}</span><span role="columnheader" className="text-end">{t(lang, 'q_value')}</span>
         </div>
-        <div className="qd-stagger reveal-stagger">
+        <div>
           {quotes.map((q) => {
             const best = q.id === bestId;
             return (
@@ -35,13 +35,13 @@ function LevelledRows({ quotes, vmap, bestId, lang }) {
                 <span role="cell" className="flex min-w-0 flex-col gap-1">
                   <span className="truncate font-medium text-foreground">{supLabel(q.label, lang)}</span>
                   {q.revealed
-                    ? (q.supplier_name ? <Seal open className="qd-revealed text-accent! max-w-full truncate text-label">{q.supplier_name}</Seal> : null)
+                    ? (q.supplier_name ? <Seal open className="qd-revealed max-w-full truncate text-[12.5px] text-foreground">{q.supplier_name}</Seal> : null)
                     : <span aria-hidden className="leading-none"><Seal className="text-label">{'••••••••••'}</Seal></span>}
                 </span>
-                <span role="cell" className={cn('tabular text-end font-mono', best ? 'font-semibold text-primary' : 'text-foreground')}>{Number(q.price) > 0 ? aed(q.price) : miss}</span>
+                <span role="cell" className={cn('text-end tabular-nums', best ? 'font-semibold text-foreground' : 'text-foreground')}>{Number(q.price) > 0 ? aed(q.price) : miss}</span>
                 <span role="cell" className="min-w-0 truncate text-muted-foreground">{q.lead_time || miss}</span>
                 <span role="cell" className="min-w-0 truncate text-muted-foreground">{q.warranty ? durationLabel(q.warranty, lang) : miss}</span>
-                <span role="cell" className={cn('tabular text-end font-mono', best ? 'text-primary' : 'text-muted-foreground')}>{vmap[q.id] != null ? vmap[q.id] : '—'}</span>
+                <span role="cell" className={cn('text-end tabular-nums', best ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{vmap[q.id] != null ? vmap[q.id] : '—'}</span>
               </div>
             );
           })}

@@ -114,8 +114,8 @@ function CustomerPortalView() {
   // THE STRIP IS FOR THE DOORWAY, NOT THE HOUSE. Signing in and completing a profile are two
   // single-card screens with no navigation to render; the marketing-style bar is right there and
   // wrong the moment the customer is actually inside, which is where PortalShell takes over.
-  const strip = (<header className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 bg-background/95 border-b border-border shadow-e1">
-    <a className="flex min-w-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><span className="truncate"><Wordmark /> <span className="hidden font-mono text-label uppercase tracking-caps text-primary sm:inline">{t(lang, 'brand_sub')}</span></span></a>
+  const strip = (<header className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 bg-background border-b border-border">
+    <a className="flex min-w-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><span className="truncate"><Wordmark /></span></a>
     <div className="flex gap-2 items-center">
       {/* h-11 — 44px, the minimum tap target; size="sm" is 32 (CP-13). */}
       <Button asChild variant="outline" size="sm" className="h-11"><a href="/">{t(lang, 'home')}</a></Button>
