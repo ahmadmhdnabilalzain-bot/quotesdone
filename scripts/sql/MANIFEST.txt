@@ -2560,3 +2560,5 @@ scripts/sql/the_company_knows_its_own_brand_in_ink_and_paper.sql
 scripts/sql/the_main_web_address_is_quotesdone_ae.sql
 # 3 Dec 2026 (ceo): fn_cancel_inquiry and fn_edit_inquiry raise on a NULL customer instead of skipping the ownership check (pre-launch audit; NOT run; the lead applies it).
 scripts/sql/a_null_customer_no_longer_skips_the_ownership_check_on_cancel_and_edit.sql
+# 3 Dec 2026 (ceo): privacy 1.10 -> 1.11 names Anthropic and cookie-policy 1.6 -> 1.7 lists the NEXT_LOCALE cookie in the stored policy rows (pre-launch audit; NOT run; the lead applies it).
+scripts/sql/the_privacy_notice_names_anthropic_and_the_cookie_policy_lists_the_language_cookie.sql

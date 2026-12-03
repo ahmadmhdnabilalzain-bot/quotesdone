@@ -22,7 +22,10 @@ import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITS_1_9, OPEN_SENTENCE, privacyAt18, registryBody } from '../lib/privacy_1_9.mjs';
-import { privacyAt19 } from '../lib/privacy_1_10.mjs';
+import { privacyAt19 as privacyAt19From110 } from '../lib/privacy_1_10.mjs';
+import { privacyAt110 } from '../lib/privacy_1_11.mjs';
+// 3 Dec 2026, second reissue: the current privacy is 1.11; undo its edits (scripts/lib/privacy_1_11.mjs) to reach 1.10, then 1.10's to reach 1.9.
+const privacyAt19 = (html, lang) => privacyAt19From110(privacyAt110(html, lang), lang);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -36,8 +39,8 @@ const ROUTE = 'src/app/u/o/[token]/route.ts';
 const code = (s) => s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
 
 test('privacy 1.9 says, in both languages, that invitation opens are measured and the address itself is never kept', () => {
-  // 3 Dec 2026: the current privacy is 1.10; the 1.9 text is rebuilt by undoing the 1.10 edits (scripts/lib/privacy_1_10.mjs).
-  assert.deepEqual(facts.documents.privacy, { version: '1.10', date: '2026-12-03' });
+  // 3 Dec 2026: the current privacy is 1.11; the 1.9 text is rebuilt by undoing the 1.11 and 1.10 edits (scripts/lib/privacy_1_11.mjs, privacy_1_10.mjs).
+  assert.deepEqual(facts.documents.privacy, { version: '1.11', date: '2026-12-03' });
   const en = privacyAt19(legal.privacy.en.html, 'en'), ar = privacyAt19(legal.privacy.ar.html, 'ar');
   assert.ok(en.includes('Version 1.9 · Last updated 3 November 2026') && ar.includes('الإصدار 1.9 · آخر تحديث 3 نوفمبر 2026'));
   // the sentence sits in section 9's "Invitations to businesses" paragraph, just before "We use this data for nothing else"

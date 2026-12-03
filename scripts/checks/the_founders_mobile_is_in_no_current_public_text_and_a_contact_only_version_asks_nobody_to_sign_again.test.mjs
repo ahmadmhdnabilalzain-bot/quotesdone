@@ -21,7 +21,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { privacyAt18 } from '../lib/privacy_1_9.mjs';
 import { privacyAt19 } from '../lib/privacy_1_10.mjs';
+import { privacyAt110 } from '../lib/privacy_1_11.mjs';
 import { cookieAt15 } from '../lib/cookie_1_6.mjs';
+import { cookieAt16 } from '../lib/cookie_1_7.mjs';
 import { functionSource } from '../lib/function_sources.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,10 +33,14 @@ const whole = (p) => (p === 'supabase/functions/supplier_api/index.ts' ? functio
 const legal = JSON.parse(read('src/content/legal.json'));
 // 3 Nov 2026: Privacy 1.9 (one sentence on invitation opens, scripts/lib/privacy_1_9.mjs) replaced 1.8. The comparisons below
 // are about 1.8, so they read 1.8 rebuilt from the current text with exactly the 1.9 edits undone (it throws if any is missing).
-// 3 Dec 2026: the current privacy is 1.10; undo the 1.10 edits to reach 1.9, then the 3 Nov edits to reach 1.8.
-legal.privacy = { en: { ...legal.privacy.en, html: privacyAt18(privacyAt19(legal.privacy.en.html, 'en'), 'en') }, ar: { ...legal.privacy.ar, html: privacyAt18(privacyAt19(legal.privacy.ar.html, 'ar'), 'ar') } };
-// 3 Dec 2026: the current cookie policy is 1.6; undo the 1.6 edits to reach 1.5 (the version these checks read).
-legal['cookie-policy'] = { en: { ...legal['cookie-policy'].en, html: cookieAt15(legal['cookie-policy'].en.html, 'en') }, ar: { ...legal['cookie-policy'].ar, html: cookieAt15(legal['cookie-policy'].ar.html, 'ar') } };
+// 3 Dec 2026: the current privacy is 1.11 (names Anthropic, scripts/lib/privacy_1_11.mjs); undo the 1.11 edits to reach 1.10, the 1.10 edits to reach 1.9,
+// then the 3 Nov edits to reach 1.8.
+const privacyAt18Of = (html, lang) => privacyAt18(privacyAt19(privacyAt110(html, lang), lang), lang);
+legal.privacy = { en: { ...legal.privacy.en, html: privacyAt18Of(legal.privacy.en.html, 'en') }, ar: { ...legal.privacy.ar, html: privacyAt18Of(legal.privacy.ar.html, 'ar') } };
+// 3 Dec 2026: the current cookie policy is 1.7 (lists the language cookie, scripts/lib/cookie_1_7.mjs); undo the 1.7 edits to reach 1.6, then the 1.6 edits
+// to reach 1.5 (the version these checks read).
+const cookieAt15Of = (html, lang) => cookieAt15(cookieAt16(html, lang), lang);
+legal['cookie-policy'] = { en: { ...legal['cookie-policy'].en, html: cookieAt15Of(legal['cookie-policy'].en.html, 'en') }, ar: { ...legal['cookie-policy'].ar, html: cookieAt15Of(legal['cookie-policy'].ar.html, 'ar') } };
 const facts = JSON.parse(read('src/content/company_facts.json'));
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const MOBILE = /50[ .-]?931[ .-]?9355|509319355/;
@@ -59,7 +65,7 @@ test('no current legal text prints the mobile in either language, and each conta
 
 test('the new versions are labelled in both languages and the one source of company facts names them', () => {
   // privacy 1.9 (3 Nov 2026) superseded 1.8; an_invitation_open_is_measured_on_a_tracked_share.test.mjs pins that step
-  assert.deepEqual([facts.documents.privacy.version, facts.documents['cookie-policy'].version], ['1.10', '1.6']);
+  assert.deepEqual([facts.documents.privacy.version, facts.documents['cookie-policy'].version], ['1.11', '1.7']);   // 3 Dec 2026, second reissue: privacy 1.11 names Anthropic, cookie 1.7 lists the language cookie
   // 15 Nov 2026: Supplier Agreement v18 (clause 12, quotation validity, ledger 1697) replaced v17 and carries it; v17 is archived
   // byte-exact. the_supplier_agreement_v18_..._asks_nobody_to_sign_again.test.mjs pins v18, the module and its hash.
   assert.ok(facts.surfaces.archived_documents.includes('supplier-agreement-v16') && facts.surfaces.archived_documents.includes('supplier-agreement-v17'));
