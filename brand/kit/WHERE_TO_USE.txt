@@ -1,0 +1,61 @@
+QUOTESDONE LOGO KIT  ·  WHERE TO USE WHAT
+
+01_Social_Avatars/avatar_Universal_Master_1000x1000.png  1000 x 1000  Master file for any platform not listed
+01_Social_Avatars/avatar_LinkedIn_400x400.png  400 x 400  LinkedIn profile picture
+01_Social_Avatars/avatar_Instagram_320x320.png  320 x 320  Instagram profile picture
+01_Social_Avatars/avatar_Facebook_500x500.png  500 x 500  Facebook profile picture
+01_Social_Avatars/avatar_X_Twitter_400x400.png  400 x 400  X (Twitter) profile picture
+01_Social_Avatars/avatar_YouTube_800x800.png  800 x 800  YouTube channel icon
+01_Social_Avatars/avatar_WhatsApp_640x640.png  640 x 640  WhatsApp Business profile picture
+01_Social_Avatars/avatar_TikTok_200x200.png  200 x 200  TikTok profile picture
+01_Social_Avatars/avatar_Threads_400x400.png  400 x 400  Threads profile picture
+01_Social_Avatars/avatar_Pinterest_280x280.png  280 x 280  Pinterest profile picture
+01_Social_Avatars/avatar_GoogleBusiness_250x250.png  250 x 250  Google Business Profile logo
+02_Social_Covers/LinkedIn_Personal_Cover_1584x396.png  1584 x 396  LinkedIn personal header
+02_Social_Covers/LinkedIn_Company_Cover_1128x191.png  1128 x 191  LinkedIn company page header
+02_Social_Covers/Facebook_Cover_820x312.png  820 x 312  Facebook page cover
+02_Social_Covers/X_Twitter_Header_1500x500.png  1500 x 500  X (Twitter) header
+02_Social_Covers/YouTube_Channel_Art_2560x1440_safe1546x423.png  2560 x 1440  YouTube channel art (keep text inside the centre 1546 x 423)
+03_Social_Post_Templates/Instagram_Square_Post_1080x1080.png  1080 x 1080  Instagram and LinkedIn square post
+03_Social_Post_Templates/Instagram_Portrait_1080x1350.png  1080 x 1350  Instagram portrait post
+03_Social_Post_Templates/Story_Reel_TikTok_1080x1920.png  1080 x 1920  Instagram story, Reel or TikTok cover
+03_Social_Post_Templates/Landscape_Post_1200x675.png  1200 x 675  X, LinkedIn or Facebook landscape post
+04_Web_App_Icons/favicon.ico  32 x 32  Browser tab (32 px PNG in an ICO container)
+04_Web_App_Icons/favicon_16_16x16.png  16 x 16  Browser tab, 16 px
+04_Web_App_Icons/favicon_32_32x32.png  32 x 32  Browser tab, 32 px
+04_Web_App_Icons/favicon_48_48x48.png  48 x 48  Browser tab, 48 px
+04_Web_App_Icons/favicon_64_64x64.png  64 x 64  Browser tab, 64 px
+04_Web_App_Icons/AppleTouch_180_180x180.png  180 x 180  iPhone home screen (iOS rounds the corners)
+04_Web_App_Icons/PWA_192_192x192.png  192 x 192  Installable web app; the e-mail header logo
+04_Web_App_Icons/PWA_maskable_512_512x512.png  512 x 512  Installable web app, maskable (mark in the centre 80%)
+04_Web_App_Icons/AppStore_1024_1024x1024.png  1024 x 1024  App store listing icon (no transparency)
+04_Web_App_Icons/mark_transparent_1024.png  1024 x 1024  Mark alone, ink, no background
+04_Web_App_Icons/icon_256_256x256.png  256 x 256  Mark alone, ink, no background (small)
+05_Logo_Lockups/horizontal_OnLight_transparent.png  1859 x 460  Default lockup on white or light grounds
+05_Logo_Lockups/horizontal_OnDark_transparent.png  1859 x 460  Lockup on ink, navy, photographs or any dark ground
+05_Logo_Lockups/horizontal_Black_Mono_transparent.png  1859 x 460  One colour: print, fax, engraving
+05_Logo_Lockups/horizontal_White_Mono_transparent.png  1859 x 460  One colour, white, for dark or photographic grounds
+05_Logo_Lockups/horizontal_on_white.png  1859 x 460  Ready-made lockup on a white ground
+05_Logo_Lockups/horizontal_on_navy.png  1859 x 460  Ready-made lockup on an ink ground (name kept from the old kit)
+05_Logo_Lockups/mark_only_transparent_1200.png  1200 x 1200  Mark alone, ink, on light grounds
+05_Logo_Lockups/mark_white_transparent_1200.png  1200 x 1200  Mark alone, white, on dark or photographic grounds
+06_Print_Business_Card/business_card_front_1125x675.png  1125 x 675  Business card front (300 DPI, with bleed)
+06_Print_Business_Card/business_card_back_1125x675.png  1125 x 675  Business card back (300 DPI, with bleed)
+06_Print_Business_Card/logo_horizontal_on_white_print.png  1859 x 460  Letterhead and invoices, on white
+06_Print_Business_Card/logo_horizontal_transparent_print.png  1859 x 460  Letterhead and invoices, transparent
+07_Trademark_and_License/BRAND_SQUARE_color_2000.png  2000 x 2000  Trade-licence and trademark square
+07_Trademark_and_License/LOCKUP_black_on_white.png  1859 x 460  Trademark filing, black and white
+07_Trademark_and_License/LOCKUP_color_on_white.png  1859 x 460  Trademark filing, colour on white
+07_Trademark_and_License/LOCKUP_color_transparent.png  1859 x 460  Trademark filing, colour, transparent
+07_Trademark_and_License/MARK_black_on_white_2000.png  2000 x 2000  Trademark filing, mark alone
+07_Trademark_and_License/MARK_color_on_white_2000.png  2000 x 2000  Trademark filing, mark alone
+07_Trademark_and_License/MARK_black_transparent_2000.png  2000 x 2000  Trademark filing, mark alone
+07_Trademark_and_License/MARK_color_transparent_2000.png  2000 x 2000  Trademark filing, mark alone
+08_Vector_Source/mark_color.svg  vector  Mark, colour, vector (print and IP agents)
+08_Vector_Source/mark_black.svg  vector  Mark, black, vector
+08_Vector_Source/mark_white.svg  vector  Mark, white, vector
+08_Vector_Source/brand_square_bg.svg  1000 x 1000  Tile: ink square with the paper mark, vector
+08_Vector_Source/mark_color.pdf  1000 x 1000  Mark, colour, PDF (outlined)
+08_Vector_Source/mark_black.pdf  1000 x 1000  Mark, black, PDF (outlined)
+08_Vector_Source/lockup_color.pdf  1859 x 460  Lockup, colour, PDF (outlined text)
+08_Vector_Source/lockup_black.pdf  1859 x 460  Lockup, black, PDF (outlined text)
