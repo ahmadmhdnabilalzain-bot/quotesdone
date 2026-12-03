@@ -9,7 +9,7 @@ The check `every_arabic_message_is_written_not_translated.test.mjs` ("every cust
 | # | File:line | Arabic as it ships | English meaning | New or copied |
 |---|---|---|---|---|
 | 1 | `messages/ar.json:149` (`footer.accessibility`) | `إمكانية الوصول` | "Accessibility" (footer link) | New |
-| 2 | `messages/ar.json:173` (`langSwitchLabel`) | `تبديل لغة الموقع إلى الإنجليزية (English)` | "Switch the site's language to English (English)": the visible word is now inside the label (WCAG 2.5.3) | Changed (was the same text without the bracket) |
+| 2 | `messages/ar.json:173` (`langSwitchLabel`) | `English: تبديل لغة الموقع إلى الإنجليزية` | "English: switch the site's language to English": the visible word is now inside the label (WCAG 2.5.3) | Changed (was the same text without the bracket) |
 | 3 | `supabase/functions/contact_submit/index.ts:40` (`error_ar`) | `يُرجى وضع علامة في خانة الموافقة على استخدام بياناتك، ثم أعد الإرسال.` | "Please tick the box agreeing to the use of your details, then send again." (shown when the consent box was not ticked) | New |
 | 4 to 16 | `scripts/sql/a_null_customer_no_longer_skips_the_ownership_check_on_cancel_and_edit.sql` lines 46, 55, 90, 93, 94, 200, 201, 202, 203, 268, 270, 271, 272 | The customer-facing Arabic of `fn_cancel_inquiry` and `fn_edit_inquiry` | Request cancelled / request updated messages and e-mail text | **Copied unchanged** from the latest published bodies (`a_closed_request_is_not_cancelled_...sql`, `a_change_to_a_sent_request_is_a_revision_...sql`). The script re-creates both routines with one new line (a NULL customer now raises), so the check sees the existing Arabic as new lines of a new file. No wording changed. |
 

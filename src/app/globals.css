@@ -3280,3 +3280,6 @@ html:has([data-qd-sticky-bar]){scroll-padding-bottom:calc(var(--qd-sup-bar-h,10r
   background: var(--line2);
   box-shadow: none;
 }
+
+/* A disabled send button looks disabled (the contact form ships it disabled until scripts run). */
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
