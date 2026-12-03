@@ -219,14 +219,14 @@ function Receipts({ token, lang, onExpired }) {
     <Card className="qd-panel p-5">
       <div className={S.h2}>{ar ? 'إيصالات الدفع' : 'Payment receipts'}</div>
       <ul className="mt-3 flex flex-col gap-2">{list.map((r) => (
-        <li key={(r.kind || 'dues') + ':' + (r.id ?? r.paid_at)} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-[13.5px]">
-          <span>{r.kind === 'registration' ? (ar ? 'رسوم الاشتراك السنوية · ' : 'Annual subscription fee · ') : ''}<Ltr className="whitespace-nowrap font-semibold tabular-nums">{aed(lang, r.total)}</Ltr> · <Ltr className="whitespace-nowrap">{fmtDate(r.paid_at, lang)}</Ltr></span>
+        <li key={(r.kind || 'dues') + ':' + (r.id ?? r.paid_at)} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-[13.5px] [&_.tabular-nums]:whitespace-nowrap">
+          <span>{r.kind === 'registration' ? (ar ? 'رسوم الاشتراك السنوية · ' : 'Annual subscription fee · ') : ''}<Ltr className="font-semibold tabular-nums">{aed(lang, r.total)}</Ltr> · <Ltr>{fmtDate(r.paid_at, lang)}</Ltr></span>
           {/* A paid receipt is sealed: View / Download work, Replace / Remove say why not (instruction 524). */}
-          <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex flex-wrap items-center gap-1.5 [&>.text-muted-foreground]:ms-1.5">
             <DocActions lang={lang} name={'receipt-' + (r.id ?? 'registration') + '.pdf'} sealed="paid_invoice"
               getUrl={async () => { const j = await call('supplier_api', { action: 'receipt_pdf', kind: r.kind, due_id: r.id, lang: 'en' }, token); return j && j.ok && j.url ? j.url : null; }} />
             {/* OUR invoice for the same payment (audit 22 Sep 2026, finding 2): Stripe issues none. */}
-            <span className="ms-1.5 text-[12px] text-muted-foreground">{ar ? 'الفاتورة:' : 'Invoice:'}</span>
+            <span className="text-[12px] text-muted-foreground">{ar ? 'الفاتورة:' : 'Invoice:'}</span>
             <PdfLink fetchPdf={() => call('supplier_api', { action: 'receipt_pdf', doc: 'invoice', kind: r.kind, due_id: r.id, lang: 'en' }, token)} />
           </span>
         </li>))}</ul>

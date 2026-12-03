@@ -40,3 +40,30 @@ node scripts/checks/nothing_a_supplier_reads_can_be_arabic.test.mjs --write
 ```
 
 Then check that the diff of `scripts/checks/arabic_reviewed_strings.json` adds exactly the 14 lines above and that `nothing_a_supplier_reads_can_be_arabic.gated.json` changes only for `RfqParts.tsx` lines 153 and 166.
+
+---
+
+# Round 3: lines for the independent Arabic review (arranged by the lead)
+
+The 14 lines above were reviewed and recorded by the lead on the owner's relayed answer. The third review round changed more code around Arabic, with the wording below. These lines are **not** in the two lists; `every_arabic_message_is_written_not_translated.test.mjs` flags exactly the nine lines in the table until a reviewer has read them. The owner does not review Arabic. Nobody on this branch records them: after the independent review, the two `--write` commands at the end of this file record them.
+
+| # | File:line | Arabic as it ships | English rendering | What changed versus the version before this round |
+|---|---|---|---|---|
+| 15 | `src/app/[locale]/supplier/page.tsx:34` | `أبوظبي` / `دبي` / `الشارقة` / `عجمان` / `أم القيوين` / `رأس الخيمة` / `الفجيرة` | Abu Dhabi / Dubai / Sharjah / Ajman / Umm Al Quwain / Ras Al Khaimah / Fujairah | **New visible list** of the seven emirates under the Coverage map (the map's own labels are tiny and hidden from screen readers). The same names already ship on the map in `src/components/visual/posters.tsx`. |
+| 16 | `src/components/me/requests/Comparison.tsx:204` | `التقرير بالعربية (PDF)` | "Report in Arabic (PDF)" | Markup only: the button is now an outlined 44 px button. Text unchanged. |
+| 17 | `src/components/me/requests/QuoteDocs.tsx:27` | `عرض السعر (PDF)` | "Quotation (PDF)" | Markup only: one underlined 44 px link style for all PDF actions. |
+| 18 | `src/components/me/requests/QuoteDocs.tsx:28` | `النسخة العربية` | "Arabic version" | Markup only: same. |
+| 19 | `src/components/me/requests/QuoteDocs.tsx:47` | `الفاتورة بالعربية` | "Invoice in Arabic" | Markup only: same. |
+| 20 | `src/components/me/requests/QuoteDocs.tsx:48` | `الإيصال بالعربية` | "Receipt in Arabic" | Markup only: same. |
+| 21 | `src/components/visual/AnonymityDiagram.tsx:13` | `العميل` / `QuotesDone` / `المورّد` / `الهوية مخفية` / `الاسم · الرخصة · التواصل` / `يُرسل الطلب وتبقى هويتك مخفية` / `تعود العروض وتبقى هوية المورّدين مخفية` / `تكشف عرضًا واحدًا مقابل 3%، فيتعرّف الطرفان أحدهما على الآخر` | Customer / QuotesDone / Supplier / identity hidden / name · licence · contact / "Brief goes out, you stay anonymous" / "Quotes come back, suppliers stay anonymous" / "You reveal one, for 3%, and both sides get to know each other" | **Moved, not changed**: the diagram moved from `AnonymityFlow.tsx` into a shared `AnonymityDiagram.tsx` so its still frame shows before the scene loads. Every string is byte for byte what it was. |
+| 22 | `src/components/visual/AnonymityDiagram.tsx:14` | `مخطط: يمرّ طلب العميل عبر QuotesDone إلى عدة مورّدين دون هوية العميل، وتعود العروض عبر QuotesDone دون هوية المورّد، ولا يتعرّف العميل والمورّد أحدهما على الآخر إلا بعد دفع رسوم الكشف البالغة 3% لعرض واحد.` | "Diagram: the customer's brief passes through QuotesDone to several suppliers without the customer's identity. Quotes return through QuotesDone without the suppliers' identities. The customer and that supplier get to know each other only after the customer pays the 3% reveal fee for one quote." | **Moved, not changed**: the text alternative of the diagram, same move. |
+| 23 | `src/components/visual/AnonymityDiagram.tsx:92` | `الكشف · 3%` | "Reveal · 3%" | **Moved, not changed**: the label on the diagram's reveal arrow, same move. |
+
+Also changed in this round, **not flagged** by the check but part of the Arabic a reader can meet:
+
+- `src/content/marketing.json` (About, Arabic): the tag `تأشيرة ذهبية للإمارات` ("UAE Golden Visa") on the founder card is **removed** (owner's ruling via the lead; removal only). The six emoji in "The advantages" list became inline icons; no wording changed.
+- `src/components/home/ProductShowcase.tsx`: sealed offers 2 and 3 now carry an accessible name (not visible text), joined from two existing keys: `المورّد · مختوم عند الوصول` ("Supplier · Sealed on arrival").
+- Four Arabic strings were **removed** from supplier-facing code, because the supplier portal is English only (founder ruling 1008): `اسم العميل` ("Customer name"), `هوية العميل محجوبة` ("customer identity withheld"), `— لا تُكشف الهوية إلا إذا اختاركم` ("— identity shared only if they choose you") and the `sealPlaceholder` `اسم العميل`.
+- `src/components/portal/intelligence/SpendingIntelligence.tsx`: one Arabic line (`gap_total`, the total printed a second time under the quote-spread chart) was **removed** with the duplicated caption.
+
+Seen on `main` and left alone, for the reviewer's information: the buttons "Request again" (`اطلب مرة أخرى`) and the drop-zone `أرفق` are masculine imperatives in `portalText.ts`; the server-written alert prints the raw category code and the English emirate (`supabase/functions/customer_portal/index.ts:82-86`); chart captions join with English commas (`SpendingIntelligence.tsx`).
