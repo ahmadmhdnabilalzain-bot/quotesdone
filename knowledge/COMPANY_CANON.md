@@ -150,11 +150,11 @@ All money moves through Stripe, both ways. QuotesDone never holds a supplier's b
 
 **What are QuotesDone's brand colours and font?**
 
-The brand colours are teal #14B8A6 (primary), gold #E3C065 (secondary), and navy #0C2330 (background). The font is Poppins.
+The brand has two colours: ink #10151C (dark ground and text) and paper #F4F6F8 (light ground, and text on ink). The font is Montserrat; transactional email uses Arial. The old teal, gold and navy and the old display font Poppins are retired as of 3 Dec 2026.
 
 **What does the QuotesDone logo look like?**
 
-The logo is a teal ring shaped like an open Q with a gold check mark inside it. The ring uses the primary teal (#14B8A6) and the check uses the secondary gold (#E3C065).
+The logo is the word "QuotesDone" only, with "Quotes" in bold and "Done" in light weight. It has no symbol, ring, check mark or Q monogram. It is set in ink #10151C on paper grounds and in paper #F4F6F8 on ink grounds. The earlier teal ring and gold check mark logo is retired as of 3 Dec 2026.
 
 ## Operating Model
 
