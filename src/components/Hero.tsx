@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { BriefBox } from '@/components/BriefBox';
 import { SupplierLink } from '@/components/HeroCtas';
 import { Counters } from '@/components/Counters';
+import { SealedValue } from '@/components/ui/sealed';
 
 type Fact = { k: string; v: string };
 type Step = { t: string; b: string };
@@ -38,7 +39,8 @@ export function Hero() {
             {t('title')}
           </h1>
           <p className="mt-5 flex items-center gap-3 text-[clamp(16px,1.6vw,20px)] font-medium leading-snug text-gold">
-            <span className="redact redact-line w-9! shrink-0" aria-hidden />
+            {/* the brand seal (lock + hatched bar) beside the promise it illustrates; decorative, the sentence says it */}
+            <SealedValue className="w-9! shrink-0" />
             {t('sealed')}
           </p>
         </div>

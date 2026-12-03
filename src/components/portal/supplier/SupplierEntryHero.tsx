@@ -74,7 +74,9 @@ export default function SupplierEntryHero({ lang = 'en', onStart }:
 
   return (
     <section className="mx-auto w-full max-w-3xl px-4 pt-10 text-center sm:pt-14" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <Kicker className="max-w-full justify-center text-balance">{L.kicker}</Kicker>
+      {/* Below sm the kicker wraps to two centred lines and its node hung beside them, mid-height (review of 3 Dec 2026, S12):
+          the node is dropped there; from sm up the line is one row and keeps it. */}
+      <Kicker className="max-w-full justify-center text-balance max-sm:before:hidden">{L.kicker}</Kicker>
 
       <motion.h1
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}

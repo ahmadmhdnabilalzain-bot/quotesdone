@@ -25,10 +25,13 @@ const L = {
   en: {
     econKicker: 'Economics', stepsKicker: 'Onboarding', coverage: 'Coverage', coverageNote: 'Briefs reach you from anywhere in the UAE, for the trades and services you confirm on your verified profile.',
     ruleKicker: 'Obligation', finalKicker: 'Supplier portal',
+    emirates: ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'],
   },
   ar: {
     econKicker: 'الجدوى', stepsKicker: 'التسجيل', coverage: 'التغطية', coverageNote: 'تصلكم الطلبات من أي مكان في الإمارات، وفق الأنشطة والخدمات التي تؤكّدونها في ملفكم الموثّق.',
     ruleKicker: 'التزام', finalKicker: 'بوابة الموردين',
+    // the same names the map draws (src/components/visual/posters.tsx), set as readable text
+    emirates: ['أبوظبي', 'دبي', 'الشارقة', 'عجمان', 'أم القيوين', 'رأس الخيمة', 'الفجيرة'],
   },
 };
 
@@ -80,9 +83,16 @@ export default async function SupplierLanding(props: { params: Promise<{ locale:
               <SectionHead kicker={x.stepsKicker} title={t('stepsTitle')} />
               <Stepper className="mt-12" steps={steps.map((s, i) => ({ title: s.title, body: s.body, state: i === 0 ? 'current' : 'next' }))} />
             </div>
-            <figure className="qd-frame relative overflow-hidden">
+            {/* a product picture, so it sits on ink (paper text on ink, AA): the map is drawn in paper tones and on
+                the paper ground its labels washed out to near-blank (review 3 Dec 2026) */}
+            <figure className="qd-frame qd-ink relative overflow-hidden">
               <div className="qd-frame-bar"><i /><i /><i /><span className="ms-2 font-mono text-label text-muted">{x.coverage}</span></div>
               <div className="relative aspect-16/11 w-full empty:hidden"><EmiratesMap locale={lang} /></div>
+              {/* the seven emirates as text: the map's own labels are 8-12 px and crowd at 390 px, and the map is
+                  decorative (aria-hidden), so this list is what a reader and a screen reader actually get */}
+              <ul className="flex flex-wrap gap-2 border-t border-line px-5 py-4">
+                {x.emirates.map((e) => <li key={e} className="rounded-chip border border-line2 px-2.5 py-1 text-small text-paper">{e}</li>)}
+              </ul>
               <figcaption className="border-t border-line px-5 py-3.5 text-small text-muted">{x.coverageNote}</figcaption>
             </figure>
           </div>

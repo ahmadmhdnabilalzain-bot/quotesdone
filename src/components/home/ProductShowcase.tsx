@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { SectionHeader } from '@/components/SectionHeader';
-import { ProductFrame, Seal } from '@/components/ui/sealed';
+import { ProductFrame, Seal, SealedValue } from '@/components/ui/sealed';
 
 // THE PRODUCT, SHOWN ON ONE SAMPLE JOB.
 //
@@ -16,6 +16,9 @@ type Quote = { id: string; total: string; items: string; days: string };
 
 export function ProductShowcase() {
   const t = useTranslations('show');
+  const pv = useTranslations('productVisuals.sealed');
+  // the withheld supplier names are named for assistive tech from existing copy: "Supplier · Sealed on arrival"
+  const sealedName = `${pv('supplier')} · ${pv('stateSealed')}`;
   const rows = t.raw('rows') as Row[];
   const quotes = t.raw('quotes') as Quote[];
   const steps = t.raw('steps') as string[];
@@ -68,7 +71,7 @@ export function ProductShowcase() {
               <span className="qd-scan border-b border-teal-light/60" aria-hidden />
             </div>
             <p className="mt-4 flex items-center gap-2 text-small text-muted">
-              <span className="redact redact-line w-8!" aria-hidden />
+              <SealedValue className="w-8! shrink-0" />
               {t('sealedNote')}
             </p>
           </li>
@@ -125,7 +128,7 @@ export function ProductShowcase() {
                         {chosen ? (
                           <Seal loop className="qd-revealed text-[13.5px] font-semibold">{t('revealed')}</Seal>
                         ) : (
-                          <span className="redact redact-line w-[150px]! text-[18px]" aria-hidden />
+                          <SealedValue label={sealedName} className="h-[13px] w-[150px] max-w-full" />
                         )}
                         <span className="mt-1 block font-mono text-[11.5px] text-faint" dir="ltr">{q.id} · {q.items} · {q.days}</span>
                       </div>

@@ -81,10 +81,15 @@ export function ContactInner() {
           title={<span dangerouslySetInnerHTML={{ __html: hero.title ?? d.title }} />}
           lead={hero.lead ? <span dangerouslySetInnerHTML={{ __html: hero.lead }} /> : undefined}
         />
-        {/* the two cards (direct lines, the form) keep their ids; .mk styles them, the frame sets the grid */}
-        <div className="mk mk-contact py-6 md:py-10 [&_.step]:p-7! [&_.steps]:grid! [&_.steps]:gap-5! md:[&_.steps]:grid-cols-[.8fr_1.2fr]!" dangerouslySetInnerHTML={{ __html: hero.rest }} />
+        {/* ONE GRID: the form card (CMS html, keeps its ids; .mk styles it) and "Who you are dealing with"
+            side by side, tops aligned (review 3 Dec 2026: the form sat in a ~316 px column with half the
+            row empty and the identity card on a different grid below). The CMS .wrap/.steps box model is
+            neutralised here so this grid alone sets the widths. */}
+        <div className="container-x grid gap-6 pb-beat-s pt-6 md:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <div className="mk mk-contact min-w-0 [&_.step]:m-0! [&_.step]:min-w-0! [&_.step]:p-7! [&_.steps]:block! [&_.steps]:p-0! [&_.wrap]:max-w-none! [&_.wrap]:px-0!" dangerouslySetInnerHTML={{ __html: hero.rest }} />
+          <div className="min-w-0 [&>section]:m-0! [&>section]:max-w-none! [&>section]:p-7!"><CompanyIdentity locale={locale} /></div>
+        </div>
       </main>
-      <div className="container-x pb-beat-s"><CompanyIdentity locale={locale} /></div>
     </>
   );
 }

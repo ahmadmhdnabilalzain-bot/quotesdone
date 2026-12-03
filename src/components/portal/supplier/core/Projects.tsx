@@ -61,14 +61,16 @@ function Projects({ token, lang, openChat, onExpired }) {
       return <Card key={p.id} className="qd-panel p-5">
         <div className="flex justify-between items-start gap-3 flex-wrap">
           <div className="min-w-0">
-            <div className="font-semibold text-foreground">{categoryLabel(p.category || '', lang) || t(lang, 'project_w')} · {emirateLabel(lang, p.emirate || '')}</div>
+            {/* No dangling separator (review of 3 Dec 2026, S8): inquiries.emirate is nullable, and "Project ·" read as a cut-off line. */}
+            <div className="font-semibold text-foreground">{[categoryLabel(p.category || '', lang) || t(lang, 'project_w'), p.emirate ? emirateLabel(lang, p.emirate) : ''].filter(Boolean).join(' · ')}</div>
             {p.summary ? <div className={cn(S.sub, 'mt-0.5')}>{p.summary}</div> : null}
           </div>
-          <div className="text-end shrink-0"><b className="tabular-nums text-foreground"><Ltr>{aed(lang, p.amount)}</Ltr></b><div className={S.sub}>{(ar ? 'كُشف في ' : 'Revealed ')}<Ltr>{fmtDate(p.revealed_at, lang)}</Ltr></div></div>
+          <div className="text-end shrink-0"><b className="tabular-nums text-foreground"><Ltr>{aed(lang, p.amount)}</Ltr></b>{p.revealed_at ? <div className={S.sub}>{(ar ? 'كُشف في ' : 'Revealed ')}<Ltr>{fmtDate(p.revealed_at, lang)}</Ltr></div> : null}</div>
         </div>
         <div className="mt-3 rounded-md border border-border px-3.5 py-3">
           <div className="font-mono text-label uppercase tracking-caps text-muted-foreground">{ar ? 'العميل' : 'Customer'}</div>
-          <div className="mt-1 text-[14px] font-semibold text-foreground"><bdi>{c.name || (ar ? 'العميل' : 'Customer')}</bdi></div>
+          {/* One label, not two (S8): a customer who gave no name read "CUSTOMER / Customer". The label stands alone then. */}
+          {c.name ? <div className="mt-1 text-[14px] font-semibold text-foreground"><bdi>{c.name}</bdi></div> : null}
           {/* The exact site is released by the reveal (13 Nov 2026, founder ruling 1683): before it a supplier saw the emirate only. */}
           {c.site ? <div className={cn(S.sub, 'mt-0.5')}>{'Site: '}<bdi>{c.site}</bdi></div> : null}
           {/* The company the buyer is billed as (16 Nov 2026, public.reveal_bill_to): address the formal quotation and invoices to it. */}

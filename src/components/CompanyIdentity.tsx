@@ -29,8 +29,11 @@ export function CompanyIdentity({ locale, variant = 'card', rights }: { locale: 
 
   const row = (k: string, v: React.ReactNode) => (
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '6px 0', borderTop: '1px solid var(--line)' }}>
+      {/* dd basis 15rem: where label + value cannot share a line (a phone, or the contact grid's
+          column) the value drops UNDER its label at full width instead of running ten lines in a
+          ~150 px column (review 3 Dec 2026, /ar/contact at 390). */}
       <dt style={{ minWidth: 150, opacity: 0.7 }}>{k}</dt>
-      <dd style={{ margin: 0, flex: 1 }}>{v}</dd>
+      <dd style={{ margin: 0, flex: '1 1 15rem', minWidth: 0 }}>{v}</dd>
     </div>
   );
   return (

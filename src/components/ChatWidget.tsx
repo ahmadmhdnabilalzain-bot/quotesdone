@@ -92,11 +92,14 @@ export function ChatWidget() {
     }).catch(() => { /* the next turn still reads the whole conversation on the server */ }).finally(() => { restoring.current = false; });
   };
 
-  // On a phone the launcher sat over the hero's demonstration card. Below 640px it waits for the
-  // first scroll; on wider screens it is there from the start.
+  // On a phone the launcher sat over the hero's demonstration card. Below 640px it shows only once the
+  // page is scrolled past 240 px, and hides again back at the top (3 Dec 2026, review P4: it used to
+  // stay once shown, so a visitor who scrolled down and back up found it over "Check my job" and the
+  // Arabic example chip at 390x844). The first screen is therefore never under it at rest. On wider
+  // screens it is there from the start.
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const check = () => { if (window.innerWidth >= 640 || window.scrollY > 240) setShown(true); };
+    const check = () => setShown(window.innerWidth >= 640 || window.scrollY > 240);
     check();
     window.addEventListener('scroll', check, { passive: true });
     window.addEventListener('resize', check);
@@ -189,8 +192,18 @@ export function ChatWidget() {
     border: role === 'user' ? '0' : '1px solid rgba(16,21,28,.12)'
   });
 
+  // While the launcher is on the page, html[data-qd-chat] lets the page's last row (.qd-chat-clear in
+  // globals.css, the footer's last row) keep the launcher's height free below a phone's content.
+  // A ref callback with a cleanup (React 19), so it follows the launcher's own mount and unmount.
+  const markPage = (el: HTMLDivElement | null) => {
+    if (!el) return;
+    const root = document.documentElement;
+    root.setAttribute('data-qd-chat', '');
+    return () => root.removeAttribute('data-qd-chat');
+  };
+
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} style={{ position: 'fixed', bottom: 'max(18px, env(safe-area-inset-bottom))', ...side, zIndex: 50 }}>
+    <div ref={markPage} dir={rtl ? 'rtl' : 'ltr'} style={{ position: 'fixed', bottom: 'max(18px, env(safe-area-inset-bottom))', ...side, zIndex: 50 }}>
       {open && (
         <div role="dialog" aria-label={t.title}
           style={{ width: 'min(370px, calc(100vw - 36px))', height: 'min(520px, calc(100vh - 120px))',

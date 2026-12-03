@@ -62,10 +62,30 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
         <section className="border-y border-line">
           <div className="container-x py-beat-s md:py-beat">
             <SectionHead kicker={x.maskKicker} title={t('maskTitle')} lead={t('maskSub')} />
-            <div className="qd-ink mt-10 rounded-frame px-4 py-6 empty:hidden">
+            <div className="qd-ink mt-10 rounded-frame px-4 py-6">
               <AnonymityFlow locale={lang} />
             </div>
-            <div className="qd-frame mt-10 overflow-x-auto">
+            {/* Below md the three columns do not fit (390 px put "After the reveal" off-canvas, and the
+                Arabic cells were clipped at the card edge), so each row stacks: who, then each column
+                under its own label. The table returns at md, where the 640 px it needs is there. */}
+            <dl className="qd-frame mt-10 divide-y divide-line md:hidden">
+              {rows.map((r) => (
+                <div key={r.who} className="px-5 py-5">
+                  <dt className="font-head text-[15px] font-semibold text-paper">{r.who}</dt>
+                  <dd className="mt-4">
+                    <p className="font-mono text-label uppercase tracking-caps text-teal-light">{t('before')}</p>
+                    <p className="mt-1.5 text-body text-muted">
+                      <span className="me-2 inline-block align-middle redact redact-bar h-2! w-8!" aria-hidden />{r.before}
+                    </p>
+                  </dd>
+                  <dd className="mt-4">
+                    <p className="font-mono text-label uppercase tracking-caps text-gold-light">{t('after')}</p>
+                    <p className="mt-1.5 text-body text-paper/90">{r.after}</p>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="qd-frame mt-10 hidden overflow-x-auto md:block">
               <table className="w-full min-w-[640px] border-collapse text-start text-body">
                 <thead>
                   <tr className="border-b border-line2 bg-surf-hi">

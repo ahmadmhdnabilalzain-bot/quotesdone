@@ -11,7 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge, badgeVariants } from '@/components/ui/badge';
+import { ChevronDown } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { categoryLabel } from '@/lib/categoryLabel';
@@ -160,7 +161,9 @@ function Detail({ token, lang, id, onQuote, renderQuoteForm }: { token: string; 
       {q ? <p className="mt-4 text-[13px] text-foreground">{t.quoted}: <span className="font-mono tabular-nums"><Ltr>{quotedAmount(lang, q)}</Ltr></span></p> : null}
       {canQuote ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button onClick={() => onQuote(d.id)}>{t.quote}</Button>
+          {/* The label is long ("Send your quotation to the sales engineer"); at 390 px a nowrap button clipped it at
+              both edges (review of 3 Dec 2026, S4). It wraps instead, and keeps its 44 px floor. */}
+          <Button className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-center" onClick={() => onQuote(d.id)}>{t.quote}</Button>
           {renderQuoteForm ? <Button variant="ghost" aria-expanded={form === 'edit'} onClick={() => setForm(form === 'edit' ? false : 'edit')}>{form === 'edit' ? t.closeForm : t.form}</Button> : null}
           {renderQuoteForm && q ? <Button variant="ghost" lang="en" aria-expanded={form === 'new'} onClick={() => setForm(form === 'new' ? false : 'new')}>{form === 'new' ? t.closeForm : COPY.en.addOption}</Button> : null}
         </div>
@@ -209,13 +212,16 @@ export function InquiriesTab({ token, lang, focus = null, onFocused, onQuote, re
           return (
             <li key={i.id} id={'qd-inq-' + i.id} className={cn('qd-panel overflow-hidden p-0 transition-colors', on && 'border-primary/40')}>
               <button type="button" aria-expanded={on} aria-controls={'qd-inq-d-' + i.id} onClick={() => setOpen(on ? null : i.id)}
-                className="grid w-full grid-cols-[auto_1fr_auto] items-start gap-x-4 gap-y-1 px-4 py-3.5 text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
-                <span className="pt-0.5">
+                className="grid w-full grid-cols-[1fr_auto] items-start gap-x-4 gap-y-1.5 px-4 py-3.5 sm:grid-cols-[auto_1fr_auto] text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
+                {/* PHONE STACK (review of 3 Dec 2026, S3): at 390 px the three columns squeezed the middle one to
+                    about 60 px, one word per line. Below sm the job number and the status share the first row and
+                    the trade line takes the full width under them; from sm up it is the three-column row again. */}
+                <span className="col-start-1 row-start-1 pt-0.5">
                   <span className="block font-mono text-[10.5px] uppercase text-muted-foreground">{t.job}</span>
-                  <span className="block font-mono text-[14px] font-semibold tabular-nums text-primary"><Ltr>{i.job_no}</Ltr></span>
+                  <span className="block whitespace-nowrap font-mono text-[14px] font-semibold tabular-nums text-primary"><Ltr>{i.job_no}</Ltr></span>
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[14.5px] font-semibold text-foreground">{categoryLabel(i.category || '', lang) || '—'} <span className="font-normal text-muted-foreground">· {emirateLabel(lang, i.emirate || '')}</span></span>
+                <span className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                  <span className="block break-words text-[14.5px] font-semibold text-foreground">{categoryLabel(i.category || '', lang) || '—'} <span className="font-normal text-muted-foreground">· {emirateLabel(lang, i.emirate || '')}</span></span>
                   <span className="mt-0.5 block text-[12px] text-muted-foreground">
                     {day(i.created_at, lang)}
                     {i.boq_lines ? ' · ' + t.boq(i.boq_lines) : ''}
@@ -223,10 +229,12 @@ export function InquiriesTab({ token, lang, focus = null, onFocused, onQuote, re
                     {i.drawing_pages_failed ? ' · ' + ws(lang, 'rfq_pages_row_missing', { n: i.drawing_pages_failed }) : ''}
                   </span>
                 </span>
-                <span className="flex flex-col items-end gap-1">
+                <span className="col-start-2 row-start-1 flex flex-col items-end gap-1 sm:col-start-3">
                   {i.you_won ? <Badge variant="ok">{t.won}</Badge> : i.concluded ? <Badge variant="secondary">{lang === 'ar' ? 'منتهٍ' : 'Concluded'}</Badge> : null}
-                  {st ? <Badge variant={st.tone}>{lang === 'ar' ? st.ar : st.en}</Badge> : q ? <span className="font-mono text-[12px] tabular-nums text-foreground"><Ltr>{quotedAmount(lang, q)}</Ltr></span> : null}
-                  <span aria-hidden className="text-[11.5px] text-muted-foreground">{on ? t.close : t.open}</span>
+                  {st ? <Badge variant={st.tone}>{lang === 'ar' ? st.ar : st.en}</Badge> : q ? <span className="whitespace-nowrap font-mono text-[12px] tabular-nums text-foreground"><Ltr>{quotedAmount(lang, q)}</Ltr></span> : null}
+                  {/* The open/close cue is a chip like the states beside it (S12), with a chevron so it reads as the
+                      row's disclosure and not as a status. aria-hidden: the button's aria-expanded already says it. */}
+                  <span aria-hidden className={cn(badgeVariants({ variant: 'outline' }), 'whitespace-nowrap text-muted-foreground')}>{on ? t.close : t.open}<ChevronDown className={cn('size-3.5 transition-transform motion-reduce:transition-none', on && 'rotate-180')} /></span>
                 </span>
               </button>
               {on ? <div id={'qd-inq-d-' + i.id}><Detail token={token} lang={lang} id={i.id} onQuote={onQuote} renderQuoteForm={renderQuoteForm} /></div> : null}

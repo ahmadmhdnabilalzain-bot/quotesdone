@@ -4,6 +4,7 @@
  * own translated copy. Rendered and verified on /brand.
  *
  *   Seal            the brand motif: content under a redaction bar; `open` slides it off in gold
+ *   SealedValue     the same bar with nothing under it: a withheld name or price, lock drawn, named for AT
  *   Kicker          mono caps label with a live node (Arabic: weight + teal lead bar)
  *   SectionHead     kicker + display heading + lead, the one section opener
  *   SealedCard      the shape-system card: a sealed document with a folded corner (globals.css .qd-env)
@@ -19,10 +20,31 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export function Seal({ children, open, loop, className }: { children: ReactNode; open?: boolean; loop?: boolean; className?: string }) {
+export function Seal({ children, open, loop, label, className }: { children: ReactNode; open?: boolean; loop?: boolean; label?: string; className?: string }) {
+  // `label`: what a screen reader hears while the seal is shut (the content under the bar is hidden from it).
+  const shut = !open && !loop && !!label;
   return (
     <span className={cn('qd-seal', open && 'is-open', loop && 'qd-seal-loop', className)}>
-      <span>{children}</span>
+      <span aria-hidden={shut || undefined}>{children}</span>
+      {shut ? <span className="sr-only">{label}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * A SEALED VALUE with nothing under it: a supplier's name or a price withheld until the reveal. The same
+ * .qd-seal bar as <Seal> (hatched, with the lock drawn at its inline start, globals.css "THE SEAL CARRIES
+ * A LOCK"), so a withheld value never reads as a missing image (review 3 Dec 2026). Give it a `label` when
+ * the bar stands for a value (it becomes role="img" with that name); leave it out where the text beside
+ * it already says the thing is sealed (it is then hidden from assistive tech).
+ */
+export function SealedValue({ label, className }: { label?: string; className?: string }) {
+  return (
+    <span
+      className={cn('qd-seal qd-sealed-value', className)}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    >
+      <span>{'\u00a0'}</span>
     </span>
   );
 }
@@ -127,7 +149,7 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
           {suppliers.map((s, i) => (
             <span key={s} role="columnheader" className="flex flex-col gap-1.5">
               <span className="flex items-center gap-1.5 font-medium text-paper">{s}{i === best ? <span className="rounded-chip bg-teal/15 px-1.5 py-px font-mono text-label text-teal-light">{labels.best}</span> : null}</span>
-              <span className="redact h-2 w-14" aria-hidden />
+              <SealedValue className="h-3.5 w-14" />
             </span>
           ))}
         </div>
@@ -157,17 +179,18 @@ export function ComparisonShowcase({ suppliers, rows, totals, best, labels }: {
 export type BoqLine = { code: string; desc: string; unit: string; qty: string; rate?: string };
 /** Bill of quantities read off a drawing: code · description · unit · qty, rows arriving in order. */
 export function BoqShowcase({ lines, labels }: { lines: BoqLine[]; labels: { code: string; desc: string; unit: string; qty: string } }) {
-  const cols = '64px minmax(0,1fr) 56px 80px';
+  // tight fixed columns so the description keeps room at 390 px (its header ran into UNIT there, review 3 Dec 2026)
+  const cols = '52px minmax(0,1fr) 40px 60px';
   return (
     <div className="text-body" role="table">
       <div className="qd-row bg-navy-deep/40 font-mono text-label uppercase tracking-caps text-faint" style={{ gridTemplateColumns: cols }} role="row">
-        <span role="columnheader">{labels.code}</span><span role="columnheader">{labels.desc}</span><span role="columnheader">{labels.unit}</span><span role="columnheader" className="text-end">{labels.qty}</span>
+        <span role="columnheader">{labels.code}</span><span role="columnheader" className="min-w-0 truncate">{labels.desc}</span><span role="columnheader">{labels.unit}</span><span role="columnheader" className="text-end">{labels.qty}</span>
       </div>
       <div className="qd-stagger reveal-stagger">
         {lines.map((l) => (
           <div key={l.code} className="qd-row" style={{ gridTemplateColumns: cols }} role="row">
             <span className="font-mono text-label text-teal-light" role="cell">{l.code}</span>
-            <span className="truncate text-paper/90" role="cell">{l.desc}</span>
+            <span className="min-w-0 text-paper/90 sm:truncate" role="cell">{l.desc}</span>
             <span className="font-mono text-label text-muted" role="cell">{l.unit}</span>
             <span className="tabular text-end font-mono text-paper" role="cell">{l.qty}</span>
           </div>

@@ -90,7 +90,6 @@ const T = {
       'None of your requests has two or more quotes yet. A spread needs at least two quotes on the same request to measure, so there is nothing to show.',
     gap_alt: (pairs: string, total: string, n: number) =>
       `Gap between the highest and lowest quote, by category: ${pairs}. Total ${total} across ${n} request${n === 1 ? '' : 's'} that received two or more quotes.`,
-    gap_total: (v: string, n: number) => `Total spread across ${n} request${n === 1 ? '' : 's'}: ${v}`,
     uncategorised: 'Not categorised',
     more: (n: number) => `${n} smaller categor${n === 1 ? 'y is' : 'ies are'} not drawn; all of them are listed in the summary above.`,
     k_requests: 'Requests',
@@ -124,7 +123,6 @@ const T = {
       'لم يتلقَّ أي من طلباتك عرضين أو أكثر حتى الآن. ويتطلب قياس الفارق عرضين على الأقل للطلب نفسه، لذا لا شيء للعرض.',
     gap_alt: (pairs: string, total: string, n: number) =>
       `الفارق بين أعلى عرض وأدناه حسب الفئة: ${pairs}. الإجمالي ${total} من بين ${n} من الطلبات التي تلقّت عرضين أو أكثر.`,
-    gap_total: (v: string, n: number) => `إجمالي الفارق من بين ${n} من الطلبات التي تلقّت عرضين أو أكثر: ${v}`,
     uncategorised: 'غير مصنّف',
     more: (n: number) => `الفئات الأصغر غير الظاهرة في الرسم: ${n}، وجميعها واردة في الملخص أعلاه.`,
     k_requests: 'الطلبات',
@@ -344,7 +342,6 @@ export function QuoteSpreadChart({
 
   const shown = all.slice(0, MAX_BARS);
   const hidden = all.length - shown.length;
-  const totalLine = t.gap_total(aed(total, lang), counted);
   const config = { spread: { label: t.k_spread, color: 'hsl(var(--chart-2))' } } satisfies ChartConfig;
 
   return (
@@ -353,7 +350,9 @@ export function QuoteSpreadChart({
       note={`${t.gap_note} ${t.recent_note}`}
       caption={t.gap_alt(all.map((r) => `${r.category} ${aed(r.spread, lang)}`).join(', '), aed(total, lang), counted)}
       captionId={capId}
-      footer={hidden > 0 ? `${totalLine} — ${t.more(hidden)}` : totalLine}
+      // The caption above already carries the total across the counted requests; a footer repeating it printed the
+      // same figure twice under a one-bar chart (review of 3 Dec 2026, C6). The footer is kept for the bars not drawn.
+      footer={hidden > 0 ? t.more(hidden) : undefined}
       className={className}
     >
       <ChartContainer

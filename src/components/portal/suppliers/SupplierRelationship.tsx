@@ -138,7 +138,8 @@ function Stat({ label, value, hint }: { label: string; value: string | null; hin
   return (
     <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
       <div className={cn('text-[17px] font-extrabold', value == null ? 'text-muted-foreground/50' : 'text-foreground')}>
-        {value ?? '—'}
+        {/* <bdi>: a rating band ("★ 4.5+") has no strong letter, so it is isolated LTR and its "+" stays at the end on an Arabic page. */}
+        <bdi>{value ?? '—'}</bdi>
       </div>
       <div className="text-[11.5px] text-muted-foreground mt-0.5">{label}</div>
       {hint ? <div className={cn(S.note, 'mt-0.5')}>{hint}</div> : null}

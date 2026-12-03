@@ -2,6 +2,7 @@
 // low-power or no-WebGL. Pure markup, no hooks, no client JS — this file is the only part of
 // src/components/visual/** that dynamic()'s `loading` pulls towards the page, so it must stay tiny.
 import type { Locale } from './gate';
+import { AnonymityDiagram, AnonymityCaption } from './AnonymityDiagram';
 
 const frame = 'relative h-full w-full overflow-hidden';
 
@@ -106,16 +107,14 @@ export function MapPoster({ locale }: { locale: Locale }) {
   );
 }
 
-/** Generic poster for the SVG diagrams: a sealed sheet with a redaction bar. */
-export function SheetPoster() {
+/** Anonymity flow: the diagram's reveal frame, still. It reserves its own 2:1 height, so the ink band
+ *  never shows empty (see ./AnonymityDiagram). Under reduced motion this is the whole scene, so it
+ *  carries the caption and the text alternative too. */
+export function AnonymityPoster({ locale }: { locale: Locale }) {
   return (
-    <div className={`${frame} rounded-frame border border-line bg-navy-deep/60`} aria-hidden>
-      <div className="absolute inset-x-[8%] top-[14%] flex flex-col gap-3">
-        <span className="redact redact-bar" />
-        {[92, 70, 84, 60].map((w) => (
-          <span key={w} className="block h-[3px] rounded-full bg-(--line2)" style={{ width: `${w}%` }} />
-        ))}
-      </div>
+    <div className="relative w-full">
+      <AnonymityDiagram locale={locale} phase={2} still />
+      <AnonymityCaption locale={locale} phase={2} />
     </div>
   );
 }

@@ -13,6 +13,16 @@ for (const c of cats.items) {
   // "HVAC / Air Conditioning", "Plumbing & Sanitary": the first part alone is how a request names it.
   INDEX.set(norm(c.en.split(/\s*[/&(]\s*/)[0]), c);
 }
+// EVERY PART OF A NAME, NOT ONLY THE FIRST (review of 3 Dec 2026, C1): a request on the capability taxonomy's own code
+// ("joinery", supabase/functions/inquiry_intake) matched nothing here, because "Carpentry & Joinery" was indexed under
+// "carpentry" alone, and the Arabic page printed "Joinery". The later parts are indexed too, never over a key already
+// taken, so "Curtains" stays with the entry that names it first. No new wording: the Arabic is the entry's own.
+for (const c of cats.items) {
+  for (const part of c.en.split(/\s*[/&(),]\s*/).slice(1)) {
+    const k = norm(part);
+    if (k && !INDEX.has(k)) INDEX.set(k, c);
+  }
+}
 
 /** "hvac" -> "HVAC", "fit-out" -> "Fit-Out", "painting" -> "Painting". */
 function cased(s: string): string {

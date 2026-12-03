@@ -91,6 +91,11 @@ const h2 = 'font-head text-[19px] font-semibold tracking-snug text-foreground';
 const h3 = 'text-[15px] font-bold tracking-[-.012em] text-foreground';
 const sub = 'text-[14px] leading-[1.6] text-muted-foreground max-w-[68ch]';
 const chip = 'flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px]';
+// A DISABLED PRIMARY THAT CAN STILL BE READ (review of 3 Dec 2026, S12). The shared Button dims a disabled control to
+// opacity .45, which put the light label on a mid-grey at about 3:1. These two are the ones a supplier waits on (Confirm,
+// Rewrite), so they keep full opacity and take the quiet surface instead: muted-foreground on secondary, about 6.5:1 in
+// light and 9:1 in dark. A busy press (aria-busy) keeps the Button's own look with its spinner.
+const offLegible = '[&:disabled:not([aria-busy=true])]:border [&:disabled:not([aria-busy=true])]:border-border [&:disabled:not([aria-busy=true])]:bg-secondary [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100 [&:disabled:not([aria-busy=true])]:shadow-none';
 const summaryCls = cn(h3, 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 hover:bg-secondary/60 active:bg-secondary [&::-webkit-details-marker]:hidden');
 // where this browser last was in the flow, and screen 1's ticks, for one reading (serviceQuestions.readFlow / writeFlow)
 const readStep = (readAt: string): Step | null => { const f = readFlow(readAt); return f && (f.step === 'understood' || f.step === 'questions' || f.step === 'check') ? f.step : null; };
@@ -722,7 +727,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
                       aria-describedby={uid + '-describe-help'} placeholder={sc(lang, 'describe_ph')}
                       className="w-full rounded-md border border-input bg-transparent px-3 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button type="submit" className="min-h-11" disabled={rwBusy || rawText.trim().length < 2} aria-busy={rwBusy}>
+              <Button type="submit" className={cn('min-h-11', offLegible)} disabled={rwBusy || rawText.trim().length < 2} aria-busy={rwBusy}>
                 {rwBusy ? <><Spinner />{sc(lang, 'rewriting')}</> : sc(lang, 'rewrite')}
               </Button>
               {micOn && (
@@ -886,7 +891,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
         {note && note.kind === 'err' ? <p role="alert" className="mb-2 text-[14px] text-danger-fg">{note.text}</p> : null}
         {!canSave ? <p className="mb-2 text-[14px] text-warn-fg">{roles.length ? F.need_service : nothingListed ? F.need_service + ' ' + F.need_role : F.need_role}</p>
           : note?.kind === 'ok' ? null : <p className={cn(sub, 'mb-2')}>{scCount(lang, svcCount, roles.length)}</p>}
-        <Button className="min-h-12 w-full text-[16px] sm:w-auto" disabled={busy || !canSave} aria-busy={busy} onClick={save} data-testid="confirm">
+        <Button className={cn('min-h-12 w-full text-[16px] sm:w-auto', offLegible)} disabled={busy || !canSave} aria-busy={busy} onClick={save} data-testid="confirm">
           {busy ? <><Spinner />{F.confirming}</> : d.confirmed ? F.update : F.confirm}
         </Button>
       </div>

@@ -161,9 +161,10 @@ export default function SupplierSettings({ token, lang = 'en' }: { token?: strin
       </section>}
 
       <section className="qd-panel p-5">
-        <div className="flex justify-between items-baseline mb-2">
+        {/* stacked heading and note (review of 3 Dec 2026, S6): side by side at 390 px "ACCOUNT" ran straight into the sentence */}
+        <div className="mb-2 flex flex-col gap-0.5">
           <h3 className="text-xs uppercase tracking-wide text-muted-foreground">{t(lang, 'account')}</h3>
-          <span className="text-[11px] text-muted-foreground">{t(lang, 'accountNote')}</span>
+          <span className="text-[11.5px] text-muted-foreground">{t(lang, 'accountNote')}</span>
         </div>
         <Fact k={t(lang, 'email')} tone={tone(s.owner_email_verified)}><bdi dir="ltr">{s.claimed_by || t(lang, 'none')}</bdi> · {yn(s.owner_email_verified)}</Fact>
         <Fact k={t(lang, 'phone')} tone={kycDone ? tone(mobile !== 'unverified') : 'text-muted-foreground'}><bdi dir="ltr">{s.phone || t(lang, 'none')}</bdi> · {kycDone

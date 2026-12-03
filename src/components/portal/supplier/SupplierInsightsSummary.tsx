@@ -29,7 +29,7 @@ import { aed, num } from './money';
 // "Average lead time" alone read as a performance figure (audit 21 Sep 2026, finding 38), so the
 // label says what was averaged. Hidden when null, i.e. when no quote carried a lead time.
 const LEAD_LABEL = { en: 'Average lead time you quoted', ar: 'متوسط مدة التوريد في عروضكم' } as const;
-import { ws } from './workspaceCopy';
+import { ws, wsHas } from './workspaceCopy';
 import { arDays } from '@/lib/durationLabel';
 
 type Lang = 'en' | 'ar' | string;
@@ -58,7 +58,8 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
           The currency mark is deliberately NOT written out here — a comment quoting it is counted
           as an unreviewed Arabic message by every_arabic_message_is_written_not_translated, which
           strips `//` comments but not JSX ones. */}
-      <div className="mt-2 font-head text-[26px] font-semibold leading-none text-foreground tabular-nums"><Ltr>{value}</Ltr></div>
+      {/* nowrap and a smaller size below sm (review of 3 Dec 2026, S5): "AED 186,400" at 26 px broke over two lines in a 390 px tile */}
+      <div className="mt-2 whitespace-nowrap font-head text-[20px] font-semibold leading-none text-foreground tabular-nums sm:text-[26px]"><Ltr>{value}</Ltr></div>
       {sub ? <div className="mt-1.5 text-[11.5px] text-muted-foreground">{sub}</div> : null}
     </div>
   );
@@ -67,7 +68,9 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 // Semicircle: left = cheaper than the market, right = dearer. Bands are drawn from the payload's edges on
 // the same -20%..+20% scale the server's gauge value uses.
 function Gauge({ pp, lang }: { pp: Summary['price_position']; lang: Lang }) {
-  const R = 80, cx = 100, cy = 96;
+  // cy 110 in a 132-high box (was 96 in 118): "Market average" sat ON the arc's top edge at both widths (review of
+  // 3 Dec 2026, S6). The arc's outer edge is now at y 23 and the label's baseline at 17, clear of it.
+  const R = 80, cx = 100, cy = 110;
   const at = (g: number) => { const a = Math.PI * (1 - (g + 1) / 2); return [cx + R * Math.cos(a), cy - R * Math.sin(a)]; };
   const arc = (g0: number, g1: number) => { const [x0, y0] = at(g0), [x1, y1] = at(g1); return `M ${x0} ${y0} A ${R} ${R} 0 0 1 ${x1} ${y1}`; };
   const e0 = pp.band_edges.below_max / 20, e1 = pp.band_edges.above_min / 20;
@@ -75,7 +78,7 @@ function Gauge({ pp, lang }: { pp: Summary['price_position']; lang: Lang }) {
   const [nx, ny] = at(pp.gauge ?? 0);
   const label = ws(lang, 'band_' + pp.band);
   return (
-    <svg viewBox="0 0 200 118" className="mx-auto w-full max-w-[280px]" role="img" aria-label={`${ws(lang, 'in_price_h')}: ${label}${pp.pct_vs_market_avg != null ? ' (' + signed(pp.pct_vs_market_avg) + ')' : ''}`}>
+    <svg viewBox="0 0 200 132" className="mx-auto w-full max-w-[280px]" role="img" aria-label={`${ws(lang, 'in_price_h')}: ${label}${pp.pct_vs_market_avg != null ? ' (' + signed(pp.pct_vs_market_avg) + ')' : ''}`}>
       <g fill="none" strokeWidth="14" strokeLinecap="butt" opacity={none ? 0.35 : 1}>
         <path d={arc(-1, e0 - 0.01)} stroke="currentColor" className="text-ok-fg" />
         <path d={arc(e0 + 0.01, e1 - 0.01)} stroke="currentColor" className="text-muted-foreground/50" />
@@ -87,7 +90,7 @@ function Gauge({ pp, lang }: { pp: Summary['price_position']; lang: Lang }) {
       </>}
       <text x={cx - R} y={cy + 18} textAnchor="middle" className="fill-muted-foreground text-[9px]">{ws(lang, 'gauge_below')}</text>
       <text x={cx + R} y={cy + 18} textAnchor="middle" className="fill-muted-foreground text-[9px]">{ws(lang, 'gauge_above')}</text>
-      <text x={cx} y={cy - R - 4} textAnchor="middle" className="fill-muted-foreground text-[9px]">{ws(lang, 'gauge_market')}</text>
+      <text x={cx} y={cy - R - 13} textAnchor="middle" className="fill-muted-foreground text-[9px]">{ws(lang, 'gauge_market')}</text>
     </svg>
   );
 }
@@ -165,7 +168,7 @@ export default function SupplierInsightsSummary({ token, lang, goTo }: { token: 
           {rates.some(([, v]) => v != null) && (
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3.5">
               {rates.filter(([, v]) => v != null).map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-2"><dt className="text-[12.5px] text-muted-foreground">{k === 'r_lead' ? LEAD_LABEL[lang === 'ar' ? 'ar' : 'en'] : ws(lang, k)}</dt><dd className="text-[13px] font-bold text-foreground tabular-nums"><Ltr>{v}</Ltr></dd></div>
+                <div key={k} className="flex items-baseline justify-between gap-2"><dt className="text-[12.5px] text-muted-foreground">{k === 'r_lead' ? LEAD_LABEL[lang === 'ar' ? 'ar' : 'en'] : ws(lang, k)}</dt><dd className="whitespace-nowrap text-[13px] font-bold text-foreground tabular-nums"><Ltr>{v}</Ltr></dd></div>
               ))}
             </dl>
           )}
@@ -204,7 +207,7 @@ export default function SupplierInsightsSummary({ token, lang, goTo }: { token: 
       <div>
         <h3 className="mb-2.5 text-[14.5px] font-bold text-foreground">{ws(lang, 'in_hints_h')}</h3>
         <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {s.hints.map((h) => {
+          {s.hints.filter((h) => wsHas(h.code + '_t') && wsHas(h.code + '_b')).map((h) => {
             const Icon = h.code === 'hint_all_good' ? CheckCircle2 : h.severity === 'high' ? AlertTriangle : Lightbulb;
             const tab = h.action ? TAB_OF[h.action] : null;
             return (

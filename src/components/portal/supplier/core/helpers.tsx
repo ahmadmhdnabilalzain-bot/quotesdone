@@ -8,6 +8,7 @@ import { AR_NOUN, arCount } from '@/lib/countedNoun';
 // token had simply aged out.
 import { isExpired } from '../PanelState';
 import { cn } from '@/lib/utils';
+import { Paperclip } from 'lucide-react';
 import { t } from './copy';
 
 // call() lives in ./supplier/api.ts, shared with the journey, RFQ and insights components.
@@ -72,10 +73,11 @@ const QUOTE_ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,application/pdf,.dwg,.dxf,.
 // it is visually hidden now (sr-only) and the box lights up when it has focus. `busy` turns the clip into a turning ring and
 // stops a second pick; `describedBy` ties the control to its own line (what was read, or what went wrong). UploadBar is the
 // upload's progress bar under it, fed 0..1 by src/lib/signedUpload.ts putWithProgress.
+// The clip is lucide's Paperclip, not the emoji (review of 3 Dec 2026, S10: emoji are not icons in this estate).
 function FilePick({ lang, accept, multiple = false, onPick, label = '', busy = false, describedBy = undefined, testId = undefined }) {
   return <label data-testid={testId} aria-busy={busy || undefined} className={cn('inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-secondary px-3 py-1.5 text-sm pointer-coarse:text-[15px] font-medium text-secondary-foreground hover:bg-secondary/80 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background', busy ? 'cursor-progress opacity-80' : 'cursor-pointer')}>
     <input type="file" accept={accept} multiple={multiple ? true : undefined} disabled={busy} aria-describedby={describedBy} className="sr-only" onChange={(e) => { const fs = e.target.files; if (!fs || !fs.length) return; onPick(multiple ? Array.from(fs) : fs[0]); e.target.value = ''; }} />
-    {busy ? <span aria-hidden="true" className="qd-spin" /> : <span aria-hidden="true">📎</span>} {label || t(lang, 'attach_file')}</label>;
+    {busy ? <span aria-hidden="true" className="qd-spin" /> : <Paperclip aria-hidden="true" className="size-4 shrink-0" />} {label || t(lang, 'attach_file')}</label>;
 }
 function UploadBar({ progress, label }) {
   if (progress == null) return null;

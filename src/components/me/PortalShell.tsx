@@ -297,7 +297,10 @@ export function PortalShell({
 
         {/* id="main" — the layout's skip link targets #main; without it the first focusable element
             on the signed-in customer portal did nothing (measured 18 Sep 2026). */}
-        <main id="main" className="min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">{children}</main>
+        {/* Bottom padding = the tab bar's measured height (which already holds env(safe-area-inset-bottom)) + 24 px, so
+            the last control on a page clears the fixed bar (review of 3 Dec 2026, C10); before the bar is measured the
+            fallback is its nominal height plus the inset. */}
+        <main id="main" className="min-w-0 flex-1 pb-[calc(var(--qd-tabbar-h,calc(4.5rem+env(safe-area-inset-bottom)))+1.5rem)] md:pb-8">{children}</main>
       </div>
 
       {/* ── MOBILE TAB BAR ────────────────────────────────────────────────────────────────── */}

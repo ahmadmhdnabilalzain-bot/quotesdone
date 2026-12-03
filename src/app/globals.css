@@ -484,6 +484,15 @@
       padding-bottom: var(--qd-cookie-h, 0px);
     }
   }
+  /* THE CHAT LAUNCHER'S CLEARANCE (ChatWidget.tsx sets html[data-qd-chat] where it shows; 3 Dec 2026, review P4). Below sm
+     the 54 px launcher sits 18 px (or the safe area) above the bottom edge, 72 px in all: the last row of the page keeps that
+     much plus 8 px free, so it always scrolls clear of the launcher. On the footer's last row, not on body, so the footer's
+     own ground runs to the bottom of the page. */
+  @media (max-width: 639.98px) {
+    html[data-qd-chat] .qd-chat-clear {
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+  }
   /* the grain: a fixed, static film over the ground (never over text — it sits at z -1) */
   [id] {
     scroll-margin-top: 92px;
@@ -1534,7 +1543,9 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--ls-tight);
     line-height: 1.02;
-    color: #fff;
+    /* was #fff: white figures on the paper ground were invisible (/brand stat numerals, review 3 Dec
+       2026; not a mid-animation frame, the colour itself). --paper is ink on paper and paper on ink. */
+    color: var(--paper);
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -2608,6 +2619,13 @@
     grid-row: span 2;
     font-size: 22px;
     margin: 0;
+    color: var(--paper);
+  }
+  /* lucide line icons (inline SVG in the CMS html) replaced the emoji, review 3 Dec 2026 */
+  .mk-about .acard .ic svg {
+    display: block;
+    width: 22px;
+    height: 22px;
   }
   .mk-about .acard h3 {
     font-size: 17px;
@@ -3209,6 +3227,33 @@
 .qd-light .qd-seal:not(.qd-ink *)::before {
   background-image: repeating-linear-gradient(115deg, rgba(16, 21, 28, 0.16) 0 2px, transparent 2px 6px);
   box-shadow: inset 0 0 0 1px var(--line3);
+}
+/* THE SEAL CARRIES A LOCK (review 3 Dec 2026): a hatched grey bar alone read as a missing image. Every
+   .qd-seal bar (<Seal>, <SealedValue>) now draws the lucide "lock" glyph at its inline start, ink on the
+   paper bar, paper-grey on the ink bar; it slides off with the bar on reveal. Skeletons (.redact) are a
+   loading state, not a seal, and carry no lock. */
+.qd-seal {
+  --seal-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c5ccd4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+}
+.qd-light .qd-seal:not(.qd-ink *) {
+  --seal-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+}
+.qd-seal::before {
+  background-image: var(--seal-lock), repeating-linear-gradient(115deg, rgba(244, 246, 248, 0.09) 0 2px, transparent 2px 6px);
+  background-repeat: no-repeat, repeat;
+  background-size: auto min(11px, 78%), auto;
+  background-position: left 5px center, 0 0;
+}
+.qd-light .qd-seal:not(.qd-ink *)::before {
+  background-image: var(--seal-lock), repeating-linear-gradient(115deg, rgba(16, 21, 28, 0.16) 0 2px, transparent 2px 6px);
+}
+[dir='rtl'] .qd-seal::before {
+  background-position: right 5px center, 0 0;
+}
+.qd-sealed-value {
+  width: 9ch;
+  min-height: 0.9em;
+  vertical-align: middle;
 }
 /* A frame that holds real content (a table, a ticket) sits on paper; a product mock-up opts back
    into ink by carrying .qd-ink itself or sitting inside it. */

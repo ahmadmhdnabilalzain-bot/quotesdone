@@ -17,6 +17,7 @@
 // The session lives under its own storage key, so it never mixes with a customer or supplier session on the same
 // browser (the three-key trap of 13 Aug 2026). English only: no customer or supplier ever sees this screen.
 import { useCallback, useEffect, useState } from 'react';
+import { Wordmark } from '@/components/Wordmark';
 import type { Factor } from '@supabase/auth-js';
 import { supaClient } from '@/lib/supaClient';
 import { SUPA_ANON, fnUrl } from '@/lib/supaEnv';
@@ -126,7 +127,7 @@ export function AdminTwoStep() {
   );
 
   return (
-    <div lang="en" dir="ltr" className="mx-auto grid w-full max-w-[1080px] items-center gap-10 px-4 py-10 sm:px-5 md:min-h-[76vh] md:grid-cols-[1.05fr_minmax(380px,420px)] md:py-16">
+    <div lang="en" dir="ltr" className="mx-auto grid min-h-screen w-full max-w-[1080px] content-center items-center gap-10 px-4 py-10 sm:px-5 md:grid-cols-[1.05fr_minmax(380px,420px)] md:py-16">
       <div className="hidden md:block">
         <Kicker>Administrators</Kicker>
         <h2 className="mt-5 font-head text-h2 text-foreground">Two-step sign-in</h2>
@@ -144,6 +145,9 @@ export function AdminTwoStep() {
         </ol>
       </div>
       <div className="w-full justify-self-center md:justify-self-end">
+        {/* the word logo above the card (review 3 Dec 2026: the page carried no brand at all); centred
+            vertically by the root's min-h-screen + content-center */}
+        <Wordmark className="mb-5 block text-[24px] text-foreground" />
         <Card className="relative w-full overflow-hidden p-6 shadow-e3 sm:p-8">
           <div className="mb-5 md:hidden"><Kicker>Administrators</Kicker></div>
 

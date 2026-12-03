@@ -169,7 +169,9 @@ export function PrivacyControls({ token, lang = 'en', party: role = 'customer', 
       <Card className="flex flex-col gap-2 p-4">
         <h4 className="text-[13.5px] font-semibold text-foreground">{pt(lang, 'exp_h')}</h4>
         <p className="text-[12.5px] text-muted-foreground">{pt(lang, 'exp_p')}</p>
-        <div><Button ref={expBtnRef} size="sm" variant="outline" className="min-h-11" data-testid="privacy-export" disabled={!!busy || limited} aria-busy={busy === 'exp'} onClick={doExport}>
+        {/* The button and its answer share one wrapping row (review of 3 Dec 2026, C12): the answer's reserved 44 px sat
+            on a line of its own under the button and read as a blank band; beside the button it holds the same place. */}
+        <div className="flex flex-wrap items-center gap-x-3"><div><Button ref={expBtnRef} size="sm" variant="outline" className="min-h-11" data-testid="privacy-export" disabled={!!busy || limited} aria-busy={busy === 'exp'} onClick={doExport}>
           {busy === 'exp' ? <><span aria-hidden="true" className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-e-transparent" />{pt(lang, 'exp_busy')}</> : exp.err && !limited ? pt(lang, 'exp_retry') : pt(lang, 'exp_btn')}
         </Button></div>
         {/* The answer's place is held from the start (44px, one line of text and the link beside it), so nothing on
@@ -178,10 +180,11 @@ export function PrivacyControls({ token, lang = 'en', party: role = 'customer', 
           <Msg {...exp} />
           {file && !exp.err ? <a ref={openRef} href={file.url} download={apple ? undefined : file.name} data-testid="privacy-export-open"
             className="inline-flex min-h-11 items-center text-[13px] font-semibold text-primary underline underline-offset-2">{pt(lang, 'exp_open')}</a> : null}
-        </div>
+        </div></div>
         <div className="border-t border-border pt-2.5">
           <p className="text-[12px] text-muted-foreground">{pt(lang, 'json_p')}</p>
-          <Button size="sm" variant="ghost" className="min-h-11 px-0 text-[12.5px] font-semibold text-primary underline underline-offset-2 hover:bg-transparent" data-testid="privacy-export-json" disabled={!!busy || limited} aria-busy={busy === 'json'} onClick={doJson}>
+          {/* The same outlined button as the PDF above (review of 3 Dec 2026, C12): two downloads, one control style. */}
+          <Button size="sm" variant="outline" className="mt-1.5 min-h-11" data-testid="privacy-export-json" disabled={!!busy || limited} aria-busy={busy === 'json'} onClick={doJson}>
             {busy === 'json' ? pt(lang, 'json_busy') : pt(lang, 'json_btn')}
           </Button>
           <div className="min-h-5"><Msg {...json} /></div>

@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use client';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Seal } from '@/components/ui/sealed';
@@ -118,7 +119,7 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
   const date = (d) => new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-AE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   return (<div className="mt-2.5 flex flex-col gap-2.5">{dialog}
     <div className="rounded-card border border-ok/35 bg-card p-3.5">
-      <div className="flex flex-wrap items-center gap-2"><Badge variant="ok" dot className="font-semibold">{t(lang, 'q_unlocked')}</Badge><div className="min-w-0 font-head text-[16px] font-semibold tracking-snug"><OpenSeal play={play}>{s.company_name || t(lang, 'c_supplier')}</OpenSeal></div></div>
+      <div className="flex flex-wrap items-center gap-2"><Badge variant="ok" dot className="font-semibold">{t(lang, 'q_unlocked')}</Badge><div className="min-w-0 font-head text-[16px] font-semibold tracking-snug"><OpenSeal play={play}>{s.company_name ? <bdi>{s.company_name}</bdi> : t(lang, 'c_supplier')}</OpenSeal></div></div>
       {q && q.revealed_at ? <div className={cn(S.sub, 'mt-0.5')}>{tf(lang, 'c_revealed_on', { d: date(q.revealed_at) })}</div> : null}
       {won ? <div className="mt-0.5 text-[12.5px] font-semibold text-ok-fg">{t(lang, 'c_hired_badge')}</div> : null}
       <div className={cn(S.sub, 'mt-0.5')}>{tf(lang, 'c_paid', { fee: aed(q.total_charged ?? q.reveal_fee) })}</div>
@@ -128,7 +129,9 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
         {s.email && <a href={'mailto:' + s.email} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"><bdi dir="ltr">{s.email}</bdi></a>}
         {s.website && <a href={/^https?:/.test(s.website) ? s.website : 'https://' + s.website} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">{t(lang, 'c_website')}</a>}
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-4">
+      {/* The three after-reveal actions were link-styled text a customer read as plain prose (review of 3 Dec 2026, C11):
+          outlined buttons, 44 px tall, in their own wrapping row under the stars. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
         {/* A11Y (5 Aug 2026): real buttons carrying their value, in a labelled group. */}
         {/* The stars stay after a rating (audit 21 Sep 2026, item 18): rate_supplier upserts the one
             review row, so pressing another star CHANGES the rating rather than adding a second one.
@@ -137,9 +140,9 @@ function Contact({ c, q, token, onChange, lang, won, terms, play = false }) {
         <span role="group" aria-label={t(lang, rated ? 'c_rate_change' : 'c_rate_group')} aria-busy={(act.busy && act.key === 'rate') || undefined} className="text-lg tracking-widest text-muted-foreground/60">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={act.pending} onClick={() => rate(n)} aria-label={tf(lang, 'c_rate_n', { n })} className={cn('cursor-pointer border-0 bg-transparent p-0 leading-none disabled:cursor-progress', n <= rating && 'text-foreground')}>★</button>)}</span>
         {rated ? <span className={S.sub}>{t(lang, rating >= 1 ? 'c_rated' : 'c_rate_change')}</span> : null}
         <BusyNote busy={act.busy && act.key === 'rate'}>{t(lang, 'q_wait')}</BusyNote>
-        <BusyButton busy={act} act="hire" variant="link" className="h-auto px-0" busyLabel={t(lang, 'q_wait')} onClick={hire}>{t(lang, 'c_hire')}</BusyButton>
-        <BusyButton busy={act} act="refund" variant="link" className="h-auto px-0" busyLabel={t(lang, 'q_wait')} onClick={refund}>{t(lang, 'c_refund')}</BusyButton>
-        <button type="button" className="h-auto cursor-pointer border-0 bg-transparent px-0 text-sm font-medium text-primary underline-offset-4 hover:underline" aria-expanded={probOpen} aria-controls={'jp-' + q.id} onClick={() => { setProbOpen(!probOpen); setProbErr(''); }}>{t(lang, 'c_problem')}</button>
+        <BusyButton busy={act} act="hire" variant="outline" className="h-11" busyLabel={t(lang, 'q_wait')} onClick={hire}>{t(lang, 'c_hire')}</BusyButton>
+        <BusyButton busy={act} act="refund" variant="outline" className="h-11" busyLabel={t(lang, 'q_wait')} onClick={refund}>{t(lang, 'c_refund')}</BusyButton>
+        <Button type="button" variant="outline" className="h-11" aria-expanded={probOpen} aria-controls={'jp-' + q.id} onClick={() => { setProbOpen(!probOpen); setProbErr(''); }}>{t(lang, 'c_problem')}</Button>
       </div>
       {probOpen ? (
         <div id={'jp-' + q.id} className="mt-2.5 border-t border-border pt-2.5">

@@ -177,7 +177,8 @@ test('ruling 1672: the agreement is accepted at its own step, with the accepting
 
 // ── The review of #1987 (12 Nov 2026): one name typed, the licence step's states, and the deploy window ─────────────────────────────
 test('review of #1987: no contact name in registration; no company shown back for a wrong or held file; the old create_company fails soft', () => {
-  assert.match(FORM, /\{isEdit && <div className=\{S\.frow\}><Lbl className="flex-1" visible lang=\{lang\} text=\{t\(lang, 'contact_name'\)\}>/, 'the contact name is asked in registration again');
+  // the pair is one column below sm since the review of 3 Dec 2026 (S12): the pin follows the markup, the rule (edit only) is unchanged
+  assert.match(FORM, /\{isEdit && <div className="mt-2\.5 grid grid-cols-1 gap-2\.5 sm:grid-cols-2"><Lbl visible lang=\{lang\} text=\{t\(lang, 'contact_name'\)\}>/, 'the contact name is asked in registration again');
   assert.match(FORM, /\{!licWrong && \(f\.trade_license_no \|\| f\.license_authority \|\| f\.licence_legal_name\) && <dl /, '"Company (from your trade licence)" can show for a wrong or held document');
   assert.match(FORM, /role="alert" data-testid="licence-wrong-document"/, 'the wrong-document sentence of #1985 is gone from the licence step');
   assert.match(FORM, /if \(licWrong && licWrongBlocks\) \{ setMsg\(licWrong\); return; \}/, 'Submit stops on a wrong file only when nothing was restored (#1985 W3)');

@@ -538,7 +538,8 @@ function ProfileForm({ token, me, onSaved, lang, mode = 'register', goTo = null,
 
     {/* NO CONTACT NAME IN REGISTRATION (12 Nov 2026, ruling 1672; the review of #1987): it repeated the full name the agreement step asks
         for, and the person who accepts becomes the contact on the row (supplier_api accept_terms). The Profile tab keeps both boxes. */}
-    {isEdit && <div className={S.frow}><Lbl className="flex-1" visible lang={lang} text={t(lang, 'contact_name')}><Input autoComplete="name" dir="auto" placeholder={t(lang, 'contact_name')} value={f.contact_name} onChange={(e) => set('contact_name', e.target.value)} /></Lbl>{isEdit && <Lbl className="flex-1" visible lang={lang} text={t(lang, 'signatory')}><Input placeholder={t(lang, 'signatory')} value={f.signatory_name} onChange={(e) => set('signatory_name', e.target.value)} /></Lbl>}</div>}
+    {/* one column below sm (review of 3 Dec 2026, S12): two-up at 390 px each field was ~130 px and cut its placeholder */}
+    {isEdit && <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2"><Lbl visible lang={lang} text={t(lang, 'contact_name')}><Input autoComplete="name" dir="auto" placeholder={t(lang, 'contact_name')} value={f.contact_name} onChange={(e) => set('contact_name', e.target.value)} /></Lbl>{isEdit && <Lbl visible lang={lang} text={t(lang, 'signatory')}><Input placeholder={t(lang, 'signatory')} value={f.signatory_name} onChange={(e) => set('signatory_name', e.target.value)} /></Lbl>}</div>}
     {!isEdit && termsBlock}
     {/* ── REGISTRATION = THE MANDATORY SIX ───────────────────────────────────────────────────────
         Founder decision: name, mobile, e-mail (both verified), trade licence, company profile, signed
@@ -588,11 +589,13 @@ function ProfileForm({ token, me, onSaved, lang, mode = 'register', goTo = null,
     {!isEdit && <>
       <h3 className={cn(S.h2, 'mt-4')}>{t(lang, 'doc_profile')}{ok(!!profileFile || !!me.company_profile_doc_path)}{need(!!profileFile || !!me.company_profile_doc_path)}</h3>
       <div className={cn(S.sub, 'mb-1')}>{ar ? 'الملف التعريفي مطلوب؛ الكتالوجات اختيارية ويمكن إضافتها لاحقًا من تبويب المستندات.' : 'The company profile is required; catalogues are optional and can be added later from Documents.'}</div>
-      <div className="flex gap-2.5 flex-wrap items-center mt-2.5"><span className={S.sub}>{t(lang, 'company_profile_pdf')}</span><FilePick lang={lang} accept={PAPER_ACCEPT} busy={busy && stage === 'profile'} testId="pick-profile" onPick={pickProfile} />{profileFile && <span className={cn(S.sub, 'font-semibold text-foreground [overflow-wrap:anywhere]')}>{profileFile.name}</span>}</div>
+      {/* ONE ATTACH CONTROL (review of 3 Dec 2026, S10): the licence picker stood on its own line and these two sat inline after
+          their label, wrapping differently at each width. Each is now label, then picker, then what was picked, stacked. */}
+      <div className="mt-2.5 flex flex-col items-start gap-1.5"><span className={S.sub}>{t(lang, 'company_profile_pdf')}</span><FilePick lang={lang} accept={PAPER_ACCEPT} busy={busy && stage === 'profile'} testId="pick-profile" onPick={pickProfile} />{profileFile && <span className={cn(S.sub, 'font-semibold text-foreground [overflow-wrap:anywhere]')}>{profileFile.name}</span>}</div>
       {/* Each picker's answer directly under it (review of this change, finding 7: it sat 95 px away, under the catalogue picker). */}
       {profErr && <div role="alert" data-testid="profile-error" className={cn(fieldLine, 'font-semibold text-danger-fg')}>{profErr}</div>}
       {tradingNameBox}
-      <div className="flex gap-2.5 flex-wrap items-center mt-2.5"><span className={S.sub}>{t(lang, 'catalogs_ph')}<Need lang={lang} /></span><FilePick lang={lang} accept={PAPER_ACCEPT} multiple busy={busy && stage.startsWith('catalogue')} testId="pick-catalogues" onPick={pickCatalogues} />{catalogFiles.length ? <span className={S.sub}>{catalogFiles.length} {t(lang, 'selected')}</span> : null}</div>
+      <div className="mt-2.5 flex flex-col items-start gap-1.5"><span className={S.sub}>{t(lang, 'catalogs_ph')}<Need lang={lang} /></span><FilePick lang={lang} accept={PAPER_ACCEPT} multiple busy={busy && stage.startsWith('catalogue')} testId="pick-catalogues" onPick={pickCatalogues} />{catalogFiles.length ? <span className={S.sub}>{catalogFiles.length} {t(lang, 'selected')}</span> : null}</div>
       {catErr && <div role="alert" data-testid="catalogue-error" className={cn(fieldLine, 'font-semibold text-danger-fg')}>{catErr}</div>}
       {/* Catalogues were cut to 5 silently (audit 15 Sep 2026). The limit is stated, and a cut is announced. */}
       <div role={catCut ? 'status' : undefined} className={cn(S.sub, 'mt-1 text-[12px] pointer-coarse:text-[14px]', catCut && 'font-semibold text-warn-fg')}>{t(lang, catCut ? 'catalogs_cut' : 'catalogs_limit')}</div>

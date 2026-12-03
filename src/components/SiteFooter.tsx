@@ -76,9 +76,9 @@ export function SiteFooter() {
             </nav>
           ))}
         </Reveal>
-        {/* pb-10 + the wordmark below keep this last text line clear of the fixed chat launcher
-            (ChatWidget: 54px at bottom 18px = 72px) on a 375px phone (release 7). */}
-        <div className="mt-14 border-t border-line pb-10 pt-6 font-mono text-label leading-relaxed text-faint">
+        {/* .qd-chat-clear keeps this last row clear of the fixed chat launcher below sm (ChatWidget:
+            54px at bottom 18px = 72px, plus the safe area; globals.css). pb-10 elsewhere. */}
+        <div className="qd-chat-clear mt-14 border-t border-line pb-10 pt-6 font-mono text-label leading-relaxed text-faint">
           <CompanyIdentity locale={locale} variant="footer" rights={t('footer.rights')} />
         </div>
       </div>

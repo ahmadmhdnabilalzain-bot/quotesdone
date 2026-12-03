@@ -6,6 +6,7 @@ import { urlLocale, applyDocumentLocale, applyShellChrome, adoptLocale } from '@
 import { takeAuthFragment } from '@/lib/authFragment';
 import { forgetWidgetConv } from '@/lib/widgetConv';
 import { Button } from '@/components/ui/button';
+import { House, LogOut, Moon, Sun } from 'lucide-react';
 // The one loading system (src/components/ui/busy.tsx): 150ms before a spinner shows, 300ms minimum
 // once it does, and `pending` guards the double press from ms 0. Nothing here rolls its own timing.
 import { useBusy, BusyButton } from '@/components/ui/busy';
@@ -115,13 +116,17 @@ function CustomerPortalView() {
   // single-card screens with no navigation to render; the marketing-style bar is right there and
   // wrong the moment the customer is actually inside, which is where PortalShell takes over.
   const strip = (<header className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 bg-background border-b border-border">
-    <a className="flex min-w-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><span className="truncate"><Wordmark /></span></a>
-    <div className="flex gap-2 items-center">
+    {/* THE WORDMARK NEVER TRUNCATES (review of 3 Dec 2026, C8: "Quotes..." at 390 px on the profile gate). The logo is
+        shrink-0; below sm the buttons give way instead — Home and Sign out become icons with their words kept as their
+        accessible names, so four 44 px targets and the whole word fit in 390 px. */}
+    <a className="flex shrink-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><Wordmark className="whitespace-nowrap" /></a>
+    <div className="flex min-w-0 gap-2 items-center">
       {/* h-11 — 44px, the minimum tap target; size="sm" is 32 (CP-13). */}
-      <Button asChild variant="outline" size="sm" className="h-11"><a href="/">{t(lang, 'home')}</a></Button>
+      <Button asChild variant="outline" size="sm" className="h-11 min-w-11"><a href="/" aria-label={t(lang, 'home')} title={t(lang, 'home')}><House className="sm:hidden" aria-hidden /><span className="hidden sm:inline">{t(lang, 'home')}</span></a></Button>
       <Button variant="outline" size="sm" className="h-11" onClick={() => setLang(rtl ? 'en' : 'ar')}>{rtl ? 'EN' : 'عربي'}</Button>
-      <Button variant="outline" size="sm" className="h-11" onClick={swapTheme} aria-label={theme === 'dark' ? t(lang, 'theme_light') : t(lang, 'theme_dark')} title={theme === 'dark' ? t(lang, 'theme_light') : t(lang, 'theme_dark')}>{theme === 'dark' ? '☀' : '☾'}</Button>
-      {phase === 'app' && <BusyButton busy={signOutBusy} act="out" variant="outline" size="sm" className="h-11" busyLabel={t(lang, 'signing_out')} onClick={doSignOut}>{t(lang, 'signout')}</BusyButton>}
+      {/* The theme toggle is main's (CustomerPortalView on origin/main, lines 38, 82, 123); its glyph was a text character, now the icon set's. */}
+      <Button variant="outline" size="sm" className="h-11 min-w-11" onClick={swapTheme} aria-label={theme === 'dark' ? t(lang, 'theme_light') : t(lang, 'theme_dark')} title={theme === 'dark' ? t(lang, 'theme_light') : t(lang, 'theme_dark')}>{theme === 'dark' ? <Sun aria-hidden /> : <Moon aria-hidden />}</Button>
+      {phase === 'app' && <BusyButton busy={signOutBusy} act="out" variant="outline" size="sm" className="h-11 min-w-11" aria-label={t(lang, 'signout')} title={t(lang, 'signout')} busyLabel={t(lang, 'signing_out')} onClick={doSignOut}><LogOut className="sm:hidden" aria-hidden /><span className="hidden sm:inline">{t(lang, 'signout')}</span></BusyButton>}
     </div>
   </header>);
   return (<div dir={rtl ? 'rtl' : 'ltr'} data-theme={theme} className="osx min-h-screen bg-background text-foreground">

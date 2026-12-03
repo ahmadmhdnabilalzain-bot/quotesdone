@@ -58,8 +58,13 @@ function ProfileGate({ token, lang, theme, onDone }) {
   return (<AuthShell lang={lang}><Card className="w-full p-6 sm:p-7">
     <h1 className="font-head text-[20px] font-extrabold tracking-tight text-foreground">{t(lang, 'gate_title')}</h1>
     <div className={cn(S.sub, 'mt-1.5')}>{t(lang, 'gate_sub')}</div>
-    <Input className="mt-3" aria-label={t(lang, 'full_name')} autoComplete="name" placeholder={t(lang, 'full_name')} value={full_name} onChange={(e) => setFullName(e.target.value)} />
-    <Input className="mt-3" aria-label={t(lang, 'acct_phone')} type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t(lang, 'mobile_ph')} value={phone} onChange={(e) => setPhone(e.target.value)} />
+    {/* VISIBLE LABELS (WCAG 3.3.2; review of 3 Dec 2026, C9): name and mobile were named by their placeholders alone,
+        which vanish the moment a value is typed or pre-filled. Labelled as the date of birth already was, from the
+        copy the account page uses; the placeholder stays as the format hint. */}
+    <label htmlFor="qd-gate-name" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'full_name')}</label>
+    <Input id="qd-gate-name" autoComplete="name" placeholder={t(lang, 'full_name')} value={full_name} onChange={(e) => setFullName(e.target.value)} />
+    <label htmlFor="qd-gate-mobile" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'acct_phone')}</label>
+    <Input id="qd-gate-mobile" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t(lang, 'mobile_ph')} value={phone} onChange={(e) => setPhone(e.target.value)} />
     <label htmlFor="qd-dob" className={cn(S.sub, 'mt-3 mb-1 block')}>{t(lang, 'dob_label')}</label>
     {/* The native date picker follows the customer's chosen theme; it was pinned dark (audit 14 Sep). */}
     <Input id="qd-dob" type="date" className="mt-0" style={{ colorScheme: theme === 'light' ? 'light' : 'dark' }} value={dob} required aria-invalid={isUnder18(dob) || undefined} onChange={(e) => setDob(e.target.value)} />

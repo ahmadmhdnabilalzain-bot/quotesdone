@@ -643,8 +643,11 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
       <Button size="lg" className="mt-4" onClick={() => (posted.none ? onDone({ none: true, inquiry_id: posted.id, drawing_pages_withheld: posted.r && posted.r.drawing_pages_withheld, drawing_pages_withheld_message: posted.r && posted.r.drawing_pages_withheld_message }) : onDone(posted.r))}>{t(lang, 'nr_posted_view')}</Button>
     </section>
   );
+  // THE COMPOSER FITS ABOVE THE PHONE'S TAB BAR (review of 3 Dec 2026, C10): at 78vh the panel ran under the fixed bar at
+  // 390 x 844, so the typing box and the drop zone sat behind it. The height is also capped at the viewport less the bar
+  // (--qd-tabbar-h, set by PortalShell, already includes the safe-area inset) and the 88 px header band above it.
   return (
-    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 flex flex-col overflow-hidden border border-border" style={{ height: 'min(78vh, 720px)' }} aria-label={t(lang, 'nr_title')}>
+    <section dir={ar ? 'rtl' : 'ltr'} className="qd-panel mb-3.5 flex flex-col overflow-hidden border border-border" style={{ height: 'min(78vh, 720px, calc(100dvh - var(--qd-tabbar-h, 0px) - 5.5rem))' }} aria-label={t(lang, 'nr_title')}>
       {/* The status bar: the surface's name, and what it is doing now. */}
       <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border bg-secondary/60 px-4">
         <span className="min-w-0 truncate text-[12.5px] font-semibold text-muted-foreground">{t(lang, 'nr_kicker')}</span>
@@ -680,9 +683,11 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
           <M.div key={i} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.22 }}>
             {m.chip !== undefined
               ? <div className="flex justify-end"><div className="flex items-center gap-1.5 rounded-2xl border border-primary/30 bg-primary/15 px-3 py-2 text-[13px] text-foreground"><Paperclip className="h-3.5 w-3.5" aria-hidden /><bdi>{m.chip}</bdi></div></div>
-              : <div className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+              // A reply with no words (an intake turn that answered only with questions or options) draws no bubble: an empty
+              // grey pill sat under the greeting (review of 3 Dec 2026, C12). Its chips below still render.
+              : m.text ? <div className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div className={cn('max-w-[85%] whitespace-pre-wrap rounded-card px-3.5 py-2.5 text-copy leading-relaxed', m.role === 'user' ? 'bg-primary text-primary-foreground' : 'border border-border bg-secondary/60 text-foreground')}>{m.text}</div>
-                </div>}
+                </div> : null}
             {m === lastAssistant && m.retry && !thinking && (
               <div className="mt-1.5 ps-1">
                 <button type="button" data-testid="intake-retry" onClick={() => runIntake(m.retry.message, null, m.retry.turnId)}
@@ -818,7 +823,8 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!analyzing && !thinking) onAny(e.dataTransfer.files && e.dataTransfer.files[0]); }}
             className="mb-2.5 flex min-h-11 w-full items-center gap-2.5 rounded-btn border border-dashed border-foreground/30 bg-card px-3 text-start transition-colors hover:border-foreground/60 hover:bg-secondary/40 disabled:opacity-40">
             <Paperclip className="h-4 w-4 shrink-0 text-foreground" aria-hidden />
-            <span className="min-w-0 truncate text-[12.5px] text-muted-foreground">{t(lang, 'nr_drop')}</span>
+            {/* Wraps instead of truncating (review of 3 Dec 2026, C10): the Arabic list of formats was cut mid-word at 390 px. */}
+            <span className="min-w-0 py-2 text-[12.5px] leading-snug text-muted-foreground">{t(lang, 'nr_drop')}</span>
           </button>
         )}
         {/* THE BOX GETS ITS OWN LINE BELOW lg. Four tool buttons and Send share this row; at 375px they left the

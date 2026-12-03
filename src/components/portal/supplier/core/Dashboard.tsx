@@ -30,6 +30,7 @@ import { useDelayedFlag } from '@/components/ui/busy';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { Ltr } from '@/lib/Ltr';
+import { ChevronRight } from 'lucide-react';
 import { DASH_KEY, ME_KEY, fetchDashboard, fetchMe } from './session';
 import { readsMeNow } from '@/lib/supplierRegistrationReads';
 import { arDaysLeft, wentExpired, fmtDate } from './helpers';
@@ -176,7 +177,10 @@ function Dashboard({ token, lang, onExpired, noCompanyYet = false }) {
   useEffect(() => {
     const r = tabRow.current; if (!r) return;
     const b = r.querySelector('[aria-current="page"]') as HTMLElement | null;
-    if (b && r.scrollWidth > r.clientWidth) { const left = b.offsetLeft - r.offsetLeft; if (left < r.scrollLeft || left + b.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollTo({ left: Math.max(0, left - 16) }); }
+    // THE CURRENT TAB SITS IN THE MIDDLE OF THE ROW (review of 3 Dec 2026, S11): the old arithmetic only moved it when it was
+    // wholly out of view and left it cut under the fade ("Quotations submitt"), and its physical offsets were wrong in Arabic
+    // (scrollLeft runs negative there). scrollIntoView centres it in either direction; block 'nearest' leaves the page where it is.
+    if (b && r.scrollWidth > r.clientWidth) { try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (_e) { /* old browser */ } }
     tabEdge();
   }, [tab, !!ov]); // oxlint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const on = () => tabEdge(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
@@ -258,7 +262,8 @@ function Dashboard({ token, lang, onExpired, noCompanyYet = false }) {
           <div ref={tabRow} onScroll={tabEdge} data-testid="main-tabs" className={cn('qd-tabs flex flex-nowrap gap-1 overflow-x-auto relative p-1.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden')}>
             {MAIN_TABS.map((k) => <button key={k} type="button" data-nav-id={k} aria-current={tab === k ? 'page' : undefined} className={cn(S.tab, 'min-h-11 whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', tab === k && S.tabOn)} onClick={() => setTab(k)} onFocus={(e) => { try { e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (_e) { /* old browser */ } }}>{k === 'rfqs' ? TAB.rfqs + (ov.active_matches ? ' (' + ov.active_matches + ')' : '') : k === 'messages' && unread ? <>{TAB[k]} <span className="ms-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground tabular-nums">{unread}</span><span className="sr-only">{ar ? ' رسائل غير مقروءة' : ' unread'}</span></> : TAB[k]}</button>)}
           </div>
-          {tabMore.end ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-e-px w-10 rounded-e-[inherit] bg-linear-to-l from-secondary to-transparent sm:hidden rtl:bg-linear-to-r" /> : null}
+          {/* the fade carries a chevron (S11): a fade alone was read as a clipped label, not as "more tabs this way" */}
+          {tabMore.end ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-e-px flex w-12 items-center justify-end rounded-e-[inherit] bg-linear-to-l from-secondary from-40% to-transparent pe-1.5 text-muted-foreground sm:hidden rtl:bg-linear-to-r"><ChevronRight className="size-4 rtl:rotate-180" /></span> : null}
           {tabMore.start ? <span aria-hidden className="pointer-events-none absolute inset-y-px inset-s-px w-10 rounded-s-[inherit] bg-linear-to-r from-secondary to-transparent sm:hidden rtl:bg-linear-to-l" /> : null}
         </nav>
       </div>

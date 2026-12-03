@@ -108,7 +108,11 @@ export function ContentsRail({ title, list, footer }: { title: string; list: Hea
         </summary>
         <div className="mt-3 border-t border-line pt-3">{links}{footer}</div>
       </details>
-      <nav aria-label={title} className="sticky top-[92px] hidden max-h-[calc(100vh-120px)] overflow-y-auto pe-2 lg:block">
+      {/* Long documents (privacy, supplier agreement, terms) have more entries than a 900 px screen holds: the rail scrolls
+          inside the viewport below the 68 px header (dvh, so a mobile toolbar never hides its end), and its own scroll stops
+          at its ends instead of carrying on into the page. The bottom edge fades so a cut entry reads as "more below"; pb-8
+          lets the last entry scroll up clear of the fade. */}
+      <nav aria-label={title} className="sticky top-[92px] hidden max-h-[calc(100dvh-120px)] overflow-y-auto overscroll-contain pb-8 pe-2 mask-[linear-gradient(to_bottom,#000_calc(100%-40px),transparent)] lg:block">
         <div className="mb-3 px-2 font-mono text-body uppercase tracking-caps text-faint">{title}</div>
         {links}
         {footer}

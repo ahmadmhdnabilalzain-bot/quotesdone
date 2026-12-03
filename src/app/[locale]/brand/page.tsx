@@ -22,6 +22,7 @@ import {
   StatBlock, Stepper, FactBand, ProofBand,
 } from '@/components/ui/sealed';
 import { PAIRS, SWATCHES, contrast } from '@/lib/brandTokens';
+import { cn } from '@/lib/utils';
 
 // The living style guide for brand direction A "Sealed". It renders every token, both type scales,
 // every primitive in its states and every recipe, straight from the production components, so it
@@ -70,6 +71,14 @@ const EN_SCALE: [string, string, string][] = [
 ];
 // Literal class names: Tailwind only generates classes it can read whole in the source.
 const TRACK: [string, string][] = [['display', 'tracking-display'], ['tight', 'tracking-tight'], ['snug', 'tracking-snug'], ['normal', 'tracking-normal'], ['wide', 'tracking-wide'], ['caps', 'tracking-caps']];
+const MATERIALS: { name: string; cls: string; sample: string; use: string }[] = [
+  { name: 'Panel', cls: 'qd-panel', sample: 'Quote Q-0412 · 38,750 AED', use: 'Cards and panels on paper: white, a hairline, no shadow.' },
+  { name: 'Panel, hover', cls: 'qd-panel qd-lit qd-panel-hover', sample: 'Compare this quote', use: 'A panel the pointer can act on steps up one surface.' },
+  { name: 'Frame', cls: 'qd-frame', sample: 'boq / drawing-A-102.pdf', use: 'A window around real product content, labelled sample data.' },
+  { name: 'Fine grid', cls: 'qd-panel qd-grid-fine', sample: 'Drawing sheet, 1:100', use: 'The ruled ground under a drawing or plan.' },
+  { name: 'Ruled ticks', cls: 'qd-panel qd-ticks', sample: '01 · 02 · 03', use: 'A hairline with ticks above a figure or a ledger row.' },
+  { name: 'Ink ground', cls: 'qd-panel qd-ink', sample: 'The sample job', use: 'Product moments only: paper text on ink.' },
+];
 const ELEV: [string, string][] = [['e1', 'shadow-e1'], ['e2', 'shadow-e2'], ['e3', 'shadow-e3']];
 const RADII: [string, string, string][] = [['chip', '6', 'rounded-chip'], ['btn', '10', 'rounded-btn'], ['panel', '12', 'rounded-panel'], ['card', '16', 'rounded-card'], ['frame', '18', 'rounded-frame'], ['pill', '∞', 'rounded-pill']];
 const AR_SCALE: [string, string, string][] = [
@@ -123,11 +132,11 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                   {g.items.map((s) => {
                     const onNavy = contrast(s.hex, '#f4f6f8');
                     return (
-                      <div key={s.token} className="qd-panel overflow-hidden">
+                      <div key={s.name + s.hex} className="qd-panel overflow-hidden">
                         <div className="h-24 border-b border-line" style={{ background: s.hex }} />
                         <div className="flex flex-col gap-1 p-4">
                           <span className="text-small font-medium text-paper">{s.name}</span>
-                          <span className="font-mono text-label text-muted" dir="ltr">{s.hex} · {s.token}</span>
+                          <span className="font-mono text-label text-muted" dir="ltr">{s.hex.toUpperCase()}</span>
                           <span className="text-label text-faint">{s.role}</span>
                           <span className="font-mono text-label text-faint" dir="ltr">{onNavy.toFixed(2)}:1 on paper</span>
                         </div>
@@ -185,12 +194,12 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               <div className="qd-panel p-6">
                 <Kicker>Tracking scale</Kicker>
                 <div className="mt-5 flex flex-col gap-2 text-copy text-paper">
-                  {TRACK.map(([k, cls]) => <span key={k} className={cls}>tracking-{k} · Sealed</span>)}
+                  {TRACK.map(([k, cls]) => <span key={k} className={cls}>{k[0].toUpperCase() + k.slice(1)} · Sealed</span>)}
                 </div>
               </div>
               <div className="qd-panel p-6">
                 <Kicker>Floor</Kicker>
-                <p className="mt-5 text-copy text-muted">No text below 12px. In Arabic every tracking token is 0 (letter-spacing breaks the joins) and uppercase does nothing, so labels carry weight and a teal lead bar instead.</p>
+                <p className="mt-5 text-copy text-muted">No text below 12px. In Arabic every tracking token is 0 (letter-spacing breaks the joins) and uppercase does nothing, so labels carry weight and a short ink lead bar instead.</p>
               </div>
             </div>
           </div>
@@ -207,23 +216,28 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 04 MATERIALS ──────────────────────────────────────────────── */}
-        <Section id="materials" title="Materials" kicker="Glass · grain · key light · ruled grid">
+        <Section id="materials" title="Materials" kicker="Surfaces · hairlines · elevation · corners">
+          {/* each surface shows what it is for, not its class name (review 3 Dec 2026: the tiles were empty
+              boxes labelled with CSS classes) */}
           <div className="grid gap-4 md:grid-cols-3">
-            <div className="qd-panel qd-grain flex h-48 flex-col justify-end p-5"><Kicker>.qd-panel + .qd-grain</Kicker></div>
-            <div className="qd-panel qd-lit qd-panel-hover flex h-48 flex-col justify-end p-5"><Kicker>.qd-lit (hover)</Kicker></div>
-            <div className="qd-frame flex h-48 flex-col justify-end p-5"><Kicker>.qd-frame</Kicker></div>
-            <div className="qd-panel qd-grid-fine flex h-48 flex-col justify-end p-5"><Kicker>.qd-grid-fine</Kicker></div>
-            <div className="qd-panel qd-ticks flex h-48 flex-col justify-end p-5"><Kicker>.qd-ticks</Kicker></div>
-            <div className="qd-panel qd-keylight qd-mesh flex h-48 flex-col justify-end overflow-hidden p-5"><Kicker>.qd-keylight + .qd-mesh</Kicker></div>
+            {MATERIALS.map((m) => (
+              <div key={m.name} className={`${m.cls} flex min-h-48 flex-col justify-between gap-4 p-5`}>
+                <Kicker>{m.name}</Kicker>
+                <div>
+                  <div className="text-small font-medium text-paper">{m.sample}</div>
+                  <p className="mt-1 text-label text-muted">{m.use}</p>
+                </div>
+              </div>
+            ))}
           </div>
           <div className="mt-4 grid grid-cols-3 gap-4">
             {ELEV.map(([e, cls]) => (
-              <div key={e} className={`flex h-28 items-end rounded-card border border-line bg-surf p-4 ${cls}`}><Spec k="shadow-" v={e} /></div>
+              <div key={e} className={`flex h-28 items-end rounded-card border border-line bg-surf p-4 ${cls}`}><span className="text-label text-muted">Elevation {e.slice(1)}</span></div>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap gap-4">
             {RADII.map(([k, v, cls]) => (
-              <div key={k} className={`grid h-20 w-24 place-items-center border border-line2 bg-surf ${cls}`}><Spec k={k} v={v} /></div>
+              <div key={k} className={`grid h-20 w-24 place-items-center border border-line2 bg-surf text-center ${cls}`}><span className="text-label text-muted">{k[0].toUpperCase() + k.slice(1)}<br /><span className="tabular text-faint" dir="ltr">{v === '∞' ? 'round' : `${v} px`}</span></span></div>
             ))}
           </div>
         </Section>
@@ -268,13 +282,17 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               <Card>
                 <CardHeader><Kicker>Table</Kicker><CardTitle>Received quotes</CardTitle></CardHeader>
                 <Table>
-                  <TableHeader><TableRow><TableHead>Quote</TableHead><TableHead>Supplier</TableHead><TableHead>Status</TableHead><TableHead className="text-end">Total (AED)</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Quote</TableHead><TableHead>Supplier</TableHead><TableHead className="hidden sm:table-cell">Status</TableHead><TableHead className="text-end">Total (AED)</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {[['Q-0412', false, 'ok', 'Complete', '38,750'], ['Q-0415', false, 'warn', 'Missing item', '34,200'], ['Q-0419', true, 'revealed', 'Revealed', '41,900']].map(([q, open, v, s, a]) => (
                       <TableRow key={q as string}>
-                        <TableCell className="font-mono text-teal-light">{q as string}</TableCell>
-                        <TableCell><Seal open={open as boolean} className={open ? 'qd-revealed' : undefined}>Sample Flooring Co.</Seal></TableCell>
-                        <TableCell><Badge variant={v as 'ok'} dot>{s as string}</Badge></TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-teal-light">{q as string}</TableCell>
+                        {/* at 390 the status rides under the supplier, so the four columns fit the card (review 3 Dec 2026) */}
+                        <TableCell>
+                          <Seal open={open as boolean} label="Supplier sealed" className={cn('whitespace-nowrap', open && 'qd-revealed')}>Sample Flooring Co.</Seal>
+                          <div className="mt-1.5 sm:hidden"><Badge variant={v as 'ok'} dot>{s as string}</Badge></div>
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell"><Badge variant={v as 'ok'} dot>{s as string}</Badge></TableCell>
                         <TableCell className="text-end font-mono" dir="ltr">{a as string}</TableCell>
                       </TableRow>
                     ))}
@@ -287,13 +305,13 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 06 RECIPES ────────────────────────────────────────────────── */}
-        <Section id="recipes" title="Recipes" kicker="Composed pieces for wave 2 · components/ui/sealed">
+        <Section id="recipes" title="Recipes" kicker="Composed pieces built from the primitives">
           <div className="flex flex-col gap-16">
             <SectionHead kicker="Section head" title="Suppliers compete. You stay unseen." lead="Describe the job once. Licence-verified suppliers quote blind. You see the top three, levelled, and pay 3% only to reveal one." />
 
             <Bento>
               <BentoTile span={4} tall kicker="Levelling" title="Three quotes, one grid" visual={
-                <ProductFrame title="compare / Q-0412" sampleLabel={t.sample} status="Live" className="absolute inset-4 rounded-panel!">
+                <ProductFrame title="compare / Q-0412" sampleLabel={t.sample} status="Live" className="m-4 rounded-panel! md:absolute md:inset-4 md:m-0">
                   <ComparisonShowcase suppliers={['A', 'B', 'C']} best={1} totals={['38,750', '36,900', '34,200']}
                     labels={{ item: 'Item', total: 'Total AED', missing: 'Missing', best: 'Best' }}
                     rows={[{ item: 'Gypsum partitions', values: ['9,400', '9,100', '8,800'] }, { item: 'Ceiling works', values: ['7,250', '6,900', '7,000'] }, { item: 'Paint & finishes', values: ['5,600', '5,400', '5,900'] }, { item: 'MEP first fix', values: ['16,500', '15,500', null] }]} />
@@ -349,7 +367,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 07 CONTRAST ───────────────────────────────────────────────── */}
-        <Section id="contrast" title="Contrast" kicker="WCAG AA over every token pair · scripts/brand_contrast.mjs">
+        <Section id="contrast" title="Contrast" kicker="WCAG AA over every text and ground pair">
           <Card>
             <Table>
               <TableHeader><TableRow><TableHead>Pair</TableHead><TableHead>Sample</TableHead><TableHead className="text-end">Ratio</TableHead><TableHead className="text-end">AA</TableHead></TableRow></TableHeader>
@@ -359,9 +377,9 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                   return (
                     <TableRow key={p.use}>
                       <TableCell className="text-muted">{p.use}</TableCell>
-                      <TableCell><span className="rounded-chip px-2.5 py-1 text-small font-medium" style={{ color: p.fg, background: p.bg }}>Aa 12,400</span></TableCell>
+                      <TableCell><span className="inline-block whitespace-nowrap rounded-chip px-2 py-1 text-small font-medium tabular" style={{ color: p.fg, background: p.bg }}>Aa 12,400</span></TableCell>
                       <TableCell className="text-end font-mono" dir="ltr">{r.toFixed(2)}:1</TableCell>
-                      <TableCell className="text-end"><Badge variant={r >= p.min ? 'ok' : 'danger'}>{r >= p.min ? `≥ ${p.min}` : 'fail'}</Badge></TableCell>
+                      <TableCell className="text-end"><Badge className="whitespace-nowrap" variant={r >= p.min ? 'ok' : 'danger'}>{r >= p.min ? `≥ ${p.min}` : 'fail'}</Badge></TableCell>
                     </TableRow>
                   );
                 })}
