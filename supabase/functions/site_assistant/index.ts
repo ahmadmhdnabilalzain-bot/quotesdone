@@ -117,9 +117,14 @@ const seatRead = (signedIn: boolean) => ttlMemo(LIMITS_TTL_MS, async () => {
   catch (_e) { return null; }
 });
 const seatFor = { in: seatRead(true), out: seatRead(false) };
-async function rl(key: string, limit: number, seconds: number): Promise<boolean> {
-  try { const { data, error } = await admin.rpc('rl_check', { p_key: key, p_limit: limit, p_seconds: seconds }); if (error) return true; return data !== false; }
-  catch (_e) { return true; } // limiter unavailable must not take the public assistant offline
+// A LIMITER THAT CANNOT ANSWER IS A REFUSAL (pre-launch audit, 3 Dec 2026). It used to answer "allowed" when rl_check errored, so
+// a database fault removed every cap on a public endpoint that spends model credit. Now it answers "refused" and marks the turn's
+// `fault`, so the refusal goes out as the ordinary rate-limited reply (HTTP 200: turn_outcome.test.ts pins that index.ts has no
+// 5xx exit) and the log names the real cause instead of blaming the visitor.
+// prevented by: site_assistant/a_limiter_that_cannot_answer_is_a_refusal.test.ts
+async function rl(key: string, limit: number, seconds: number, fault: { down: boolean }): Promise<boolean> {
+  try { const { data, error } = await admin.rpc('rl_check', { p_key: key, p_limit: limit, p_seconds: seconds }); if (error) { fault.down = true; return false; } return data !== false; }
+  catch (_e) { fault.down = true; return false; }
 }
 async function logRun(status: string, counts: Record<string, unknown>, note: string) {
   try { await admin.from('agent_runs').insert({ agent: 'site_assistant', status, counts, note: String(note || '').slice(0, 500), finished_at: new Date().toISOString() }); } catch (_e) { /* */ }
@@ -286,9 +291,10 @@ async function handle(req: Request, T: Timer): Promise<Response> {
     // THE WHOLE CHAIN IN ONE ROUND TRIP (limit_chain.ts, 11 Nov 2026 load test): the buckets below, the visitor cap's included,
     // are spent by one fn_rl_check_chain call in this order; `hit` answers each question from it, and anything it did not
     // spend (or a database without the function) is spent the old way, one call each.
+    const limiterFault = { down: false };
     const hitP = prefetchLimits((fn, args) => admin.rpc(fn, args), widgetChain({ who: !!who, hasConv, firstTurn, ip, conv: hasConv ? conv : '', rlKey, rlLimit,
       ipLimit, ipHardLimit: lim.site_assistant_ip_hard_hour, globalKey, dayLimit, capConv: lim.site_assistant_visitor_conv_day, capIp: lim.site_assistant_visitor_ip_day }))
-      .then((pre) => { T.limits_chained = pre ? 1 : 0; return hitFrom(pre, rl); });
+      .then((pre) => { T.limits_chained = pre ? 1 : 0; return hitFrom(pre, (k, l, sec) => rl(k, l, sec, limiterFault)); });
     const pRate = (async () => {
     const hit = await hitP;
     let ipOk: boolean; let hardOk: boolean | undefined, startOk: boolean | undefined, convOk: boolean | undefined;
@@ -303,7 +309,7 @@ async function handle(req: Request, T: Timer): Promise<Response> {
     }
     const globalOk = ipOk ? await hit(globalKey, dayLimit, 86400) : true;
     lap('ratelimit');
-    return { ipOk, globalOk, bucket: refusedBucket({ who: !!who, hasConv, hardOk, startOk, convOk, ipOk, globalOk }) };
+    return { ipOk, globalOk, bucket: limiterFault.down ? 'limiter_unavailable' : refusedBucket({ who: !!who, hasConv, hardOk, startOk, convOk, ipOk, globalOk }) };
     })();
     // THE WHOLE CONVERSATION (_shared/chat_history.ts, 18 Oct 2026). This was b.history.slice(-6) at 600 characters each,
     // so the founder's wardrobe dimensions were gone by the fourth turn. Every turn is stored in assistant_logs under
@@ -357,7 +363,9 @@ async function handle(req: Request, T: Timer): Promise<Response> {
     if (!ipOk || !globalOk) {
       // the bucket that refused is named (limit_chain.ts refusedBucket); before 11 Nov 2026 the row said only 'ip' or 'global_day'
       await logRun('error', { rate_limited: 1, scope: !ipOk ? 'ip' : 'global_day', bucket, first_turn: firstTurn, load_run: !!loadTag, chained: T.limits_chained ?? null },
-        !ipOk
+        limiterFault.down
+          ? 'site_assistant could not reach its rate limiter (rl_check) and refused the turn: no model call was made and no credit was spent. Check the database.'
+          : !ipOk
           ? ('site_assistant refused a caller that asked for more than ' + ipLimit + ' messages in an hour from one address. No model call was made and no credit was spent. A real visitor never reaches this; sustained hits mean someone is scripting the public endpoint. Tune app_secrets.site_assistant_ip_hour if genuine visitors are being turned away.')
           : ('site_assistant hit the GLOBAL daily ceiling of ' + dayLimit + ' visitor messages. Further messages are refused today to cap model spend. This ceiling exists because the per-IP cap trusts a forgeable X-Forwarded-For header - if real traffic has genuinely grown, raise app_secrets.site_assistant_global_day, do not remove the ceiling.'));
       return J({ reply: RL_REPLY, rate_limited: true, bucket });
