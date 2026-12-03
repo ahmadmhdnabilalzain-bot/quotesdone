@@ -2558,3 +2558,5 @@ scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_ar
 scripts/sql/the_company_knows_its_own_brand_in_ink_and_paper.sql
 # 3 Dec 2026 (ceo): the main web address is quotesdone.ae: app_secrets.public_site_url moves; the unsubscribe and mail-asset bases stay on quotesdone.com on purpose (NOT run; the lead applies it).
 scripts/sql/the_main_web_address_is_quotesdone_ae.sql
+# 3 Dec 2026 (ceo): fn_cancel_inquiry and fn_edit_inquiry raise on a NULL customer instead of skipping the ownership check (pre-launch audit; NOT run; the lead applies it).
+scripts/sql/a_null_customer_no_longer_skips_the_ownership_check_on_cancel_and_edit.sql
