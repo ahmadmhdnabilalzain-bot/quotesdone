@@ -681,7 +681,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
             </ul>
           </div>
         )}
-        {nothingListed ? <p className={cn(sub, 'border-t border-border py-3')}>{F.nothing_yet}</p> : null}
+        {nothingListed ? <p className={cn(sub, 'max-w-none border-t border-border py-3')}>{F.nothing_yet}</p> : null}
         {/* what he took out stays offered back until Confirm (finding 9 of 21 Sep: removable only by him, and undoable; round-2 review of
             slice 4, finding A: a service from a card answer or screen 1 too) */}
         {takenOut.length > 0 && (
