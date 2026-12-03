@@ -14,6 +14,9 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/brand/make_kit.mjs
   has its own browser installed.
 - The script checks every PNG's pixel size against the table and stops on a mismatch.
 - `WHERE_TO_USE.txt` is written by the script, one line per file.
+- `bucket_manifest.json` is written by the script, read back from disk: each key is a bucket path, each
+  value the file in this repository. Files under `_bucket_root/` are keyed by their bare name (the bucket
+  root); every other file is keyed `kit/<path>`. Upload from it; do not retype the paths.
 
 ## The brand
 
@@ -23,14 +26,17 @@ then the wordmark "QuotesDone" (Montserrat: "Quotes" 700, "Done" 300). The mark'
 the wordmark's cap height; the gap is 0.3 of the mark's width.
 
 Tiles (avatars, app icons, store icon) are an ink square with the paper mark at 60% of the width,
-shifted 2% left. Favicons and the PWA 192 icon have rounded corners; all others are square.
+shifted 2% left. Favicons, `qd_mark_256.png` and the PWA 192 icon have rounded corners; all others are square.
 
 ## Formats
 
 - PNG: every raster in the kit, at the pixel size in its file name.
 - ICO: `favicon.ico` holds one 32 px PNG.
-- SVG: the mark (`mark_*.svg`, strokes only, no font) and the tile. There is no SVG lockup: the
-  wordmark would need a font installed or its text converted to outlines. Use the PDF lockups instead.
+- SVG: the lockup in black, ink and white (`mark_*.svg`, 1859 x 460, viewBox 0 0 1859 460). Montserrat is
+  embedded as base64 in a `<style>` @font-face, so the file renders with no font installed. The square
+  background is `brand_square_bg.svg`, one rectangle.
+- `_bucket_root/` holds the files the brand bucket serves at its root (see the manifest). They are
+  generated here like every other file.
 - PDF: the mark and the lockup, with the text drawn as outlines by Chromium's `page.pdf()`.
 
 ## Storage paths the code depends on
@@ -43,10 +49,9 @@ relying on either.
 | Code or setting | Bucket path (public `brand` bucket) | Produced by this kit? |
 |---|---|---|
 | E-mail header logo (`app_secrets.email_logo_url`) | `kit/04_Web_App_Icons/PWA_192_192x192.png` | Yes: `04_Web_App_Icons/PWA_192_192x192.png`. Replacing the file at that path changes the mail logo without a code change. |
-| `qd_lockup_dark.png` (read by `supabase/functions/pdf_native/render.ts` and cited in the agent knowledge seed) | `qd_lockup_dark.png` at the bucket root | No. It is a file of the older corporate kit, not of this kit. The nearest file here is `05_Logo_Lockups/horizontal_OnDark_transparent.png`. Swapping the root file is a decision for its owner. |
-| `icon_192.png` (`supabase/functions/_shared/code_email.ts` `LOGO`, and the `/m/brand/icon_192.png` path) | `icon_192.png` at the bucket root | No. The e-mail logo setting moved to `PWA_192_192x192.png`; this root file is the old one. Point `code_email.ts` at the kit path if it still matters. |
+| `qd_lockup_dark.png` (read by `supabase/functions/pdf_native/render.ts` and cited in the agent knowledge seed) | `qd_lockup_dark.png` at the bucket root | Yes: `_bucket_root/qd_lockup_dark.png` (paper lockup, transparent, 1859 x 460). Uploading it replaces the bucket's file at that path. |
+| `icon_192.png` (`supabase/functions/_shared/code_email.ts` `LOGO`, and the `/m/brand/icon_192.png` path) | `icon_192.png` at the bucket root | Yes: `_bucket_root/icon_192.png` (square ink tile, 192 px). The e-mail logo setting moved to `PWA_192_192x192.png`; `code_email.ts` still reads this root path. |
 
 ## Not in the kit
 
-- The old `ORIGINAL_approved_master_800.png` (history; the founder-approved square of the previous brand).
 - Anything with a person's name or contact details. The business card carries the logo only.
