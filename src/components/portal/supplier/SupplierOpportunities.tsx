@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { callShared } from './api';
+import { categoryLabel } from '@/lib/categoryLabel';
 import { PanelError, PanelLoading, panelErrorCode } from './PanelState';
 
 type Lang = 'en' | 'ar';
@@ -123,7 +124,7 @@ export default function SupplierOpportunities({ token, lang = 'en' }:
             <div className="min-w-0">
               <h3 className="text-[13.5px] font-semibold text-foreground">{o.project_title}</h3>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {[o.category, o.emirate].filter(Boolean).join(' · ')}
+                {[o.category ? categoryLabel(o.category, lang) : '', o.emirate].filter(Boolean).join(' · ')}
                 {o.estimated_value != null && <> · {t(lang, 'value')} {o.estimated_value}</>}
               </p>
             </div>

@@ -2333,6 +2333,12 @@
     min-width: 220px;
     padding: 26px 24px 28px;
   }
+  /* /how-we-verify: the four cards sit side by side at full width, and their copy runs from 4 to 24 lines, so top-aligned
+     they ended at four different heights (review of 3 Dec 2026, P6). They stretch to one height. The content HTML pins
+     align-items:flex-start inline (marketing.json, also on /contact), hence !important, scoped to this page alone. */
+  .mk-how-we-verify .steps {
+    align-items: stretch !important;
+  }
   .mk .step :is(ul, ol) {
     margin: 8px 0 0;
     padding-inline-start: 18px;

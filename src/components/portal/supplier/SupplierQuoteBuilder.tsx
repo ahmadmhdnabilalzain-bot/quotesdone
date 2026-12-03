@@ -21,6 +21,7 @@
 // cannot reach a quote the platform would otherwise refuse by coming through this door instead.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { call, callShared } from './api';
+import { categoryLabel } from '@/lib/categoryLabel';
 import { PanelError, panelErrorCode, panelErrorText } from './PanelState';
 // The one money formatter. `price` is the market-price variant: an em dash for a figure the
 // platform has not computed, rounded to the dirham, and the routine's own currency.
@@ -244,7 +245,7 @@ export default function SupplierQuoteBuilder({ token, lang = 'en' }: { token?: s
             >
               <span className="block truncate font-medium">{otitle(o)}</span>
               <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
-                {[o.category, o.emirate].filter(Boolean).join(' · ')}
+                {[o.category ? categoryLabel(o.category, lang) : '', o.emirate].filter(Boolean).join(' · ')}
                 {/* SP-I-02: "% match" was English on /ar too. */}
                 {typeof o.match_pct === 'number' ? ' · ' + o.match_pct + '% ' + (lang === 'ar' ? 'ملاءمة' : 'match') : ''}
               </span>
