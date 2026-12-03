@@ -19,7 +19,7 @@ import WorkspaceHelp from './supplier/WorkspaceHelp';
 import { call } from './supplier/api';
 import { drop } from '@/components/me/prefetch';
 import { Button } from '@/components/ui/button';
-import { BrandMark } from '@/components/BrandMark';
+import { Wordmark } from '@/components/Wordmark';
 import { warmSupplier, SB } from './supplier/core/session';
 import { warmsMe } from '@/lib/supplierRegistrationReads';
 import { t } from './supplier/core/copy';
@@ -254,8 +254,7 @@ export function SupplierPortal() {
         {/* L6 (12 Nov 2026, browser walk): at 200 % zoom the wordmark ran under the buttons; it is the part that gives way (min-w-0
             + truncate), the buttons never shrink, and the link is 44 px tall for a thumb. */}
         <a className="group flex min-h-11 min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[15px] font-extrabold text-foreground no-underline font-head" href={rtl ? '/ar' : '/'}>
-          <BrandMark className="h-7 w-7 shrink-0 transition-transform duration-500 group-hover:rotate-[8deg]" />
-          <span className="truncate">QuotesDone <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
+          <span className="truncate"><Wordmark /> <span className="hidden sm:inline font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary align-middle">{t(lang, 'brand_sub')}</span></span>
         </a>
         <div className="flex gap-2 items-center shrink-0">
           {THEME_CHOICE && (<>

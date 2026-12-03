@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useBusy, BusyButton } from '@/components/ui/busy';
 import SupportRatingPrompt from '@/components/portal/SupportRatingPrompt';
 import { t } from '../portalText';
-import { BrandMark } from '@/components/BrandMark';
+import { Wordmark } from '@/components/Wordmark';
 import { SB, call } from '../api';
 import { S } from '../styles';
 import { Login } from './Login';
@@ -115,7 +115,7 @@ function CustomerPortalView() {
   // single-card screens with no navigation to render; the marketing-style bar is right there and
   // wrong the moment the customer is actually inside, which is where PortalShell takes over.
   const strip = (<header className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 bg-background/95 border-b border-border shadow-e1">
-    <a className="flex min-w-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><BrandMark className="h-8 w-8 shrink-0" /><span className="truncate">QuotesDone <span className="hidden font-mono text-label uppercase tracking-caps text-primary sm:inline">{t(lang, 'brand_sub')}</span></span></a>
+    <a className="flex min-w-0 items-center gap-2 font-head text-base font-semibold tracking-snug text-foreground no-underline" href="/"><span className="truncate"><Wordmark /> <span className="hidden font-mono text-label uppercase tracking-caps text-primary sm:inline">{t(lang, 'brand_sub')}</span></span></a>
     <div className="flex gap-2 items-center">
       {/* h-11 — 44px, the minimum tap target; size="sm" is 32 (CP-13). */}
       <Button asChild variant="outline" size="sm" className="h-11"><a href="/">{t(lang, 'home')}</a></Button>
