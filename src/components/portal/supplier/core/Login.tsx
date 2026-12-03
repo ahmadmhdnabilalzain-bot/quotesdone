@@ -26,8 +26,8 @@ function InviteBanner({ invite, lang, onStart }) {
       <Card className="qd-panel p-5" role="status">
         <div className="text-[15px] font-bold text-foreground">{ar ? 'رابط الدعوة هذا غير صالح أو انتهت صلاحيته.' : 'This invitation link is not valid or has expired.'}</div>
         <div className={cn(S.sub, 'mt-2 max-w-[62ch]')}>
-          {ar ? 'يمكنكم إنشاء حساب أدناه وتسجيل شركتكم مباشرةً، أو مراسلتنا على management@quotesdone.com.'
-              : 'You can still create an account below and register your company, or write to management@quotesdone.com.'}
+          {ar ? 'يمكنكم إنشاء حساب أدناه وتسجيل شركتكم مباشرةً، أو مراسلتنا على info@quotesdone.com.'
+              : 'You can still create an account below and register your company, or write to info@quotesdone.com.'}
         </div>
       </Card>
     </section>

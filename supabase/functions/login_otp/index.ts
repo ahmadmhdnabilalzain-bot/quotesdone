@@ -179,7 +179,7 @@ async function mintSession(email: string, emailProven: boolean, facts: AccountFa
 // no row for him at all. Every Twilio credential was provisioned and authenticating (Verify
 // service "QuotesDone", HTTP 200), and the OS sign-in still emailed a code, because the phone
 // could not be turned into an account. Checked FIRST and on the last nine digits like the other
-// two branches, so +971 50 931 9355 and 0509319355 both land.
+// two branches, so the founder's mobile and the founder's mobile in local form both land.
 async function resolveAdminEmailByPhone(e164: string): Promise<string | null> {
   const admins = (await sec('admin_mfa_phone') || '').split(',').map((s) => s.replace(/\D/g, '')).filter((s) => s.length >= 9);
   // THE WHOLE NUMBER, NOT ITS LAST NINE DIGITS (security review 17 Nov 2026): +44 7501 234567 and +1 650 123 4567 end in the
@@ -189,20 +189,20 @@ async function resolveAdminEmailByPhone(e164: string): Promise<string | null> {
   return first || null;
 }
 // A PHONE NUMBER IS NOT AN IDENTITY (13 Aug 2026). The founder registered as a customer with
-// djzaino@outlook.com, signed in on his mobile, and /me showed him management@quotesdone.com —
+// a personal e-mail address, signed in on his mobile, and /me showed him the admin e-mail address —
 // somebody else's account. Three production records agree on why: app_secrets.admin_mfa_phone is
-// his mobile (+971509319355), admin_emails[0] is management@quotesdone.com, and the line below
+// his mobile (the founder's mobile), admin_emails[0] is the admin e-mail address, and the line below
 // consulted resolveAdminEmailByPhone FIRST and UNCONDITIONALLY — before it ever looked at `kind`.
 // So a customer signing in by SMS from an admin's number was handed the admin's account every
 // time. The 19:44:14 phone_verifications row records that resolver returning
-// management@quotesdone.com, and auth.users.last_sign_in_at for that address is 19:44:27.
+// the admin e-mail address, and auth.users.last_sign_in_at for that address is 19:44:27.
 //
 // The admin branch was added on 10 Aug to give the OS a mobile sign-in (b0bc419). That was right;
 // putting it in the SHARED resolver was not. It now runs only for kind='admin', which /os sends.
 //
 // AND THE OTHER TWO BRANCHES COULD NOT BE TRUSTED EITHER: both were ilike + limit(1) with no
 // ORDER BY, so with two rows on one number Postgres returned whichever it liked. Two customers
-// share +971509319355 on production today. In the UAE a number is shared by families, colleagues
+// share the founder's mobile on production today. In the UAE a number is shared by families, colleagues
 // and one office landline for a whole company, so `customers.phone` is deliberately NOT unique —
 // see the comment on the column. The consequence of allowing it to repeat is that a phone may
 // only ever CONFIRM an identity, never SELECT one: if a number maps to more than one account we

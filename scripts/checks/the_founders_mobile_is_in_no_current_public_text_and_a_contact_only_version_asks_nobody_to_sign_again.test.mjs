@@ -20,6 +20,8 @@ import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { privacyAt18 } from '../lib/privacy_1_9.mjs';
+import { privacyAt19 } from '../lib/privacy_1_10.mjs';
+import { cookieAt15 } from '../lib/cookie_1_6.mjs';
 import { functionSource } from '../lib/function_sources.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -29,7 +31,10 @@ const whole = (p) => (p === 'supabase/functions/supplier_api/index.ts' ? functio
 const legal = JSON.parse(read('src/content/legal.json'));
 // 3 Nov 2026: Privacy 1.9 (one sentence on invitation opens, scripts/lib/privacy_1_9.mjs) replaced 1.8. The comparisons below
 // are about 1.8, so they read 1.8 rebuilt from the current text with exactly the 1.9 edits undone (it throws if any is missing).
-legal.privacy = { en: { ...legal.privacy.en, html: privacyAt18(legal.privacy.en.html, 'en') }, ar: { ...legal.privacy.ar, html: privacyAt18(legal.privacy.ar.html, 'ar') } };
+// 3 Dec 2026: the current privacy is 1.10; undo the 1.10 edits to reach 1.9, then the 3 Nov edits to reach 1.8.
+legal.privacy = { en: { ...legal.privacy.en, html: privacyAt18(privacyAt19(legal.privacy.en.html, 'en'), 'en') }, ar: { ...legal.privacy.ar, html: privacyAt18(privacyAt19(legal.privacy.ar.html, 'ar'), 'ar') } };
+// 3 Dec 2026: the current cookie policy is 1.6; undo the 1.6 edits to reach 1.5 (the version these checks read).
+legal['cookie-policy'] = { en: { ...legal['cookie-policy'].en, html: cookieAt15(legal['cookie-policy'].en.html, 'en') }, ar: { ...legal['cookie-policy'].ar, html: cookieAt15(legal['cookie-policy'].ar.html, 'ar') } };
 const facts = JSON.parse(read('src/content/company_facts.json'));
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const MOBILE = /50[ .-]?931[ .-]?9355|509319355/;
@@ -42,16 +47,19 @@ test('no current legal text prints the mobile in either language, and each conta
     if (archived(k)) continue;
     for (const g of ['en', 'ar']) assert.doesNotMatch(v[g].html, MOBILE, `${k}/${g} prints the founder's mobile`);
   }
+  // 3 Dec 2026 (owner's decision): the CURRENT texts print no phone number and give info@quotesdone.com instead.
+  const current = JSON.parse(read('src/content/legal.json'));
   for (const k of ['privacy', 'cookie-policy', 'supplier-agreement']) for (const g of ['en', 'ar']) {
-    assert.ok(legal[k][g].html.includes(CALL), `${k}/${g} lacks the calling number`);
-    assert.ok(legal[k][g].html.includes(WA), `${k}/${g} lacks the WhatsApp number`);
+    assert.ok(!current[k][g].html.includes(CALL), `${k}/${g} still prints the calling number`);
+    assert.ok(!current[k][g].html.includes(WA), `${k}/${g} still prints the WhatsApp number`);
+    assert.ok(current[k][g].html.includes('info@quotesdone.com'), `${k}/${g} does not give info@quotesdone.com`);
   }
   assert.doesNotMatch(read('supabase/functions/_shared/supplier_agreement.ts'), MOBILE, 'the text a new supplier accepts prints the mobile');
 });
 
 test('the new versions are labelled in both languages and the one source of company facts names them', () => {
   // privacy 1.9 (3 Nov 2026) superseded 1.8; an_invitation_open_is_measured_on_a_tracked_share.test.mjs pins that step
-  assert.deepEqual([facts.documents.privacy.version, facts.documents['cookie-policy'].version], ['1.9', '1.5']);
+  assert.deepEqual([facts.documents.privacy.version, facts.documents['cookie-policy'].version], ['1.10', '1.6']);
   // 15 Nov 2026: Supplier Agreement v18 (clause 12, quotation validity, ledger 1697) replaced v17 and carries it; v17 is archived
   // byte-exact. the_supplier_agreement_v18_..._asks_nobody_to_sign_again.test.mjs pins v18, the module and its hash.
   assert.ok(facts.surfaces.archived_documents.includes('supplier-agreement-v16') && facts.surfaces.archived_documents.includes('supplier-agreement-v17'));

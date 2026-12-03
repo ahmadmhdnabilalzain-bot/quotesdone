@@ -191,3 +191,47 @@ Values for the lead to confirm before running: the stored label is 'Customer Ter
 writes the same &amp; form for v12); the three archived rows do not already exist; `trg_pages_legal_sync` behaves as the v18
 script assumes.
 Not run: no SQL was run against any database from this session.
+
+## 13. Review round and the owner's answers (3 Dec 2026)
+
+### 13a. Owner's decided items (recorded as decided, 3 Dec 2026)
+1. Old signed archive pages (terms v9 to v11, supplier-agreement v10 to v18, privacy 1.6): LEFT AS THEY ARE. They still show old numbers when opened by URL. Decided.
+2. The suppliers mailbox named in the live Terms (clause 5 and the complaints rule): KEPT. Not changed to info@. Decided.
+3. "final contact attempt by phone, WhatsApp or email" (terms, supplier agreement, refund policy): KEPT. Decided.
+4. `.claude/memory` files with the founder's personal details: LEFT. The repository is to be made private. Paths only (12 tracked files):
+   a-contact-only-terms-version-asks-nobody-to-sign-again.md, a-phone-may-confirm-never-select.md, all-conversations-are-kept-for-sales.md,
+   checkpoint-14-sep-night-what-is-live-and-what-carries.md, checkpoint-22-sep-marketing-seat-live.md, checkpoint-9-sep-the-accountant-and-the-books.md,
+   founder-landline-and-mobile.md, no-test-email-to-the-founders-own-inboxes.md, the-door-is-open-second-customer.md,
+   the-founder-command-channel-is-proved-end-to-end.md, the-meta-business-portfolio-and-the-licence-facts.md, whatsapp-reply-model-was-never-shown-the-conversation.md.
+
+### 13b. Review items (lead's review of d94fe36), status on this branch
+1. Supplier portal change note (`src/components/portal/supplier/core/Agreement.tsx`): REWRITTEN for v19: info@quotesdone.com and the contact form, no numbers. DONE.
+   A v19 entry was added to the change-note map, and v18 was added to ARCHIVED_AGREEMENTS.
+2. Supplier portal copy with the management address: `core/Login.tsx` (2) and `serverCopy.ts` (5): management address replaced by info@quotesdone.com. DONE.
+   Functional or placeholder, not changed: `whatsappChoiceText.ts` and `core/copy.ts` (example numbers in form hints), `mobileChange.ts` and `uaeMobile.ts` (formatters and comments).
+3. Three pinned checks failing on the branch: fixed by successor pins, not weakened (see 13c).
+4. Versioning of unsigned texts: the repo's practice is that a signed text is archived byte-identical (terms, supplier agreement), and an unsigned text is
+   archived only where it was archived before (privacy 1.6 and refund 1.8 are the only archived unsigned texts). The founders-mobile reissue (privacy 1.8, cookie 1.5)
+   and the 3 Dec reissue (privacy 1.10, cookie 1.6, refund 1.10, acceptable use 1.5, complaints 1.5) followed that rule: no archive. The reversal helpers
+   (scripts/lib/privacy_1_10.mjs, scripts/lib/cookie_1_6.mjs) keep the earlier checks reconstructable from the current text instead.
+5. The customer carry key: `customer_terms_carries_from`, read by `_shared/customer_terms.ts` (customerTermsCarriedFrom) and used by
+   `customer_api/actions/inquiry_create.ts`. The reissue script creates it with the value 'v11'. Confirmed against the code.
+6. Privacy and Cookie contact-form line: the duplicated wording is fixed in English and Arabic ("Contact form: on our website").
+7. `quote_documents.test.ts` and `every_document_we_issue.test.ts`: byte-identical to b87d989 (checked with git diff).
+8. Personal data in code comments: REPLACED with placeholders in `supabase/functions/login_otp/index.ts` (8 comment lines) and `supabase/functions/kyc/index.ts` (1 comment line). No code changed.
+
+### 13c. Checks (legal-related, 19 test files, 108 tests)
+- On b87d989: 103 pass, 0 fail (exit 0).
+- On this branch: 103 pass, 0 fail (exit 0).
+- What changed in the checks, and why (no assertion removed or weakened):
+  - `company_facts_agree_everywhere`: v18 added to the portal ARCHIVED_AGREEMENTS list (the archive is served).
+  - `the_supplier_agreement_v18_...`: the v18 text checks read the byte-exact archive `supplier-agreement-v18`; the registry and module checks now pin v19 (3 Dec 2026) and v19 carries v18; the v18 SQL file keeps its historical pins; the archived-list regex accepts v17 anywhere in the list.
+  - `the_founders_mobile_...`: the reconstruction runs through the 1.10 and 1.6 reversals; the first test asserts the new rule on the CURRENT text (no calling number, no WhatsApp number, info@ present); the facts pin is 1.10 and 1.6.
+  - `an_invitation_open_...`: the facts pin is 1.10; the 1.9 text is rebuilt from 1.10; the 1.9 registry SQL is compared with the 1.9 page.
+  - `the_site_basics_of_the_10_november_audit_...`: the render count is 20 (v19 current and archives v10 to v18, both languages); the old count was 18.
+- Deno-based checks were not run here.
+
+### 13d. Still open
+- Legal reissue database script: written, not run (see section 12). Needs the confirmations listed there.
+- Stored knowledge rows and the knowledge routines: unchanged (section 10 and 11 of this audit).
+- Nothing has been applied to any database.

@@ -406,7 +406,7 @@ async function handle(req: Request, meta: { action?: string; fixture?: boolean }
       if (await phoneRateLimited(phone, email)) { await logRun('ok', { action, kind, rate_limited: true }, 'rate limit hit: 5+ code requests for this number in the last hour'); return J({ error: 'Too many code requests. Please try again later.', code: 'sms_rate_limited' }, 429); }
       // LANDLINE FALLBACK (12 Aug 2026). Twilio Verify refuses SMS to a landline with error 21635,
       // and the only customer on file registered a Dubai landline: Twilio Lookup returns
-      // type=landline for +97142587734, and a real send returned HTTP 400 / 21635. So the one
+      // type=landline for +9714XXXXXXX, and a real send returned HTTP 400 / 21635. So the one
       // button on the screen could never verify him, and create_inquiry's phone_verified gate kept
       // the RFQ door shut. Verify carries the SAME code by voice on Channel=call, which a landline
       // answers - proven by execution against that number (HTTP 201, status pending). Fall back

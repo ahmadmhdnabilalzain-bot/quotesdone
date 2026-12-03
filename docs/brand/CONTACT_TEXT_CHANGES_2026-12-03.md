@@ -1,6 +1,6 @@
 ## Sentences changed, before and after (numbers and addresses redacted)
 
-Each row pairs the Nth changed line before with the Nth changed line after, within one document and language, so a row can pair two unrelated lines where a sentence was removed without a replacement; read the whole list rather than each row alone. Unchanged sentences are not listed. The live texts are in `src/content/legal.json`.
+Each pair is one sentence or line as it stood before and as it stands now. Unchanged sentences are not listed. The live texts are in `src/content/legal.json`.
 
 ### Customer Terms (terms), English
 
@@ -48,13 +48,13 @@ Each row pairs the Nth changed line before with the Nth changed line after, with
 | 5 | [management e-mail]; | Nothing else in this policy has changed from version 1.9 (3 November 2026). |
 | 6 | Phone: | info@quotesdone.com |
 | 7 | [phone]; | Contact form: |
-| 8 | WhatsApp: | contact form on our website |
+| 8 | WhatsApp: | on our website |
 | 9 | [phone] | You may still object to, or complain about, any decision through the Platform or at info@quotesdone.com: |
 | 10 | You may still object to, or complain about, any decision through the Platform or at [management e-mail]: | To exercise any right, contact us at info@quotesdone.com. |
 | 11 | To exercise any right, contact us at [management e-mail]. | You can withdraw consent or unsubscribe at any time using the link or instructions in the message, or by emailing info@quotesdone.com. |
 | 12 | You can withdraw consent or unsubscribe at any time using the link or instructions in the message, or by emailing [management e-mail]. | info@quotesdone.com |
 | 13 | [management e-mail] | Contact form: |
-| 14 | Phone: | contact form on our website |
+| 14 | Phone: | on our website |
 | 15 | [phone] | — |
 | 16 | WhatsApp: | — |
 | 17 | [phone] | — |
@@ -70,13 +70,13 @@ Each row pairs the Nth changed line before with the Nth changed line after, with
 | 5 | [management e-mail]؛ الهاتف: | ولم يتغيّر أي شيء آخر في هذه السياسة عن الإصدار 1.9 (3 نوفمبر 2026). |
 | 6 | [phone]؛ واتساب: | info@quotesdone.com |
 | 7 | [phone] | نموذج التواصل: |
-| 8 | ويبقى لك أن تعترض على أي قرار أو تتقدّم بشكوى بشأنه عبر المنصة أو على [management e-mail]، فيتولاه فريق دعم العملاء في QuotesDone، فإن لم يُحسم لديه أحاله إلى فريق العمليات في QuotesDone. | نموذج التواصل على موقعنا |
+| 8 | ويبقى لك أن تعترض على أي قرار أو تتقدّم بشكوى بشأنه عبر المنصة أو على [management e-mail]، فيتولاه فريق دعم العملاء في QuotesDone، فإن لم يُحسم لديه أحاله إلى فريق العمليات في QuotesDone. | على موقعنا |
 | 9 | لممارسة أي حق، اتصل بنا على [management e-mail]. | ويبقى لك أن تعترض على أي قرار أو تتقدّم بشكوى بشأنه عبر المنصة أو على info@quotesdone.com، فيتولاه فريق دعم العملاء في QuotesDone، فإن لم يُحسم لديه أحاله إلى فريق العمليات في QuotesDone. |
 | 10 | ويمكنك سحب الموافقة أو إلغاء الاشتراك في أي وقت باستخدام الرابط أو التعليمات في الرسالة، أو عن طريق إرسال بريد إلكتروني إلى [management e-mail]. | لممارسة أي حق، اتصل بنا على info@quotesdone.com. |
 | 11 | [management e-mail] | ويمكنك سحب الموافقة أو إلغاء الاشتراك في أي وقت باستخدام الرابط أو التعليمات في الرسالة، أو عن طريق إرسال بريد إلكتروني إلى info@quotesdone.com. |
 | 12 | الهاتف: | info@quotesdone.com |
 | 13 | [phone] | نموذج التواصل: |
-| 14 | واتساب: | نموذج التواصل على موقعنا |
+| 14 | واتساب: | على موقعنا |
 | 15 | [phone] | — |
 
 ### Cookie Policy (cookie-policy), English
@@ -91,7 +91,7 @@ Each row pairs the Nth changed line before with the Nth changed line after, with
 | 6 | For help managing cookies, contact us at [management e-mail]. | For help managing cookies, contact us at info@quotesdone.com. |
 | 7 | [management e-mail] | info@quotesdone.com |
 | 8 | Phone: | Contact form: |
-| 9 | [phone] | contact form on our website |
+| 9 | [phone] | on our website |
 | 10 | WhatsApp: | — |
 | 11 | [phone] | — |
 
@@ -107,7 +107,7 @@ Each row pairs the Nth changed line before with the Nth changed line after, with
 | 6 | [management e-mail] | للمساعدة في إدارة ملفات تعريف الارتباط، اتصل بنا على info@quotesdone.com. |
 | 7 | الهاتف: | info@quotesdone.com |
 | 8 | [phone] | نموذج التواصل: |
-| 9 | واتساب: | نموذج التواصل على موقعنا |
+| 9 | واتساب: | على موقعنا |
 | 10 | [phone] | — |
 
 ### Refund & Cancellation (refund-policy), English
