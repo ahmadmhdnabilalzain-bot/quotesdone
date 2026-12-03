@@ -5,7 +5,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { EmiratesMap } from '@/components/visual/slots';
 import { PageHero, CtaPanel } from '@/components/DocFrame';
-import { Kicker, LedgerList, SealedCard, SectionHead, Stamp, Stepper } from '@/components/ui/sealed';
+import { Kicker, LedgerList, SealedCard, SectionHead, Stepper } from '@/components/ui/sealed';
 import { Button } from '@/components/ui/button';
 
 // /supplier WAS THE PORTAL ITSELF — a second copy of /portal behind a login box, and every supplier
@@ -65,13 +65,12 @@ export default async function SupplierLanding(props: { params: Promise<{ locale:
           {/* a lead document and the ledger beside it, not a bento of equal tiles */}
           <div className="mt-12 grid gap-10 lg:grid-cols-[5fr_7fr] lg:gap-14">
             {econ[0] ? (
-              <SealedCard size="lg" className="flex flex-col gap-3 self-start p-7 pt-14 md:p-9 md:pt-16">
-                <Stamp n={1} />
-                <h3 className="mt-3 text-balance font-head text-h3 text-paper">{econ[0].k}</h3>
+              <SealedCard size="lg" className="flex flex-col gap-3 self-start p-7 md:p-9">
+                <h3 className="text-balance font-head text-h3 text-paper">{econ[0].k}</h3>
                 <p className="text-copy text-muted">{econ[0].v}</p>
               </SealedCard>
             ) : null}
-            <LedgerList start={2} items={econ.slice(1).map((e) => ({ title: e.k, body: e.v }))} />
+            <LedgerList start={2} className="[&_.qd-ledger-no]:hidden [&_.qd-ledger-row]:grid-cols-1" items={econ.slice(1).map((e) => ({ title: e.k, body: e.v }))} />
           </div>
         </section>
 
