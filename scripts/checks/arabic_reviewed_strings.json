@@ -2522,6 +2522,44 @@
   "3c3557cba102",
   "ede7dec21a56"
  ],
+ "scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql": [
+  "005b945eb449",
+  "076b6d5ad3ac",
+  "083e8276f79e",
+  "1607f45a6d7e",
+  "2525f3250c89",
+  "315c89db5c63",
+  "347954a3e357",
+  "3540d39928d8",
+  "3d5b7d6dca33",
+  "48175a54e663",
+  "527c251b42af",
+  "56b5c7595316",
+  "65a0aa4b41a6",
+  "6ee550bf08c6",
+  "70f8f9c95bcf",
+  "716792202838",
+  "832c92fb3975",
+  "9cf7c3d06ef7",
+  "9fcba2406792",
+  "9ff28a224a3d",
+  "a56dbf495b14",
+  "aaaf4fb2adf3",
+  "aed9d55060dd",
+  "af68e7f40dcb",
+  "afc34aee5102",
+  "c086f100b7da",
+  "c8254d72f3b3",
+  "c945142d1ff3",
+  "d8571810ff3d",
+  "d8f5c71bf9df",
+  "d9a4353cc86d",
+  "da550c4ccce2",
+  "da5f51f2705d",
+  "e5b97c22b0a2",
+  "ee8222ed97de",
+  "fa8603f50563"
+ ],
  "scripts/sql/the_live_composers_say_it_in_native_arabic.sql": [
   "06c2c091e00b",
   "0807f264cf45",
@@ -5061,10 +5099,11 @@
   "4c89c55dab2c",
   "5283cb9957a9",
   "58ca59b0d3f4",
+  "5b18ebcd412a",
   "755be831f556",
   "7e6cdf3ed9b8",
   "88c760c2dc76",
-  "8a26957e0bd8",
+  "918e6002d197",
   "9d3f102abacd",
   "9fbbe69df406",
   "9ff553b0f985",
@@ -5188,8 +5227,8 @@
   "153f7d6d7e82",
   "1db0fac3efdf",
   "3a25c7d31b16",
+  "cf5463576a9f",
   "da90623057d9",
-  "e1502368a718",
   "fab082d190e8"
  ],
  "src/components/portal/supplier/core/Onboarding.tsx": [
@@ -5421,7 +5460,6 @@
   "081c48e1ad1a",
   "09dd24858fa9",
   "0ae1b524b527",
-  "0b247430b4b4",
   "0c033e710345",
   "0c5b6eb5613c",
   "0c850498918e",
@@ -5571,7 +5609,6 @@
   "657cdd36f628",
   "65a353cf8042",
   "65e25ef5fabe",
-  "65e604f57a2c",
   "667b9fba4503",
   "66f3deb6ab33",
   "67ad975a8654",
@@ -5677,6 +5714,7 @@
   "af2798650a9c",
   "af80f5ae1866",
   "af9002188ff2",
+  "b0a043ddfd53",
   "b234bdc725a5",
   "b49c4007ce15",
   "b58aaab82b78",
@@ -5779,6 +5817,7 @@
   "fa41be44c26a",
   "fae9cbb846a6",
   "fbd2d6439c60",
+  "fc00f14fca9c",
   "fc957388d984",
   "fcb70c3ce109",
   "fce5b266612e",
@@ -9279,8 +9318,8 @@
   "c2a4cf4da88c"
  ],
  "supabase/functions/_shared/supplier_agreement.ts": [
-  "09a04127f3e7",
-  "2063dab98a4d"
+  "929f1d235515",
+  "ea33f7af3b73"
  ],
  "supabase/functions/_shared/supplier_charge_documents.ts": [
   "028bd4e1bdc6",
@@ -9972,7 +10011,7 @@
   "4cd3834955bb"
  ],
  "supabase/functions/site_assistant/index.ts": [
-  "416b9983b5ec",
+  "00a07bb8fee7",
   "9a03685e2791"
  ],
  "supabase/functions/site_assistant/turn_facts.ts": [
@@ -9981,7 +10020,7 @@
  "supabase/functions/site_assistant/visitor_scope.ts": [
   "0b3fc2f067e7",
   "76a20e04cca9",
-  "b8f1999fafc5"
+  "b659a6909c35"
  ],
  "supabase/functions/stripe_checkout/index.ts": [
   "1317c3d3a9ac",

@@ -30,6 +30,11 @@
 //      list fails: read it against the register below, then record it with
 //        node scripts/checks/every_arabic_message_is_written_not_translated.test.mjs --write
 //      The PR diff of the JSON is the reviewer's evidence that someone looked.
+//      WHO READS IT, from 3 Dec 2026 (founder instruction of that date: he does not read Arabic line
+//      by line and wants it solved by tooling). A hash recorded from that date on means: an independent
+//      machine reviewer read the line against the register and the English, and the lead checked each
+//      finding against the source before recording. It does NOT mean a human native reader read it.
+//      Hashes recorded before that date keep their original meaning.
 //
 // THE REGISTER. Formal letters: السادة/ ... المحترمين، تحية طيبة وبعد، ... وتفضلوا بقبول فائق الاحترام
 // والتقدير — the formal plural (كم) throughout. UI and short notices: concise, polite, the formal
