@@ -72,7 +72,7 @@ const fmt = (iso: string | null, locale: string) => {
   if (!iso) return null;
   try {
     return new Date(iso).toLocaleDateString(locale === 'ar' ? 'ar-AE' : 'en-GB',
-      { year: 'numeric', month: 'long', day: 'numeric' });
+      { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Dubai' });
   } catch { return null; }
 };
 

@@ -53,7 +53,7 @@ export function SiteFooter() {
                   rel="noopener noreferrer"
                   aria-label={t(`footer.social.${s.key}`)}
                   title={t(`footer.social.${s.key}`)}
-                  className="qd-hoverlit qd-magnet grid h-10 w-10 place-items-center rounded-btn border border-line2 bg-surf/60 text-muted shadow-key transition-colors duration-base hover:border-teal hover:text-teal-light"
+                  className="qd-hoverlit qd-magnet grid h-11 w-11 place-items-center rounded-btn border border-line2 bg-surf/60 text-muted shadow-key transition-colors duration-base hover:border-teal hover:text-teal-light"
                 >
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d={s.d} /></svg>
                 </a>
