@@ -276,7 +276,7 @@ async function renderBody(page, fontBase64, w, h, body, transparent) {
 }
 
 async function renderPng(page, fontBase64, ink, e, placed) {
-  return renderBody(page, fontBase64, e.w, e.h, drawBody(ink, e, placed), !e.draw.ground);
+  return renderBody(page, fontBase64, e.w, e.h, drawBody(ink, e, placed), !e.draw.ground || e.draw.radius > 0);
 }
 
 async function renderPdf(page, fontBase64, ink, e) {
