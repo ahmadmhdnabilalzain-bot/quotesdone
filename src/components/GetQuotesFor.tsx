@@ -23,7 +23,7 @@ export function GetQuotesFor({ category, label, draft }: { category: string; lab
         startRouteProgress();
         start(() => router.push('/me?draft=1'));
       }}
-      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-teal-light underline-offset-4 hover:underline disabled:cursor-progress"
+      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-muted underline-offset-4 hover:text-paper hover:underline focus-visible:text-paper disabled:cursor-progress"
     >
       {label} {shown ? <Spinner /> : <span aria-hidden className="inline-block rtl:rotate-180">&rarr;</span>}
     </button>
