@@ -301,7 +301,9 @@ export function CategoryMixChart({
           <YAxis type="category" dataKey="category" width={140} tickLine={false} axisLine={false} tickMargin={6} orientation={lang === 'ar' ? 'right' : 'left'} />
           <ChartTooltip content={<ChartTooltipContent />} />
           <Bar dataKey="requests" fill="var(--color-requests)" radius={4} barSize={18}>
-            <LabelList dataKey="requests" position={lang === 'ar' ? 'left' : 'right'} className="fill-foreground" fontSize={12} />
+            {/* 'right' in both languages: on the reversed axis Recharts draws the bar from its end, so 'left' put the value over the
+                category name (measured 3 Dec 2026, ar 1440: "AED 8,300" at 427-486 px over "التكييف والتهوية" at 434-519 px). */}
+            <LabelList dataKey="requests" position="right" className="fill-foreground" fontSize={12} />
           </Bar>
         </BarChart>
       </ChartContainer>
@@ -369,7 +371,7 @@ export function QuoteSpreadChart({
           <Bar dataKey="spread" fill="var(--color-spread)" radius={4} barSize={18}>
             <LabelList
               dataKey="spread"
-              position={lang === 'ar' ? 'left' : 'right'}
+              position="right"
               className="fill-foreground"
               fontSize={12}
               formatter={(v) => aed(num(v), lang)}
