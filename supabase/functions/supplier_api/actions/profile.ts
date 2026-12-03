@@ -20,6 +20,7 @@ import { phoneWrite } from '../lib/phone_change.ts';
 import { emirateList, leadColumnsFor, whereHeWorksWrite } from '../../_shared/where_he_works.ts';
 import { notify } from '../lib/quote_acceptance.ts';
 import { priorCrossCheck, recordServicesCrossCheck } from '../lib/services_check.ts';
+import { CANONICAL_ORIGIN } from '../../_shared/site_origins.ts';
 
 export async function profileActions(c: ActionCtx): Promise<Response | undefined> {
   const { req, email, body, action } = c;
@@ -265,11 +266,11 @@ export async function profileActions(c: ActionCtx): Promise<Response | undefined
         // OUR READER FAILED, NOT THE FILE (10 Nov 2026, customer_support; _shared/licence_read_state.ts): such a supplier is told
         // it is on our side and asked for nothing; the sweep reads the licence again and the gate holds it as licence_being_read.
         const licBeingRead = licUnread.length > 0 && full?.licence_read_state === 'ours_failed';
-        const licUnreadEn = licUnread.length && !licBeingRead ? `Thank you for registering ${name}. We could not read ${licUnread.join(', ').replace(/, ([^,]*)$/, ' and $1')} on the trade licence you uploaded, so your registration is on hold. ${clearerCopyAsk('supplier', 'en', 'your trade licence')} Upload it in the Documents tab of your supplier portal: https://quotesdone.com/portal` : '';
+        const licUnreadEn = licUnread.length && !licBeingRead ? `Thank you for registering ${name}. We could not read ${licUnread.join(', ').replace(/, ([^,]*)$/, ' and $1')} on the trade licence you uploaded, so your registration is on hold. ${clearerCopyAsk('supplier', 'en', 'your trade licence')} Upload it in the Documents tab of your supplier portal: ${CANONICAL_ORIGIN}/portal` : '';
         // Sent only for a decision short of approved (an approval is confirmed by supplier_approved, below): the unread
         // licence is said first, with whatever else is still missing.
         const supplierMail = full?.licence_gate_reason === 'licence_authority_not_uae'
-          ? { subject: 'Your QuotesDone registration: please send your UAE trade licence', body: `Thank you for registering ${name}. The trade licence you uploaded was not issued by a UAE authority, and QuotesDone registers companies licensed in the UAE, so your registration is on hold. Please upload your current UAE trade licence in the Documents tab of your supplier portal: https://quotesdone.com/portal` }
+          ? { subject: 'Your QuotesDone registration: please send your UAE trade licence', body: `Thank you for registering ${name}. The trade licence you uploaded was not issued by a UAE authority, and QuotesDone registers companies licensed in the UAE, so your registration is on hold. Please upload your current UAE trade licence in the Documents tab of your supplier portal: ${CANONICAL_ORIGIN}/portal` }
           : licUnreadEn
           ? { subject: 'Your QuotesDone registration: please send a clearer trade licence', body: licUnreadEn + (stillNeeded.length ? ` We also still need: ${needEn}.` : '') }
           : licBeingRead

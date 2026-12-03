@@ -44,6 +44,7 @@ export function supplierFacts(company: string, jobs: SupplierJob[]): string {
 
 // (imported here, below the customer half, so the supplier half's change stays its own: registeredSupplierFacts, below)
 import { readSupplier, recentJobs, supplierStanding, type SupplierReading } from '../_shared/supplier_known.ts';
+import { CANONICAL_ORIGIN } from '../_shared/site_origins.ts';
 
 // AN INVITED SUPPLIER WHO SAYS "YES" IS NOT YET A REGISTERED SUPPLIER (sales_engineer, 28 Oct 2026, ledger 1375:
 // "tomorrow morning i need suppliers receiving invitations and registering"). Traced that night: the invitation (variant
@@ -55,7 +56,7 @@ import { readSupplier, recentJobs, supplierStanding, type SupplierReading } from
 // /portal?t=<claim_token> link the old invitation carried, which names the company and opens on "Create account".
 // The reply goes only to the address the mail came from (fn_inbox_send), which is the lead's own address, so the link
 // reaches nobody the invitation itself would not have reached.
-export const SITE = 'https://quotesdone.com';
+export const SITE = CANONICAL_ORIGIN;
 // WHAT REGISTRATION NEEDS IS THE SIX, AND NOBODY REGISTERS FOR THEM (it_engineer audit of the supplier journey, 28 Oct
 // 2026, founder ledger 1401). Replayed through the real reply path that day, eight supplier replies: every answer listed
 // the steps without the company profile and without accepting the supplier terms (two of the founder's six, ruling of
@@ -74,7 +75,7 @@ const LINK_LEAD = "open their company's own registration link ";
 // (company_exists), an address holding a claimed lead is refused (email_already_registered; uq_leads_email_lower,
 // leads_claimed_by_lower_uidx), and a claimed licence or name cannot repeat. Nothing links two companies to one login.
 export const SEPARATE_COMPANY_FACT = 'IF THEY ASK TO REGISTER ANOTHER COMPANY (a subsidiary or sister company with its own trade licence): it registers as its own '
-  + 'separate company at quotesdone.com/portal with "Create account", with its own trade licence and details and a different work e-mail that has no '
+  + 'separate company at quotesdone.ae/portal with "Create account", with its own trade licence and details and a different work e-mail that has no '
   + 'account with us, because one e-mail manages exactly one company and it cannot be added under their existing account. '
   + `It needs all six of: ${SIX_ITEMS}. Any registration link given above is for the company named above only, never for the other company. ` + NO_SETUP_FOR_THEM;
 // 2 Nov 2026 (it_engineer, ledger 1445): Microsoft and Yahoo file our first mail to a company in Junk, and a message the
@@ -175,8 +176,8 @@ export function withClaimLink(body: string, facts: string): string {
 // An UNVERIFIED sender who is a lead: no account is read (the spoof rule below), and the sign-in line alone would send
 // a supplier with no account to a sign-in box. Both routes are named, without a personal link.
 export const SUPPLIER_SIGN_IN_FACT = 'THE SENDER\'S E-MAIL COULD NOT BE VERIFIED AS COMING FROM THEIR ADDRESS, so no account details may be given. '
-  + 'If they ask about their jobs, quotes or account, say that for their security they can see them by signing in at quotesdone.com/portal. '
-  + 'If they are not registered yet and want to join, they can register at quotesdone.com/portal with "Create account" and their work e-mail; '
+  + 'If they ask about their jobs, quotes or account, say that for their security they can see them by signing in at quotesdone.ae/portal. '
+  + 'If they are not registered yet and want to join, they can register at quotesdone.ae/portal with "Create account" and their work e-mail; '
   + `to be verified they need all six of: ${SIX_ITEMS}. ` + NO_SETUP_FOR_THEM + ' ' + SEPARATE_COMPANY_FACT + ' ' + ADD_CONTACT_FACT;
 
 /** The verified sender's own records as reply facts, or '' for anyone else (or when a read fails). */

@@ -19,7 +19,7 @@ import { siteCors } from '../_shared/site_origins.ts';
 // we want to see, so those calls are rejected AND logged rather than silently supported.
 //
 // OUTREACH MUST NOW LINK WITH THE TOKEN, e.g.
-//     https://quotesdone.com/claim?t=<leads.claim_token>
+//     https://quotesdone.ae/claim?t=<leads.claim_token>
 // Never put leads.id in a supplier invitation.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { observe, annotate } from '../_shared/observe.ts';

@@ -15,6 +15,7 @@ import { observe } from '../_shared/observe.ts';
 import { timedFetch } from '../_shared/timed_fetch.ts';
 import { WA_INVITE_BUTTONS, WA_INVITE_SAMPLE_TRADE, WA_INVITE_TEMPLATE_EN } from '../_shared/marketing_send_gate.ts';
 import { J } from '../_shared/json_response.ts';
+import { CANONICAL_ORIGIN } from '../_shared/site_origins.ts';
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 async function sec(k: string) { const { data } = await admin.from('app_secrets').select('value').eq('key', k).maybeSingle(); return (data?.value as string | undefined) || undefined; }
 // FAIL-CLOSED 27 Jul 2026: sec() returns undefined/'' when the app_secrets read fails or the row is
@@ -90,7 +91,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     // The brand is not repeated — the body it lands in already opens with `تحديث من QuotesDone`.
     // The Arabic passive verb, not the "تمّ + verbal noun" construction a translator reaches for.
     sample1_ar: 'أُوقف استقبال شركتكم للطلبات الجديدة مؤقتًا',
-    url: 'https://quotesdone.com/portal',
+    url: CANONICAL_ORIGIN + '/portal',
   },
   // 6 SEP 2026 — the founder's own alert. Founder: "whatsapp token with twilio is with you, fix the
   // template yourself." Until today alert_founder sent him a freeform Body, which WhatsApp never
@@ -110,7 +111,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     // 22 Sep 2026 (DL-05): formal plural, and a link is entered rather than "updated here".
     ar: 'تذكير من QuotesDone: {{1}}. يُرجى تجديدها لمواصلة استقبال طلبات العملاء، ويمكنكم تحديثها عبر الرابط: {{2}} وشكرًا لكم.',
     sample1_en: 'your trade licence expires on 2026-08-01', sample1_ar: 'تنتهي رخصتكم التجارية في 2026-08-01',
-    url: 'https://quotesdone.com/portal',
+    url: CANONICAL_ORIGIN + '/portal',
   },
   // 23 SEP 2026 — a reasoned answer that could not be sent inside the 24-hour window. Under the model hold a
   // question waits in the seat's queue (_shared/think.ts); when it is answered after the customer's window
@@ -122,7 +123,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     sample1_en: 'what depth can my villa pool be', sample1_ar: 'ما العمق المسموح لمسبح الفيلا',
     sample2_en: 'in Dubai a private pool needs a Dubai Municipality permit and a fence of at least 1.2 m',
     sample2_ar: 'في دبي يحتاج المسبح الخاص إلى تصريح من بلدية دبي وسياج لا يقل ارتفاعه عن 1.2 متر',
-    url: 'https://quotesdone.com',
+    url: CANONICAL_ORIGIN,
   },
   // 19 OCT 2026 (marketing, ruling 1184) — the WhatsApp supplier invitation. MARKETING category: it is a
   // business-initiated invitation to a company that has not opted in, which Meta allows only as MARKETING.
@@ -150,7 +151,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     english_only: true,
     en: 'QuotesDone reminder: {{1}}. You can continue your supplier registration here: {{2}} If you would rather not receive these reminders, reply STOP. Thank you.',
     sample1_en: 'your supplier registration still needs the trade licence, the company profile and the signed supplier terms',
-    url: 'https://quotesdone.com/portal',
+    url: CANONICAL_ORIGIN + '/portal',
   },
   // 3 NOV 2026 (customer_support) — the customer's account-active confirmation. Founder, 3 Nov 2026: after a customer
   // registers "he gets a confirmation on email and whatsapp that his account is active". fn_customer_account_active_notice
@@ -161,7 +162,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     en: 'QuotesDone: {{1}}. You can now post a request and compare quotes from verified suppliers here: {{2}} Thank you.',
     ar: 'QuotesDone: {{1}}. يمكنكم الآن نشر طلبكم ومقارنة عروض الأسعار من موردين موثّقين عبر الرابط: {{2}} وشكرًا لكم.',
     sample1_en: 'Your QuotesDone account is active', sample1_ar: 'أصبح حسابكم على QuotesDone مفعّلًا',
-    url: 'https://quotesdone.com/me',
+    url: CANONICAL_ORIGIN + '/me',
   },
   // 3 NOV 2026 (customer_support) — the invoice for a paid reveal, on WhatsApp. Founder, 3 Nov 2026: "an invoice from our
   // app is shared on email and whatsapp with the customer". The carrier is invoice_ready ("Your invoice is ready", the
@@ -172,7 +173,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     en: 'QuotesDone: {{1}}. You can download the invoice for your payment here: {{2}} Thank you.',
     ar: 'QuotesDone: {{1}}. يمكنكم تنزيل فاتورة دفعتكم عبر الرابط: {{2}} وشكرًا لكم.',
     sample1_en: 'Your invoice is ready', sample1_ar: 'فاتورتكم جاهزة',
-    url: 'https://quotesdone.com/me',
+    url: CANONICAL_ORIGIN + '/me',
   },
   // The supplier's side of a paid reveal (founder, 19 Aug 2026: both parties, both channels).
   supplier_quote_accepted: {
@@ -180,7 +181,7 @@ const CATALOGUE: Record<string, Catalogue> = {
     // 22 Sep 2026 (DL-05): the active verb سدّد, not "قام … بالدفع", and the formal plural throughout.
     ar: 'QuotesDone: سدّد أحد العملاء رسوم الاطلاع على عرض سعركم لـ {{1}}. يُرجى الرد خلال 5 أيام عمل عبر بوابتكم: {{2}} وشكرًا لكم.',
     sample1_en: 'supply and install aluminium windows for a villa in Dubai', sample1_ar: 'توريد وتركيب نوافذ ألمنيوم لفيلا في دبي',
-    url: 'https://quotesdone.com/portal',
+    url: CANONICAL_ORIGIN + '/portal',
   },
 };
 

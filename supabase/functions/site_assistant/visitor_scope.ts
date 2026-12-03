@@ -88,7 +88,7 @@ export async function capReplyByModel(deps: ThinkDeps, o: { audience: Audience; 
   write: typeof aiReply = aiReply): Promise<Pick<AiReply, 'reply' | 'outage' | 'attempts'>> {
   const { url } = signupAction(o.audience, o.lang);
   try {
-    return await write(deps, { seat: 'customer_support', channel: 'the quotesdone.com website chat', audience: o.audience === 'supplier' ? 'supplier' : 'visitor',
+    return await write(deps, { seat: 'customer_support', channel: 'the quotesdone.ae website chat', audience: o.audience === 'supplier' ? 'supplier' : 'visitor',
       lang: o.lang, message: o.message.slice(0, 1000), rules: capRules(o.audience, o.lang), facts: 'THE SIGN-UP LINK: ' + url + '\nTHE PUBLISHED CONTACT FOR A PERSON: ' + PERSON_CONTACT, must: [url],
       deadline: Date.now() + 20_000, ...(o.subject ? { subject: o.subject } : {}) });
   } catch (e) {

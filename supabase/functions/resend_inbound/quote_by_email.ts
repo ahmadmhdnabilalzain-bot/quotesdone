@@ -33,8 +33,9 @@
 import type { Proposal } from '../quote_extract/quote_from_document.ts';
 import type { EmailQuoteInput, EmailQuoteResult } from '../supplier_api/email_quote.ts';
 import { jobNoOf } from '../_shared/quote_documents/rows.ts';
+import { CANONICAL_ORIGIN } from '../_shared/site_origins.ts';
 
-export const PORTAL = 'https://quotesdone.com/portal';
+export const PORTAL = CANONICAL_ORIGIN + '/portal';
 /** At most this many model readings per inbound mail: three files and the body (review of #1981, D3). */
 export const MAX_READS = 4;
 export type OpenRequest = { id: string; rfq_no: number | string | null; category: string | null; emirate: string | null };

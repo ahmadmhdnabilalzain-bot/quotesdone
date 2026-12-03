@@ -143,7 +143,7 @@ export function certificate(fields: CertFields, kind: string, hash: string, term
   const doc = kind === 'supplier' ? t.docS : t.docC;
   const trs = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
   const clauses = '<ul>' + (kind === 'supplier' ? t.clausesS : t.clausesC).map((c) => `<li>${c}</li>`).join('') + '</ul>';
-  const url = lang === 'ar' ? termsUrl.replace('quotesdone.com/', 'quotesdone.com/ar/') : termsUrl;
+  const url = lang === 'ar' ? termsUrl.replace(/^(https?:\/\/[^/]+)\//, '$1/ar/') : termsUrl;
   const body_html = `<p>${t.intro(doc)}</p><table><thead><tr><th>${t.field}</th><th>${t.detail}</th></tr></thead><tbody>${trs}</tbody></table>`
     + `<h3>${t.hTerms}</h3><p>${t.accepted(doc, esc(t.label(kind, fields.terms_label)), url)}</p>${clauses}`
     + `<h3>${t.hPen}</h3><p>${kind === 'supplier' ? t.penS : t.penC}</p><p>${t.hashNote}</p><p>${t.system}</p>`;

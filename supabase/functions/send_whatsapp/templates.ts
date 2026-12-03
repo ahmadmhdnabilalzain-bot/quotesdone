@@ -1,11 +1,12 @@
 // Template keys, template variables and links (split out of index.ts, 9 Nov 2026; a pure move).
 import { waInviteTrade } from '../_shared/marketing_send_gate.ts';
 import { registrationNeeds } from './registration_reminder.ts';
+import { CANONICAL_ORIGIN } from '../_shared/site_origins.ts';
 
 export function normPhone(p: string){ let s=String(p||'').trim().replace(/[^0-9+]/g,''); if(!s) return ''; if(s.startsWith('00')) s='+'+s.slice(2); if(!s.startsWith('+')){ if(s.startsWith('0')) s='+971'+s.slice(1); else s='+'+s; } return s; }
-const SUP_URL='https://quotesdone.com/suppliers';
-const APP_URL='https://quotesdone.com/me';
-const PORTAL_URL='https://quotesdone.com/portal';
+const SUP_URL=CANONICAL_ORIGIN+'/suppliers';
+const APP_URL=CANONICAL_ORIGIN+'/me';
+const PORTAL_URL=CANONICAL_ORIGIN+'/portal';
 export function tmplKey(type:string):string|null{
   const t=(type||'').toLowerCase();
   if(['new_inquiry','inquiry_matched','supplier_new_inquiry'].includes(t)) return 'supplier_new_inquiry';

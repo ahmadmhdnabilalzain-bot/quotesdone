@@ -23,20 +23,13 @@
 // twilio_auth_token, which has been in app_secrets since 7 Sep. Both were wrong: the token is
 // there, and the person on the line is a customer or a supplier, not a broken integration.
 //
-// The sentences, and which domain a UAE caller hears, are in ./twiml.ts with their own test.
+// The sentences, and the one domain a caller hears (quotesdone.ae), are in ./twiml.ts with their own test.
 //
 // NO SECRET IS READ AND NOTHING IS WRITTEN, so this needs no signature check: the response is the
 // same fixed sentence for every caller, which is why it is safe to serve unauthenticated. It is
 // also why there is nothing here to rate-limit - a flood costs one string concatenation.
-import { inUae, twiml } from './twiml.ts';
+import { twiml } from './twiml.ts';
 
-Deno.serve(async (req: Request) => {
-  let p: Record<string, string> = {};
-  try {
-    if (req.method === 'POST') p = Object.fromEntries((await req.formData()).entries()) as Record<string, string>;
-    else p = Object.fromEntries(new URL(req.url).searchParams.entries());
-  } catch (_e) { /* unreadable params: answer on .com, which redirects a UAE visitor itself */ }
-  return new Response(twiml(inUae(p.FromCountry || '', p.From || '')), {
-    status: 200, headers: { 'Content-Type': 'text/xml' },
-  });
-});
+Deno.serve((_req: Request) => new Response(twiml(), {
+  status: 200, headers: { 'Content-Type': 'text/xml' },
+}));
