@@ -82,8 +82,12 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   // ON A PHONE THE COMPOSER OPENS IN VIEW (review of 3 Dec 2026, C10): it opened under the greeting card with its typing
   // box behind the fixed tab bar. Below md it is scrolled to the top of the viewport once, on mount; its height (below) is
   // capped to what is left between the header band and the bar, so the whole panel is then on screen.
-  const panelRef = useRef(null);
-  useEffect(() => { try { if (panelRef.current && window.matchMedia('(max-width: 767px)').matches) panelRef.current.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (_e) {} }, []);
+  // A callback ref, not an effect on []: the first render can be an earlier branch with no panel in it (measured: the
+  // mount effect saw null and the page stayed at the top). It scrolls once, the first time the panel is attached.
+  const panelRef = useRef((el) => {
+    if (!el || el.dataset.qdShown) return; el.dataset.qdShown = '1';
+    try { if (window.matchMedia('(max-width: 767px)').matches) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'auto' })); } catch (_e) {}
+  }).current;
   // the shot whose photo is being read and sent to the check (17 Nov 2026: the press said nothing until the check answered)
   const [photoUploading, setPhotoUploading] = useState(null);
   const postedRef = useRef(false); const sentJobs = useRef(new Set()); // the photo jobs create_inquiry was given with Send
