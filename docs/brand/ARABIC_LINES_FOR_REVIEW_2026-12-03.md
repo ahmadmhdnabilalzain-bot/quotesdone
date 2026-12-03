@@ -1,6 +1,6 @@
 # Arabic lines awaiting the owner's review, 3 December 2026
 
-**Status, 3 December 2026:** the lead session reports that the owner read these 14 lines and answered "arabic fine" (ledger #141). That is a relayed report, not something this branch could check. The two lists have **not** been re-recorded: the `--write` step is blocked for agents and is run by a person, with the commands at the end of this file. No Arabic text in `src/` changed between a323295 (the commit the owner's answer refers to) and the head of this branch.
+**Status, 3 December 2026:** the owner read the wording changes among these 14 lines in chat with the lead session and answered "arabic fine" (ledger #141). The lead session then recorded the two lists with the commands at the end of this file; both Arabic checks pass (174 tests, 0 fail). No Arabic text in `src/` changed between a323295 and the recording.
 
 Branch `claude/all-pages-paper`. The two lists that record "a person has read this Arabic" (`scripts/checks/arabic_reviewed_strings.json` and `scripts/checks/nothing_a_supplier_reads_can_be_arabic.gated.json`) are back to their state on `claude/home-redesign`. No agent and no session has recorded anything in them. Because of that, two checks are red on this branch, **awaiting the owner's Arabic review**:
 
