@@ -59,7 +59,6 @@ const T = {
     ],
     honest: 'QuotesDone منصة جديدة، ولا توجد أعمال منجزة عليها بعد؛ لذا لا نعدكم هنا بتدفق مستمر للأعمال، بل بأن يُطابَق ما يصل وفق الملاءمة.',
     sealCustomer: 'العميل',
-    sealNote: 'يصلكم كل طلب محجوب الهوية، ولا يُكشف اسم العميل إلا إذا اختار عرض سعركم.',
   },
 };
 const t = (lang: Lang) => T[lang] || T.en;
@@ -91,7 +90,8 @@ export default function SupplierEntryHero({ lang = 'en', onStart }:
           {/* The sealed name, drawn and labelled the same way everywhere in the supplier portal (SealedCustomer.tsx). */}
           <SealedCustomer />
         </span>
-        <span className="text-small text-muted-foreground">{L.sealNote}</span>
+        {/* English only (founder ruling 1008; round-4 review R8): the Arabic copy of this line was removed, so it reads T.en. */}
+        <span className="text-small text-muted-foreground">{T.en.sealNote}</span>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

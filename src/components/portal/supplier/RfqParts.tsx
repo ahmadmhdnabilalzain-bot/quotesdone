@@ -217,7 +217,7 @@ export function BoqTable({ boq, confidence, lang, onQuote }: { boq: any; confide
                     {r.basis ? <div className="mt-0.5 text-[11.5px] text-muted-foreground">{r.basis}</div> : null}
                   </div>
                 </div>
-                <dl className="mt-2 grid grid-cols-3 gap-2 ps-10">
+                <dl className="mt-2 grid grid-cols-[1fr_1fr_auto] gap-x-4 gap-y-1">
                   <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Qty</dt><dd className="font-mono tabular-nums text-foreground">{r.qty == null ? '—' : nf.format(Number(r.qty))}</dd></div>
                   <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Unit</dt><dd className="font-mono text-muted-foreground">{r.unit || '—'}</dd></div>
                   <div><dt className="font-mono text-label uppercase tracking-caps text-muted-foreground">Confidence</dt><dd>{c ? <span className={cn('rounded-chip border px-2 py-0.5 font-mono text-[11px]', c.cls)}>{ar ? c.ar : c.en}</span> : '—'}</dd></div>

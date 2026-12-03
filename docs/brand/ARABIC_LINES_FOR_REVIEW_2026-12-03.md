@@ -103,3 +103,18 @@ The English changes are in the same strings: "…he cut project costs with one l
 | `صِف عملك مرة واحدة، ويقدّم الموردون المرخّصون عروضهم دون أن يعرفوا هويتك.` | "Describe your job once, and licensed suppliers quote without knowing who you are." |
 
 The one Arabic string the page keeps is the cover label `هوية QuotesDone` ("QuotesDone identity"), row 1 above.
+
+**Customer portal charts (round 4, `src/components/portal/intelligence/SpendingIntelligence.tsx`).** No new sentence; the shipped text of four captions changes through punctuation and isolation. These lines are flagged or will be flagged by the check:
+
+| # | Where | Arabic as it ships now | English rendering | What changed |
+|---|---|---|---|---|
+| 28 | new copy entry `list_sep`, line 132 | `، ` | the separator between list items | **New entry.** The three chart captions joined their lists with a Latin `", "`; they now use the Arabic comma. |
+| 29 | `trend_alt`, line 107 | `… التوزيع الشهري: يناير 26: 0، فبراير 26: 1، …` | "Month by month: Jan 26: 0, Feb 26: 1, …" | Separator `،` instead of `,`, and a colon between the month and its count (it read as one number: `يناير 26 0`). |
+| 30 | `cat_alt`, line 117 | `الطلبات حسب الفئة: التكييف والتهوية 2، النجارة وأعمال الخشب 1، …` | "Requests by category: HVAC 2, Joinery 1, …" | Arabic comma instead of `, `. |
+| 31 | `gap_alt`, line 125 | the same sentence with `،` between items, each `AED …` amount wrapped in left-to-right isolation marks | "Gap between the highest and lowest offer by category: HVAC AED 8,300, …" | Arabic comma, and the amounts are isolated so the figure keeps its order. Wording unchanged. |
+
+The chart tooltip now prints the Arabic month label (`مايو 26`) where it printed the English `May 26`; that is the existing label function, not new wording. The lead's report that the chart axes showed English months does not reproduce: the axes already read `يناير 26 … ديسمبر 26` in the production capture (`docs/brand/review/2026-12-03/me/dashboard-ar-1440-full.png`).
+
+**Supplier portal (round 4).** One Arabic string removed because the supplier portal is English only (ruling 1008): `SupplierEntryHero.tsx` `sealNote`, `يصلكم كل طلب محجوب الهوية، ولا يُكشف اسم العميل إلا إذا اختار عرض سعركم.` ("Every request reaches you with identity hidden; the customer's name is revealed only if they choose your quote."). The English sentence it translated stays.
+
+**Tracker (round 4).** `src/components/me/requestTracker.ts`: an expired request now shows the existing closed message `هذا الطلب مغلق.` ("This request is closed.") instead of the "next: suppliers send their quotes" line. The Arabic string already existed; only the condition changed.
