@@ -125,7 +125,15 @@ export function brandFindings() {
   const sql = SEEDS.map((f) => fs.readFileSync(path.join(REPO, f), 'utf8')).join('\n');
   const newest = (re) => { let v; for (const m of sql.matchAll(re)) v = m[1]; return v; };
   const out = [];
-  for (const [row, key] of [['navy', 'navy'], ['teal', 'teal'], ['teal_light', 'tealLight'], ['teal_deep', 'tealDeep'], ['gold', 'gold']]) {
+  // Every colour that BRAND defines and the company_brand colour rows define (3 Dec 2026: ink, paper and the
+  // greys were not compared before, so they could drift). The pair is (company_brand key, BRAND key).
+  const PAIRS = [
+    ['navy', 'navy'], ['navy_hi', 'navyHi'], ['navy_deep', 'navyDeep'],
+    ['teal', 'teal'], ['teal_light', 'tealLight'], ['teal_deep', 'tealDeep'],
+    ['gold', 'gold'], ['gold_light', 'goldLight'], ['gold_deep', 'goldDeep'],
+    ['ink', 'ink'], ['paper', 'paper'], ['muted', 'muted'], ['faint', 'faint'],
+  ];
+  for (const [row, key] of PAIRS) {
     const want = newest(new RegExp(`\\('colour\\.${row}',\\s*'colour',\\s*'(#[0-9A-Fa-f]{6})'`, 'g'));
     const have = (brand.match(new RegExp(`\\b${key}:\\s*'(#[0-9A-Fa-f]{6})'`)) || [])[1];
     if (!want || !have || want.toUpperCase() !== have.toUpperCase()) out.push(`_shared/brand.ts ${key} ${have} is not company_brand colour.${row} ${want} (brand)`);

@@ -211,7 +211,6 @@ The in-house card renderer (`marketing_image`) makes every post image without an
 | Montserrat for headlines and the logo | Poppins or any other display face |
 | The word logo only, in ink or paper | A symbol, ring, check mark or Q monogram next to or in place of the word |
 | Real UAE trade contexts and product screens | Stock handshakes and blue corporate clip art |
-| Real UAE trade contexts and product screens | Stock handshakes and blue corporate clip art |
 | "Get three verified quotes in 48 hours" | "Revolutionary AI-powered sourcing!!!" |
 | "Reveal fee: 3% of the quotation value, charged once" | "Small fee, no strings" |
 | "The smart engine ranked 12 quotes; here are the top 3" | "Our AI picked the winner" |

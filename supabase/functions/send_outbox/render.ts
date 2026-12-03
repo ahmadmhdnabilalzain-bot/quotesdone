@@ -66,9 +66,11 @@ function frame(opts: FrameOpts) {
   const logoTag = logo ? lockupImg({ ground: 'dark', height: BRAND.logoHeight.email }) : '';
   // The second way out names a mailbox that code reads (_shared/unsubscribe_mailbox.ts). Until 21 Sep 2026
   // it said "reply to this email", and replies went to a Microsoft 365 inbox nothing read.
-  const unsubLine = unsub ? `<br><a href="${unsub}" style="color:#9ca3af">Unsubscribe</a> &middot; or email ${UNSUBSCRIBE_MAILBOX} to be removed.` : '';
+  // The link colour depends on the ground it sits on (3 Dec 2026): #6b7280 on white (4.8:1; #9ca3af was 2.5:1),
+  // #AAB2BC on ink (8.6:1). The database wrapper is white; the internal-fallback footer is ink.
+  const unsubLine = (linkColour: string) => unsub ? `<br><a href="${unsub}" style="color:${linkColour}">Unsubscribe</a> &middot; or email ${UNSUBSCRIBE_MAILBOX} to be removed.` : '';
   if (wrapper && wrapper.indexOf('{{BODY}}') >= 0) {
-    return wrapper.split('{{LOGO}}').join(logoTag).split('{{BODY}}').join(brLines(linkify(esc(body)))).split('{{NAME}}').join(esc(name)).split('{{TITLE}}').join(esc(title)).split('{{REPLY}}').join(esc(channelEmail)).split('{{UNSUB}}').join(unsubLine);
+    return wrapper.split('{{LOGO}}').join(logoTag).split('{{BODY}}').join(brLines(linkify(esc(body)))).split('{{NAME}}').join(esc(name)).split('{{TITLE}}').join(esc(title)).split('{{REPLY}}').join(esc(channelEmail)).split('{{UNSUB}}').join(unsubLine('#6b7280'));
   }
   // v17 (8 Sep 2026): dark, on the brand kit's own navy, and table-based. This fallback is what
   // internal/admin mail uses (it takes no wrapper), and it had the same two faults the customer
@@ -83,7 +85,7 @@ function frame(opts: FrameOpts) {
   const sig = `<div style="margin-top:26px;padding-top:18px;border-top:1px solid ${RULE};font-size:13px;color:${MUTED};line-height:1.6"><div style="font-weight:700;color:#FFFFFF">${esc(name)}</div><div style="color:${INK}">${esc(title)}, QuotesDone</div><div style="margin-top:3px">${esc(channelEmail)} &middot; <a href="https://quotesdone.com" style="color:${DLINK};text-decoration:none">quotesdone.com</a></div></div>`;
   const footer = internal
     ? `<div style="text-align:center;color:${MUTED};font-size:12px;margin-top:16px;line-height:1.55">QuotesDone OS &middot; internal operations report &middot; Dubai, UAE<br>You're receiving this because you're an administrator of QuotesDone.</div>`
-    : `<div style="text-align:center;color:${MUTED};font-size:12px;margin-top:16px;line-height:1.55">QuotesDone &middot; Al Furjan, Dubai, UAE<br>You're receiving this because your business is publicly listed and may match clients sourcing on QuotesDone.${unsubLine}</div>`;
+    : `<div style="text-align:center;color:${MUTED};font-size:12px;margin-top:16px;line-height:1.55">QuotesDone &middot; Al Furjan, Dubai, UAE<br>You're receiving this because your business is publicly listed and may match clients sourcing on QuotesDone.${unsubLine(MUTED)}</div>`;
   // bgcolor AND inline background on every coloured cell: different clients read different ones,
   // and Outlook is unreliable about background-color on a div.
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:${GROUND};font-family:Arial,Helvetica,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${GROUND}" style="background:${GROUND};padding:28px 12px"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${SURFACE}" style="max-width:600px;width:100%;background:${SURFACE};border:1px solid ${RULE};border-radius:14px"><tr><td style="padding:30px">${header}${titleBlock}${content}${sig}</td></tr></table><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%"><tr><td>${footer}</td></tr></table></td></tr></table></body></html>`;

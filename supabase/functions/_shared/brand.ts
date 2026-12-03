@@ -20,8 +20,8 @@ export const BRAND = {
   navy: '#10151C', navyHi: '#1C232D', navyDeep: '#0A0E13',
   ink: '#10151C', paper: '#F4F6F8', muted: '#AAB2BC', faint: '#8791A0',
   bucket: 'brand',
-  // Horizontal lockups, 1859x460 px, transparent. Dark = white wordmark for navy grounds; Light = navy
-  // wordmark for white grounds. The artwork is the founder's and is never altered here — only placed.
+  // Horizontal lockups (the word-only logo since 3 Dec 2026). Dark = paper wordmark for ink grounds; Light = ink
+  // wordmark for light grounds. The artwork is never altered here — only placed.
   lockupDark: 'kit/05_Logo_Lockups/horizontal_OnDark_transparent.png',
   lockupLight: 'kit/05_Logo_Lockups/horizontal_OnLight_transparent.png',
   mark: 'kit/05_Logo_Lockups/mark_only_transparent_1200.png',

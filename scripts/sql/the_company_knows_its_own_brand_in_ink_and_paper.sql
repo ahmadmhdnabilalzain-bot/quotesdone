@@ -21,15 +21,14 @@
 --      (Sora, still embedded by pdf_native) are unchanged on purpose;
 --   4. logo.* description rows describe the word-only logo; their path rows (the note column) are not touched;
 --   5. contrast.* and imagery.* rows state the pairs and the rules of the new palette;
---   6. an assertion that the navy row and the ink row now read #10151C.
+--   5b. public.templates, email_customer and email_supplier: the retired hexes the live rows carry are replaced
+--      case-insensitively, only where one is still present, and updated_by is 'ceo'. The repo holds no seed for these
+--      two rows (only older scripts that edited them in place), so this script is their source from here;
+--   6. assertions that the navy, teal and gold rows read the new values and that no wrapper carries a retired hex.
 --
 -- Not in this file, on purpose:
---   * public.templates (email_customer, email_supplier): the repo holds no source for their HTML, only older scripts
---     that edited it in place (the_company_knows_its_own_brand.sql, the_mail_goes_dark_on_the_brand_it_already_had.sql).
---     A blind colour replace would make the teal-on-white wordmark invisible, so their content needs a reading and a
---     hand edit by the lead. See the PR.
---   * public.agent_knowledge rows 10445 and 844: their text lists the retired hexes. Rewriting them needs the same
---     reading. See the PR.
+--   * public.agent_knowledge rows 10445 and 844: their text lists the retired hexes in running prose (a colour list,
+--     a document-branding sentence). A hex swap would leave prose that reads wrong, so they need a rewrite. See the PR.
 --   * public.app_secrets.email_logo_url: send_outbox only tests it for truthiness; the mail image is lockupImg().
 --
 -- Apply (the lead runs it; nothing here runs on its own):
@@ -95,6 +94,25 @@ update public.company_brand set value = 'Ink grounds, lit from the top-left; pap
 update public.company_brand set value = 'In-house cards from marketing_image: 1080x1080, ink ground, paper Montserrat Bold headline, the word QuotesDone and the quotesdone.com footer. No symbol.', updated_at = now() where key = 'imagery.social';
 update public.company_brand set value = 'Every PDF is drawn by pdf_native with the doc_template.ts letterhead: an ink cover band or letterhead band with the on-dark wordmark sized by height, ink section markers and rules. Fonts: Sora and the brand Arabic faces, embedded and subset (the font files are unchanged on 3 Dec 2026).', updated_at = now() where key = 'imagery.documents';
 
+-- 5b. the two mail wrappers (public.templates) -----------------------------------------------------------
+-- The live rows carry these retired hexes (read 3 Dec 2026): #06121B #123041 #173A4B #6EE7D4 #9DB2B2 #EAF4F2 and no
+-- others. Case-insensitive, and only the rows that still contain one, so a second run changes nothing. The dark
+-- ground maps to the ink #10151C that the mail frame in send_outbox/render.ts draws on, not to the website's
+-- navy-deep #0A0E13 (that is only the end of its gradient). The repo holds no seed for these two rows, only the
+-- older scripts that edited them in place, so this is their only source of truth from here.
+update public.templates
+   set content = regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(content,
+         '#06121B', '#10151C', 'gi'),
+         '#123041', '#171D26', 'gi'),
+         '#173A4B', '#1C232D', 'gi'),
+         '#6EE7D4', '#FFFFFF', 'gi'),
+         '#9DB2B2', '#AAB2BC', 'gi'),
+         '#EAF4F2', '#F4F6F8', 'gi'),
+       updated_at = now(),
+       updated_by = 'ceo'
+ where name in ('email_customer', 'email_supplier')
+   and content ~* '#(06121B|123041|173A4B|6EE7D4|9DB2B2|EAF4F2)';
+
 -- 6. the record must read the new palette, or the script did not run -----------------------------------
 do $$
 begin
@@ -102,6 +120,11 @@ begin
      or (select value from public.company_brand where key = 'colour.teal') <> '#F4F6F8'
      or (select value from public.company_brand where key = 'colour.gold') <> '#DFE4EA' then
     raise exception 'company_brand does not read the ink and paper palette after this script';
+  end if;
+  if exists (select 1 from public.templates
+              where name in ('email_customer', 'email_supplier')
+                and content ~* '#(06121B|123041|173A4B|6EE7D4|9DB2B2|EAF4F2)') then
+    raise exception 'a mail wrapper still carries a retired brand hex';
   end if;
 end $$;
 

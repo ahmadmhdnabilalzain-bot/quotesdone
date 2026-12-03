@@ -50,9 +50,9 @@ const CO_AR = { city: 'دبي، الإمارات العربية المتحدة',
 // tints for hairlines, zebra rows and body text on white, not brand colours.
 const C = (r: number, g: number, b: number) => rgb(r / 255, g / 255, b / 255);
 const H = (hex: string) => C(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
-const NAVY = H(BRAND.navy), TEAL = H(BRAND.teal), TEAL_L = H(BRAND.tealLight), TEAL_D = H(BRAND.tealDeep), GOLD = H(BRAND.gold), GOLD_D = H(BRAND.goldDeep);
+const NAVY = H(BRAND.navy), TEAL = H(BRAND.teal), TEAL_L = H(BRAND.tealLight), TEAL_D = H(BRAND.tealDeep), GOLD = H(BRAND.gold), FAINT = H(BRAND.faint);
 const INK = C(22, 29, 37), MUT = C(88, 99, 113), HAIR = C(222, 227, 233), ZEBRA = C(246, 248, 250), WHITE = rgb(1, 1, 1), BANDTXT = C(196, 211, 220);
-const TINT_T = C(244, 246, 248), TINT_G = C(251, 244, 224), TINT_N = C(237, 241, 245), AMBER_D = C(128, 96, 10), MISS = C(160, 170, 182), LINE = HAIR;
+const TINT_T = C(244, 246, 248), TINT_N = C(237, 241, 245), MISS = C(160, 170, 182), LINE = HAIR;
 export function isArCode(c: number) { return (c >= 0x600 && c <= 0x6FF) || (c >= 0x750 && c <= 0x77F) || (c >= 0x8A0 && c <= 0x8FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF); }
 // deno-lint-ignore no-explicit-any
 export function hasAr(s: any) { const t = String(s == null ? '' : s); for (const ch of t) { if (isArCode(ch.codePointAt(0) || 0)) return true; } return false; }
@@ -295,7 +295,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   // ✓ matches · ≠ differs · — not stated · ○ N/A — drawn, so no font has to carry the glyph.
   function marker(flag: Flag, cx: number, cy: number, r = 4.3) {
     if (flag === 'na') { page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, borderColor: MISS, borderWidth: 0.8 }); return; }
-    page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, color: flag === 'match' ? NAVY : flag === 'differs' ? GOLD_D : MISS });
+    page.drawEllipse({ x: cx, y: cy, xScale: r, yScale: r, color: flag === 'match' ? NAVY : flag === 'differs' ? FAINT : MISS });
     // deno-lint-ignore no-explicit-any
     const ln = (a: number, b: number, c: number, d: number, col: any = WHITE, t = 1.15) => page.drawLine({ start: { x: cx + a, y: cy + b }, end: { x: cx + c, y: cy + d }, thickness: t, color: col });
     if (flag === 'match') { ln(-2.1, 0.1, -0.6, -1.5); ln(-0.6, -1.5, 2.2, 1.7); }
@@ -306,7 +306,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
     const s = 7.4; const f = fontFor(text, true); const tw = meas(text, f, s); const cw = tw + 14, ch = 13;
     const phys = align === 'c' ? 'c' : ((align !== 'e') !== RTL ? 'l' : 'r');
     const x0 = phys === 'l' ? x : phys === 'r' ? x + w - cw : x + (w - cw) / 2;
-    const [bg, fg] = kind === 'short' ? [TINT_T, NAVY] : kind === 'hold' ? [TINT_G, AMBER_D] : [TINT_N, NAVY];
+    const [bg, fg] = kind === 'short' ? [TINT_T, NAVY] : kind === 'hold' ? [NAVY, TEAL] : [TINT_N, NAVY];
     const yb = baseY - 3.4; pill(x0, yb, cw, ch, bg); txt(text, x0, cw, yb + 4.1, s, { bold: true, color: fg, align: 'c' });
   }
 
@@ -414,7 +414,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   }
   // deno-lint-ignore no-explicit-any
   function callout(b: any) {
-    const tone = b.tone || 'teal'; const fill = tone === 'gold' ? TINT_G : tone === 'grey' ? TINT_N : TINT_T; const edge = tone === 'gold' ? GOLD_D : tone === 'grey' ? HAIR : TEAL_D; const dark = tone === 'gold' ? AMBER_D : NAVY;
+    const tone = b.tone || 'teal'; const fill = tone === 'gold' ? TINT_N : tone === 'grey' ? TINT_N : TINT_T; const edge = tone === 'gold' ? NAVY : tone === 'grey' ? HAIR : TEAL_D; const dark = NAVY;
     const pad = 13, iw = CW - 2 * pad; const tl = lines(b.title, 10.2, true, iw); const bl = lines(b.text, 9, false, iw);
     const h = pad * 2 + tl.length * 13.5 + (bl.length ? 5 + bl.length * 13 : 0) - 3;
     ensure(h + 10); y -= 4;
@@ -524,7 +524,7 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
       txt(vStr, vx, vw, y - (strong ? 19 : 13.5), vs, { bold: true, color: strong ? WHITE : INK, align: 'e' });
       y -= h; if (!strong) hline(y, HAIR, 0.5, x, x + bw);
     });
-    y -= 8; if (b.note) para(b.note, { size: 8, color: AMBER_D }); y -= 4;
+    y -= 8; if (b.note) para(b.note, { size: 8, color: NAVY }); y -= 4;
   }
   // deno-lint-ignore no-explicit-any
   function checks(b: any) {

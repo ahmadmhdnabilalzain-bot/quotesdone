@@ -1,3 +1,5 @@
+import { BRAND } from './brand.ts';
+
 // THE ONE-TIME CODE EMAIL, in the person's registered language (14 Sep 2026, agent: customer_support).
 // login_otp (sign-in) and kyc (email confirmation) each carried a near-identical copy of this; one
 // builder now serves both, and code_email.test.ts proves the Arabic version carries no English.
@@ -5,11 +7,13 @@
 // consonants scores URI_NOVOWEL in spam filters. quotesdone.com/m/brand serves the same bucket
 // (send_outbox moves its template images the same way); this path answered 200 on 22 Sep.
 // 3 Dec 2026 (ink and paper): the word-only logo. icon_192.png is an app tile, and at 44 px the word in it is
-// unreadable, so the mail carries the trimmed on-light lockup (1612x180) at 26 px high, as _shared/brand.ts
-// lockupImg does. This card is white, so the on-light artwork is the one that reads on it.
-const LOGO = 'https://quotesdone.com/m/brand/kit/05_Logo_Lockups/horizontal_OnLight_trimmed.png';
+// unreadable, so the mail carries the trimmed on-light lockup at 26 px high. The path and the aspect come from
+// _shared/brand.ts (BRAND.lockupLightTrimmed, BRAND.lockupTrimmedAspect), the same as lockupImg. The host stays
+// quotesdone.com (the /m/brand proxy), not the storage host, for the reason above. This card is white, so the
+// on-light artwork is the one that reads on it.
 const LOGO_H = 26;
-const LOGO_W = Math.round(LOGO_H * 1612 / 180);
+const LOGO = 'https://quotesdone.com/m/brand/' + BRAND.lockupLightTrimmed;
+const LOGO_W = Math.round(LOGO_H * BRAND.lockupTrimmedAspect);
 
 const COPY = {
   signin: {

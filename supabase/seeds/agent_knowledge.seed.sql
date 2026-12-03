@@ -2289,12 +2289,11 @@ Professional movers and packers UAE (insurance/goods-in-transit reference) - htt
 QUOTESDONE — BRAND KIT  ·  WHERE TO USE WHAT
 ============================================
 Brand colours
-  Teal  : #14B8A6  (gradient light #6EE7D4 → deep #0B8276)
-  Gold  : #E3C065  (gradient #F6DD8C → #BD8E36)
-  Navy  : #0C2330  (background gradient #173A4B → #06121B)
-  Ink   : #0A0A0A  (one-colour / print)
-Clear space: keep at least the height of the "Q" ring clear around the logo.
-Smallest use: mark not below 24 px; full lockup not below 120 px wide.
+  Ink   : #10151C  (dark ground and text; print)
+  Paper : #F4F6F8  (light ground; text on ink; the one accent on ink)
+  Retired 3 Dec 2026: teal, gold and navy, and every gradient built from them.
+Clear space: at least the height of the capital Q of the word, clear on every side (the logo is the word only, 3 Dec 2026).
+Smallest use: the word not below 120 px wide (30 mm in print).
 
 01_Social_Avatars/   → Profile picture. Same square for every platform, pre-sized:
                        LinkedIn, Instagram, Facebook, X/Twitter, YouTube, WhatsApp,
@@ -2413,15 +2412,13 @@ QUOTESDONE — BRAND & COMPANY REFERENCE
 ========================================
 
 COLOURS
-  Teal (primary)     #14B8A6   /  alt #0d9488
-  Teal ink (stamp)   #0b5c54
-  Navy (dark)        #0C2330   /  alt #123047
-  Gold (accent)      #E3C065   /  alt #f0c869
-  Body text          #15181d
-  Muted              #64748b
+  Paper (accent)     #F4F6F8   (text on ink; buttons are paper with ink text)
+  Ink (ground, text) #10151C   (the dark ground; body text on paper)
+  Light grey         #DFE4EA   (reveal and done states only)
+  Muted              #AAB2BC   (text on ink only; never on paper or white)
 
 TYPEFACES
-  Headings: Sora / Inter (web).  Documents: Inter / Arial fallback.
+  Headings and body: Montserrat (website, OS, marketing images; 3 Dec 2026). Documents: Sora and the Arabic faces (PDF fonts unchanged). E-mail: Arial.
 
 COMPANY
   Legal name : QuotesDone Technologies
