@@ -9,6 +9,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { observe } from '../_shared/observe.ts';
 import { sameSecret } from '../stripe_setup/webhook_plan.ts';
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const NAVY = '#0c2330';
 type Msg = { title: string; msg: string };
 const COPY: Record<string, { en: Msg; ok: boolean }> = {
   invalid: { ok: false,
@@ -24,13 +25,12 @@ function page(key: keyof typeof COPY) {
   const c = COPY[key];
   const block = (m: Msg) => `<div style="font-size:17px;font-weight:600;margin-bottom:6px">${m.title}</div><div>${m.msg}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${c.en.title} · QuotesDone</title>
-<style>body{margin:0;font-family:Montserrat,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f4f6f8;color:#10151c;display:flex;min-height:100vh;align-items:center;justify-content:center}
-.card{max-width:460px;margin:20px;border:1px solid rgba(16,21,28,.18);border-radius:16px;overflow:hidden}
-.hd{padding:22px 26px;border-bottom:1px solid rgba(16,21,28,.18)}.hd b{font-size:20px;font-weight:700}.hd span{font-size:20px;font-weight:300}
-.bd{padding:24px 26px;line-height:1.6}.ic{font-size:30px;font-weight:700;margin-bottom:8px}.mut{opacity:.7;font-size:13px;margin-top:16px}
-a{color:#10151c;text-decoration:underline}
-@media (prefers-color-scheme:dark){body{background:#10151c;color:#f4f6f8}.card,.hd{border-color:rgba(244,246,248,.22)}a{color:#f4f6f8}}</style></head><body><main class="card"><div class="hd"><b>Quotes</b><span>Done</span></div>
-<div class="bd"><div class="ic" aria-hidden="true">${c.ok ? '&#10003;' : '!'}</div>${block(c.en)}
+<style>body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,Tahoma,sans-serif;background:#0a1a24;color:#eaf2f6;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{max-width:460px;margin:20px;background:#0f2735;border:1px solid #1d3a4a;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.hd{background:${NAVY};padding:22px 26px;border-bottom:2px solid #17b3a6}.hd b{font-size:19px;letter-spacing:.3px}
+.bd{padding:24px 26px;line-height:1.6}.ic{font-size:40px;margin-bottom:8px}.mut{color:#9fb4c0;font-size:13px;margin-top:16px}
+a{color:#2DD4BF}</style></head><body><main class="card"><div class="hd"><b>QuotesDone</b></div>
+<div class="bd"><div class="ic" aria-hidden="true">${c.ok ? '✅' : '⚠️'}</div>${block(c.en)}
 <div class="mut">If you have any issue, email <a href="mailto:supplier@quotesdone.com">supplier@quotesdone.com</a>.</div></div></main></body></html>`;
 }
 Deno.serve(observe('supplier_ack', async (req) => {

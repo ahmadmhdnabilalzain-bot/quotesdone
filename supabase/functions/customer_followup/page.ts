@@ -47,15 +47,14 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 function shell(lang: 'en' | 'ar', title: string, inner: string): string {
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · QuotesDone</title>`
-    + `<style>body{margin:0;font-family:Montserrat,-apple-system,Segoe UI,Roboto,Helvetica,Arial,Tahoma,sans-serif;background:#f4f6f8;color:#10151c;display:flex;min-height:100vh;align-items:center;justify-content:center}`
-    + `.card{max-width:480px;width:100%;margin:16px;border:1px solid rgba(16,21,28,.18);border-radius:16px;overflow:hidden}`
-    + `.hd{padding:20px 24px;border-bottom:1px solid rgba(16,21,28,.18);font-size:20px}.bd{padding:22px 24px;line-height:1.6}`
+    + `<style>body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,Tahoma,sans-serif;background:#0a1a24;color:#eaf2f6;display:flex;min-height:100vh;align-items:center;justify-content:center}`
+    + `.card{max-width:480px;width:100%;margin:16px;background:#0f2735;border:1px solid #1d3a4a;border-radius:16px;overflow:hidden}`
+    + `.hd{background:#0c2330;padding:20px 24px;border-bottom:2px solid #17b3a6;font-weight:700}.bd{padding:22px 24px;line-height:1.6}`
     + `fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:600;margin-bottom:8px}label{display:flex;gap:10px;align-items:center;min-height:44px}`
-    + `textarea{width:100%;box-sizing:border-box;min-height:80px;border-radius:10px;border:1px solid rgba(16,21,28,.35);background:#f4f6f8;color:#10151c;padding:10px;font:inherit}`
-    + `button{min-height:44px;padding:10px 22px;border:0;border-radius:10px;background:#10151c;color:#f4f6f8;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}`
-    + `.stars{display:flex;flex-wrap:wrap;gap:6px}.stars label{border:1px solid rgba(16,21,28,.25);border-radius:10px;padding:0 12px}`
-    + `@media (prefers-color-scheme:dark){body{background:#10151c;color:#f4f6f8}.card,.hd{border-color:rgba(244,246,248,.22)}textarea{background:#10151c;color:#f4f6f8;border-color:rgba(244,246,248,.4)}button{background:#f4f6f8;color:#10151c}.stars label{border-color:rgba(244,246,248,.3)}}</style></head>`
-    + `<body><main class="card"><div class="hd"><span style="font-weight:700">Quotes</span><span style="font-weight:300">Done</span></div><div class="bd">${inner}</div></main></body></html>`;
+    + `textarea{width:100%;box-sizing:border-box;min-height:80px;border-radius:10px;border:1px solid #1d3a4a;background:#0a1a24;color:#eaf2f6;padding:10px;font:inherit}`
+    + `button{min-height:44px;padding:10px 22px;border:0;border-radius:10px;background:#17b3a6;color:#04151c;font-weight:700;font-size:15px;cursor:pointer}`
+    + `.stars{display:flex;flex-wrap:wrap;gap:6px}.stars label{border:1px solid #1d3a4a;border-radius:10px;padding:0 12px}</style></head>`
+    + `<body><main class="card"><div class="hd">QuotesDone</div><div class="bd">${inner}</div></main></body></html>`;
 }
 
 export function messagePage(lang: 'en' | 'ar', key: 'thanks' | 'contact_thanks' | 'already' | 'invalid' | 'error'): string {

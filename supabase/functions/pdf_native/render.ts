@@ -25,7 +25,7 @@ import * as fontkitMod from 'https://esm.sh/@pdf-lib/fontkit@1.1.1';
 // deno-lint-ignore no-explicit-any
 const fontkit = ((fontkitMod as any).default ?? fontkitMod) as any;
 import bidiFactory from 'https://esm.sh/bidi-js@1.0.3';
-import { footerLines, footerLinesAr, FALLBACK, licenceLine, type DocIdentity } from '../_shared/doc_template.ts';
+import { footerLines, footerLinesAr, FALLBACK, licenceLine, LOCKUP, lockupWidthFor, type DocIdentity } from '../_shared/doc_template.ts';
 import { BRAND } from '../_shared/brand.ts';
 import { shapeArabic } from './arabic_shape.ts';
 
@@ -43,15 +43,15 @@ export type RenderResult =
   | { ok: false; status: number; body: Record<string, unknown> };
 
 const CO_AR = { city: 'دبي، الإمارات العربية المتحدة', signer: 'أحمد الزين', title: 'المؤسس والمدير الإداري' };
-// The brand hues come from ONE place, _shared/brand.ts BRAND (same file mail uses). 3 Dec 2026, owner's order: ink #10151C and
-// paper #F4F6F8 only, so every old teal/gold/navy constant below now resolves to ink, paper or a neutral tint of ink; the
-// constant NAMES are kept so the drawing code is unchanged. GOLD is the mid-grey hairline that shows on both ink and paper.
-// AMBER_D is a STATUS hue (a document held), not a brand colour. The greys are neutral tints for hairlines, zebra rows and text.
+// The brand hues come from ONE place, _shared/brand.ts BRAND, the edge-side copy of public.company_brand's
+// colour.* rows (the same file mail uses). 22 Sep 2026 (audit finding 6): this file drew navy #0A1720 while the brand table says
+// #0C2330, and the brand guide calls an off-table colour a defect. The greys below are neutral tints for
+// hairlines, zebra rows and body text on white, not brand colours.
 const C = (r: number, g: number, b: number) => rgb(r / 255, g / 255, b / 255);
 const H = (hex: string) => C(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
-const NAVY = H(BRAND.ink), TEAL = H(BRAND.ink), TEAL_L = C(200, 205, 212), TEAL_D = H(BRAND.ink), GOLD = C(139, 146, 154), PAPER = H(BRAND.paper);
-const INK = H(BRAND.ink), MUT = C(88, 96, 106), HAIR = C(205, 209, 214), ZEBRA = C(230, 233, 237), WHITE = PAPER, BANDTXT = C(200, 205, 212);
-const TINT_T = C(228, 231, 235), TINT_G = C(240, 242, 244), TINT_N = C(237, 240, 243), AMBER_D = C(128, 96, 10), MISS = C(160, 168, 176), LINE = HAIR;
+const NAVY = H(BRAND.navy), TEAL = H(BRAND.teal), TEAL_L = H(BRAND.tealLight), TEAL_D = H(BRAND.tealDeep), GOLD = H(BRAND.gold);
+const INK = C(22, 29, 37), MUT = C(88, 99, 113), HAIR = C(222, 227, 233), ZEBRA = C(246, 248, 250), WHITE = rgb(1, 1, 1), BANDTXT = C(196, 211, 220);
+const TINT_T = C(230, 247, 244), TINT_G = C(251, 244, 224), TINT_N = C(237, 241, 245), AMBER_D = C(128, 96, 10), MISS = C(160, 170, 182), LINE = HAIR;
 export function isArCode(c: number) { return (c >= 0x600 && c <= 0x6FF) || (c >= 0x750 && c <= 0x77F) || (c >= 0x8A0 && c <= 0x8FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF); }
 // deno-lint-ignore no-explicit-any
 export function hasAr(s: any) { const t = String(s == null ? '' : s); for (const ch of t) { if (isArCode(ch.codePointAt(0) || 0)) return true; } return false; }
@@ -185,7 +185,6 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   // every Arabic run died here while the response reported glyphs_dropped 0. It is counted now.
   // deno-lint-ignore no-explicit-any
   function armPage(p: any) { const orig = p.drawText.bind(p);
-    p.drawRectangle({ x: 0, y: 0, width: PW, height: PH, color: PAPER }); // the ground is paper
     // deno-lint-ignore no-explicit-any
     p.drawText = (t: any, o: any) => { try { orig(String(t), o); } catch (_e) { try { orig(safeText(String(t)), o); } catch (_e2) { for (const ch of String(t)) { if (ch.trim()) drop(ch); } } } };
     return p; }
@@ -198,6 +197,10 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   const dateAr = body.date_ar ? String(body.date_ar) : new Date().toLocaleDateString('ar-AE-u-nu-latn', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'long', year: 'numeric' });
   const dateFor = () => RTL ? dateAr : dateEn;
   const control = body.control ? String(body.control) : '';
+  let lockupTrimmed = true;
+  const logoLightImg = await (async () => { const b = await fetchBytes(LOCKUP.dark); return b ? await pdf.embedPng(b) : null; })();
+  const logoImg = await (async () => { const b = await fetchBytes(LOCKUP.light); return b ? await pdf.embedPng(b) : null; })();
+  const logoMaster = logoLightImg ? null : await (async () => { lockupTrimmed = false; const b = await fetchBytes('qd_lockup_dark.png'); return b ? await pdf.embedPng(b) : null; })();
   const sig = doSign ? await (async () => { const b = await fetchBytes('qd_signature.png'); return b ? await pdf.embedPng(b) : null; })() : null;
   const stamp = doStamp ? await (async () => { const b = await fetchBytes('qd_stamp.png'); return b ? await pdf.embedPng(b) : null; })() : null;
 
@@ -307,13 +310,8 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   }
 
   // ── Page furniture ─────────────────────────────────────────────────────────────────────────
-  // The logo is the word QuotesDone, set as text: 'Quotes' in the bold face, 'Done' in the regular face (no light cut is embedded).
-  // `hh` is the height in points the old image occupied, `yb` its bottom edge; no ring, check mark or monogram is drawn.
-  function drawLockup(hh: number, yb: number, x0?: number, color: any = PAPER) {
-    const sz = hh * 1.1; const wq = W('Quotes', bold, sz), wd = W('Done', font, sz);
-    const x = x0 ?? px(0, wq + wd); const by = yb + hh * 0.2;
-    page.drawText('Quotes', { x, y: by, size: sz, font: bold, color }); page.drawText('Done', { x: x + wq, y: by, size: sz, font, color });
-  }
+  const lockupImg = () => logoLightImg || logoImg || logoMaster;
+  function drawLockup(hh: number, yb: number) { const lg = lockupImg(); if (!lg) return; const w = lockupTrimmed ? lockupWidthFor(hh) : 110; const h = lockupTrimmed ? hh : lg.height * (110 / lg.width); page.drawImage(lg, { x: px(0, w), y: yb, width: w, height: h }); }
   function slimHeader() {
     const h = 38; page.drawRectangle({ x: 0, y: PH - h, width: PW, height: h, color: NAVY }); page.drawRectangle({ x: 0, y: PH - h, width: PW, height: 1.8, color: GOLD });
     drawLockup(13, PH - h / 2 - 5.5);
@@ -380,11 +378,11 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   // The letterhead header documents without a cover keep (brief, finance reports, signed copies).
   function legacyHeader() {
     const h = 92; page.drawRectangle({ x: 0, y: PH - h, width: PW, height: h, color: NAVY }); page.drawRectangle({ x: 0, y: PH - h, width: PW, height: 2.6, color: GOLD }); page.drawRectangle({ x: 0, y: PH - h + 2.6, width: PW, height: 1, color: TEAL });
-    drawLockup(CO.logoPt, PH - h / 2 - CO.logoPt / 2 + 2, M);
+    const lg = lockupImg(); if (lg) { const hh = lockupTrimmed ? CO.logoPt : lg.height * (128 / lg.width); const w = lockupTrimmed ? lockupWidthFor(hh) : 128; page.drawImage(lg, { x: M, y: PH - h / 2 - hh / 2 + 2, width: w, height: hh }); }
     // The licence line in the document's language (22 Sep 2026, audit finding 4: every Arabic page
     // without a cover printed the English "DET Trader License No. 1633275 · TDRA…"). Drawn at the right
     // edge in both languages, away from the lockup on the left: 'e' is the right edge in English, 's' in Arabic.
-    if (letterhead) { const ls = [CO.name, licenceLine(CO, L), ...(noContact ? [] : [CO.email])]; let ly = PH - 26; ls.forEach((ln, i) => { const s = i === 0 ? 11 : 8; txt(safeText(ln), M, CW, ly - s, s, { bold: i === 0, color: i === 0 ? WHITE : BANDTXT, align: RTL ? 's' : 'e' }); ly -= (i === 0 ? 15 : 11); }); }
+    if (letterhead) { const ls = [CO.name, licenceLine(CO, L), ...(noContact ? [] : [CO.email + ' · ' + CO.phone])]; let ly = PH - 26; ls.forEach((ln, i) => { const s = i === 0 ? 11 : 8; txt(safeText(ln), M, CW, ly - s, s, { bold: i === 0, color: i === 0 ? WHITE : BANDTXT, align: RTL ? 's' : 'e' }); ly -= (i === 0 ? 15 : 11); }); }
     y = PH - h - 24;
     txt(title, M, CW, y - 18, 20, { bold: true, color: NAVY }); y -= 24;
     const meta = (refText ? (RTL ? 'الرقم المرجعي: ' + refText : 'Ref: ' + refText) + ' · ' : '') + (RTL ? CO_AR.city : CO.city) + ' · ' + dateFor();
@@ -641,6 +639,6 @@ export async function renderPdf(input: any, deps: RenderDeps): Promise<RenderRes
   const bytes = await pdf.save();
   return { ok: true, bytes, title,
     meta: { fonts: { latin: latinFull, arabic: arFull }, glyphs_dropped: dropped, links: linkCount,
-      glyph_check: glyphCheck ? 'fontkit' : 'unavailable', lockup_trimmed: false,
+      glyph_check: glyphCheck ? 'fontkit' : 'unavailable', lockup_trimmed: lockupTrimmed,
       letterhead_source: CO.source, pages: pdf.getPageCount(), glyphs_dropped_sample: [...droppedSample].join('') } };
 }
