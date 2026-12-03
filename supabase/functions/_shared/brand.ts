@@ -3,14 +3,22 @@
 // The founder's brand kit (QuotesDone_Brand_Kit.zip, 24 Jun 2026) is on file: its files are in the public
 // `brand` bucket under kit/<zip path>, indexed by public.brand_assets, and its colours, typefaces and
 // logo rules are rows of public.company_brand, rendered into every agent head as qd-company:brand. The
-// hexes below are the kit's own (WHERE_TO_USE.txt) and the same values sit in src/app/globals.css. Change
-// a colour here only when public.company_brand changes — this file is the edge-side copy, not a second
-// palette.
+// hexes below are the brand as it stands from 3 Dec 2026 (ink and paper; the word-only logo, Montserrat), the
+// same values as src/app/globals.css on claude/brand-ink-paper. Change a colour here only when
+// public.company_brand changes — this file is the edge-side copy, not a second palette.
+//
+// THE MAPPING (3 Dec 2026), so a reader of an old key knows what it is now. The key names are kept so
+// every caller reads the same token; the values follow the website's roles:
+//   navy -> ink (the dark ground)        teal -> paper (the one accent on ink; button fill with ink text)
+//   tealLight -> white (links on ink)    tealDeep -> grey hairline (not text on white)
+//   gold -> light grey (reveal and done states only, never text on white)
+//   ink -> ink (text on paper)           paper -> paper (text on ink)     muted/faint -> text on ink only
+// Contrast: ink on paper 16.9:1 · paper on ink 16.9:1 · muted on ink 8.6:1 · faint on ink 5.7:1.
 export const BRAND = {
-  teal: '#14B8A6', tealLight: '#6EE7D4', tealDeep: '#0B8276',
-  gold: '#E3C065', goldLight: '#F6DD8C', goldDeep: '#BD8E36',
-  navy: '#0C2330', navyHi: '#173A4B', navyDeep: '#06121B',
-  ink: '#0A0A0A', paper: '#EAF4F2', muted: '#9DB2B2',
+  teal: '#F4F6F8', tealLight: '#FFFFFF', tealDeep: '#C5CCD4',
+  gold: '#DFE4EA', goldLight: '#F4F6F8', goldDeep: '#AAB2BC',
+  navy: '#10151C', navyHi: '#1C232D', navyDeep: '#0A0E13',
+  ink: '#10151C', paper: '#F4F6F8', muted: '#AAB2BC', faint: '#8791A0',
   bucket: 'brand',
   // Horizontal lockups, 1859x460 px, transparent. Dark = white wordmark for navy grounds; Light = navy
   // wordmark for white grounds. The artwork is the founder's and is never altered here — only placed.
@@ -35,7 +43,7 @@ export const BRAND = {
   // edge-side copy the same way the colours are.
   logoHeight: { email: 28, ui: 24, document: 20 },
   tagline: 'UAE Sourcing Marketplace',
-  fontDisplay: 'Poppins',
+  fontDisplay: 'Montserrat',
 } as const;
 
 /**

@@ -12,7 +12,7 @@
 // For every document: it renders (nothing refused), 0 characters dropped, a body (not only furniture),
 // the letterhead (issuer name, DET licence 1633275, TDRA permit), the licence line in the document's own
 // language, no English interface word on an Arabic page (Latin that is the document's DATA — names,
-// emails, codes — is allowed), and the brand navy #0C2330 is what fills the band.
+// emails, codes — is allowed), and the brand ink #10151C (BRAND.navy, 3 Dec 2026) is what fills the band.
 //
 // No network, no database: fonts are the committed copies in fixtures/brand. The lockup PNGs are fetched
 // only when this is run by hand with SUPABASE_URL and net granted, and the PDFs are written only when

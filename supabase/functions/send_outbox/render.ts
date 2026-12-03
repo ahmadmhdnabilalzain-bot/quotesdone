@@ -5,15 +5,13 @@
 import { BRAND, lockupImg } from '../_shared/brand.ts';
 import { UNSUBSCRIBE_MAILBOX } from '../_shared/unsubscribe_mailbox.ts';
 export function esc(s: string) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-// BRAND: the founder's kit is on file (public.company_brand). Every colour below is one of its
-// rows, and this file now renders on NAVY, so it uses the on-navy pair throughout. The on-white
-// link (teal-deep #0B8276) is gone from here -- it was correct when the mail was white and is
-// near-invisible on #123041. Brand teal #14B8A6 remains an accent that never carries text.
-// v18 (8 Sep 2026): renderBody's output is placed on the DARK internal card, so it needs the
-// on-navy pair, not the on-white one. company_brand.contrast.links states it outright -- "On navy:
-// teal-light #6EE7D4" -- and teal-deep #0B8276 is the on-WHITE link, near-invisible on #123041.
-// The body colour had the same fault: #1f2937 is dark grey, which on navy is grey on black.
-const DARK_LINK = '#6EE7D4', DARK_INK = '#EAF4F2';
+// BRAND (3 Dec 2026, ink and paper): this file renders on INK (#10151C), so every colour is the on-ink
+// pair: paper #F4F6F8 for body text (16.9:1 AA), white #FFFFFF for links (18.3:1), muted #AAB2BC for
+// secondary text (8.6:1). Muted and faint are never used on paper or white. The values are the ones in
+// _shared/brand.ts, which is the edge-side copy of public.company_brand's colour rows.
+// v18 (8 Sep 2026): renderBody's output is placed on the DARK internal card, so it needs the on-ink pair.
+// The body colour must not be dark grey: #1f2937 on ink would be grey on black.
+const DARK_LINK = '#FFFFFF', DARK_INK = '#F4F6F8';
 // Outlook's Word engine drops white-space:pre-wrap, so a body relying on it arrived in Outlook as ONE
 // paragraph (seen 24 Sep 2026 in the Junk-foldered supplier invitation). Line breaks are explicit.
 export function brLines(s: string) { return s.split(String.fromCharCode(13)).join("").split(String.fromCharCode(10)).join("<br>"); }
@@ -42,7 +40,7 @@ export function renderBody(raw: string) {
 export function preheaderHtml(text: string): string {
   const t = String(text || '').trim();
   if (!t) return '';
-  return `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#06121B;opacity:0">${esc(t)}${'&zwnj;&nbsp;'.repeat(40)}</div>`;
+  return `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#10151C;opacity:0">${esc(t)}${'&zwnj;&nbsp;'.repeat(40)}</div>`;
 }
 type FrameOpts = { body: string; logo: string; name: string; title: string; channelEmail: string; unsub: string; wrapper?: string; internal?: boolean; subject?: string };
 export function tmpl(opts: FrameOpts & { preheader?: string }) {
@@ -75,11 +73,10 @@ function frame(opts: FrameOpts) {
   // v17 (8 Sep 2026): dark, on the brand kit's own navy, and table-based. This fallback is what
   // internal/admin mail uses (it takes no wrapper), and it had the same two faults the customer
   // template had: display:flex, which Outlook's Word engine ignores outright, and a light ground.
-  // Colours and their contrast ratios come from company_brand, which records them measured:
-  // paper #EAF4F2 on navy 14.4:1 AAA, muted #9DB2B2 7.3:1 AAA, teal-light #6EE7D4 10.8:1 AAA.
-  // The kit also states the rule this file previously broke -- on navy the link is teal-light, and
-  // brand teal #14B8A6 is an accent that must never carry text.
-  const INK = '#EAF4F2', MUTED = '#9DB2B2', SURFACE = '#123041', GROUND = '#06121B', RULE = '#173A4B', DLINK = '#6EE7D4';
+  // 3 Dec 2026 (ink and paper). Ground ink #10151C; surface #171D26 (the site's raised surface); rule
+  // #1C232D. Contrast on the surface: paper 15.6:1, muted 7.9:1 (both measured). This frame has no light
+  // ground, so no muted or faint text ever sits on paper or white.
+  const INK = '#F4F6F8', MUTED = '#AAB2BC', SURFACE = '#171D26', GROUND = '#10151C', RULE = '#1C232D', DLINK = '#FFFFFF';
   const header = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle">${logoTag}</td>${internal ? `<td align="right" style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;color:${MUTED};letter-spacing:.06em">INTERNAL</td>` : ''}</tr></table>`;
   const titleBlock = (internal && subject) ? `<h2 style="margin:18px 0 12px;font-size:19px;line-height:1.3;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif">${esc(subject)}</h2>` : '';
   const content = internal ? renderBody(body) : `<div dir="auto" style="font-size:15px;line-height:1.65;white-space:pre-wrap;color:${INK};text-align:start;unicode-bidi:plaintext">${brLines(esc(body))}</div>`;
