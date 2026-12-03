@@ -145,7 +145,6 @@ export function AdminTwoStep() {
       </div>
       <div className="w-full justify-self-center md:justify-self-end">
         <Card className="relative w-full overflow-hidden p-6 shadow-e3 sm:p-8">
-          <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-linear-to-r from-transparent via-primary/80 to-transparent" />
           <div className="mb-5 md:hidden"><Kicker>Administrators</Kicker></div>
 
           {step === 'loading' && <output className="block text-copy text-muted-foreground">Checking this session…</output>}
