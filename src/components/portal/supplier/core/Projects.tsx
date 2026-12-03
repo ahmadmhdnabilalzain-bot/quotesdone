@@ -65,7 +65,7 @@ function Projects({ token, lang, openChat, onExpired }) {
             <div className="font-semibold text-foreground">{[categoryLabel(p.category || '', lang) || t(lang, 'project_w'), p.emirate ? emirateLabel(lang, p.emirate) : ''].filter(Boolean).join(' · ')}</div>
             {p.summary ? <div className={cn(S.sub, 'mt-0.5')}>{p.summary}</div> : null}
           </div>
-          <div className="text-end shrink-0"><b className="tabular-nums text-foreground"><Ltr>{aed(lang, p.amount)}</Ltr></b>{p.revealed_at ? <div className={S.sub}>{(ar ? 'كُشف في ' : 'Revealed ')}<Ltr>{fmtDate(p.revealed_at, lang)}</Ltr></div> : null}</div>
+          <div className="text-end shrink-0"><b className="tabular-nums text-foreground"><Ltr>{aed(lang, p.amount)}</Ltr></b><div className={S.sub}>{(ar ? 'كُشف في ' : 'Revealed ')}<Ltr>{fmtDate(p.revealed_at, lang)}</Ltr></div></div>
         </div>
         <div className="mt-3 rounded-md border border-border px-3.5 py-3">
           <div className="font-mono text-label uppercase tracking-caps text-muted-foreground">{ar ? 'العميل' : 'Customer'}</div>

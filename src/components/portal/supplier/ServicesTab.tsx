@@ -528,7 +528,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
     for (const w of readOwnWords) put(w.quote || '', { id: 'w:' + w.words, label: w.words, badge: F.own_words_badge, licence: false, on: readWordsTicked.has(w.words), toggle: () => toggleReadWord(w.words) });
     const next = () => setStep(unanswered > 0 ? 'questions' : 'check');
     return (
-      <Card className="qd-panel p-5" ref={top}>
+      <Card className="qd-panel scroll-mt-20 p-5" ref={top}>
         <section aria-labelledby={uid + '-understood'} data-testid="proposed-services">
           <h2 id={uid + '-understood'} className={h2}>{F.understood_title}</h2>
           {d.reading?.summary && !d.confirmed ? <p className="mt-2 text-[15px] leading-relaxed text-foreground" data-testid="reading-summary">{d.reading.summary}</p> : null}
@@ -571,7 +571,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   // the cards also when he lands on screen 1 with nothing on it (a profile whose work is all in captions, H09: review finding 5)
   if ((step === 'questions' || (step === 'understood' && s1Count === 0)) && cards.ids.length > 0 && cards.index < cards.ids.length) {
     return (
-      <Card className="qd-panel p-5" ref={top} onFocusCapture={typingOn} onBlurCapture={typingOff}>
+      <Card className="qd-panel scroll-mt-20 p-5" ref={top} onFocusCapture={typingOn} onBlurCapture={typingOff}>
         <ServiceQuestions questions={cardList} cards={cards} setCards={setCards} send={send} retry={() => void retryFailed()} retrying={retrying}
           onDone={() => setStep('check')} onBackFirst={s1Count > 0 ? () => setStep('understood') : undefined}
           onChooseTrade={trades.length ? () => { setBrowseOpen(true); setStep('check'); } : undefined} />
@@ -601,13 +601,16 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
   // Edit reopens what put them there: his cards (the last one), else screen 1, else the list of his trades' services. Once he has
   // confirmed, his cards are answered and Edit opens Browse (round-3 review of slice 4, finding 2)
   // the list opens where he can see it: below his lists, it was opened off-screen on a phone (round-3 walk at 390 px)
+  // SCROLL TARGETS CLEAR THE STICKY TOP BAR (review of 3 Dec 2026, S7): SupplierPortal's .qd-topbar is sticky and 68 px tall at
+  // 390 and 1440 (measured), and a scroll to the services card, "Where you work" or the browse list put its heading under it.
+  // scroll-mt-20 (80 px) is the bar plus 12 px of air.
   const openBrowse = () => { setBrowseOpen(true); requestAnimationFrame(() => browseRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   const editOwn = !d.confirmed && cardList.length ? () => setStep('questions') : !d.confirmed && s1Count > 0 ? () => setStep('understood') : openBrowse;
   const partnerCard = cardList.find((q) => q.kind === 'partner');
   const editPartner = partnerCard ? () => { setCards((c) => cardGoTo(c, partnerCard.id)); setStep('questions'); } : undefined;
   return (
     // scroll-pb keeps a focused control clear of the sticky confirm bar (WCAG 2.4.11).
-    <Card ref={top} className="qd-panel p-5 [&_input]:scroll-mb-36 [&_button]:scroll-mb-36 [&_textarea]:scroll-mb-36" onFocusCapture={typingOn} onBlurCapture={typingOff}>
+    <Card ref={top} className="qd-panel scroll-mt-20 p-5 [&_input]:scroll-mb-36 [&_button]:scroll-mb-36 [&_textarea]:scroll-mb-36" onFocusCapture={typingOn} onBlurCapture={typingOff}>
       <h2 className={h2}>{d.confirmed ? F.confirmed_title : F.check_title}</h2>
       <p className={cn(sub, 'mt-1 flex items-start gap-2')} role={profileState === 'reading' ? 'status' : undefined} data-testid={profileState === 'reading' ? 'profile-reading' : 'check-lead'}>
         {profileState === 'reading' && !d.reading ? <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}<span>{lead}</span>
@@ -688,7 +691,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           </div>
         )}
 
-        <div className="border-t border-border py-3">
+        <div className="scroll-mt-20 border-t border-border py-3">
           <div className="flex items-center justify-between gap-3"><h3 className={h3}>{F.where}</h3>
             <Button type="button" variant="link" className="min-h-11 px-2" aria-expanded={whereEdit} onClick={() => setWhereEdit((x) => !x)}>{whereEdit ? F.done : F.change}</Button></div>
           {whereEdit ? <EmirateCheckboxes lang={lang} value={coverage} onChange={setCoverage} legend={<span className="sr-only">{F.where}</span>} />
@@ -808,7 +811,7 @@ export default function ServicesTab({ token, lang, goTo, onStatus }: { token: st
           a confirmed supplier's edit opens it from Edit instead of facing every service of every trade (walk: 470 words on one screen).
           scripts/checks/a_supplier_is_asked_never_assumed.test.mjs. */}
       {trades.length > 0 && (
-      <details ref={browseRef} className="group mt-2 scroll-mt-4 rounded-md border border-border" open={browseOpen ?? nothingListed} onToggle={(e) => setBrowseOpen(e.currentTarget.open)} data-testid="browse-trades">
+      <details ref={browseRef} className="group mt-2 scroll-mt-20 rounded-md border border-border" open={browseOpen ?? nothingListed} onToggle={(e) => setBrowseOpen(e.currentTarget.open)} data-testid="browse-trades">
         <summary className={summaryCls}>
           <span>{VERIFY_COPY.browse_trades}</span>
           <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />

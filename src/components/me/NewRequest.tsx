@@ -82,11 +82,12 @@ export function NewRequest({ token, lang, call, llmAvailable, initialText, pickF
   // ON A PHONE THE COMPOSER OPENS IN VIEW (review of 3 Dec 2026, C10): it opened under the greeting card with its typing
   // box behind the fixed tab bar. Below md it is scrolled to the top of the viewport once, on mount; its height (below) is
   // capped to what is left between the header band and the bar, so the whole panel is then on screen.
-  // A callback ref, not an effect on []: the first render can be an earlier branch with no panel in it (measured: the
-  // mount effect saw null and the page stayed at the top). It scrolls once, the first time the panel is attached.
+  // A callback ref, not an effect on []: the first render can be an earlier branch with no panel in it. It scrolls once,
+  // the first time the panel is attached, after the dashboard around it has settled: called at attach time (and on the next
+  // frame) the scroll was undone and the page stayed at the top (measured 3 Dec 2026, 390 x 844); 300 ms later it holds.
   const panelRef = useRef((el) => {
     if (!el || el.dataset.qdShown) return; el.dataset.qdShown = '1';
-    try { if (window.matchMedia('(max-width: 767px)').matches) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'auto' })); } catch (_e) {}
+    try { if (window.matchMedia('(max-width: 767px)').matches) setTimeout(() => { if (el.isConnected) el.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 300); } catch (_e) {}
   }).current;
   // the shot whose photo is being read and sent to the check (17 Nov 2026: the press said nothing until the check answered)
   const [photoUploading, setPhotoUploading] = useState(null);
