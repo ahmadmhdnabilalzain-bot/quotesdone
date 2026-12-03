@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedBody } from '../legal/company_facts.mjs';
+import { registryBody } from '../lib/privacy_1_9.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -45,5 +46,15 @@ test('no current legal text names a phone number or the management address, in E
     const h = legal[k][g].html;
     assert.doesNotMatch(h, /management@quotesdone/i, `${k}/${g} names the management address`);
     assert.doesNotMatch(h, /\+971|\+1 218/, `${k}/${g} names a phone number`);
+  }
+});
+
+test('the five policy rows in the sibling script are the registry body of each current English text', () => {
+  const P = read('scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql');
+  const pairs = [['privacy', 'priv'], ['cookie-policy', 'cook'], ['refund-policy', 'refu'], ['acceptable-use', 'acc'], ['complaints', 'comp']];
+  for (const [key, tag] of pairs) {
+    const m = new RegExp(`v_${tag} text := \\$qd_pol_${tag}\\$([\\s\\S]*?)\\$qd_pol_${tag}\\$`).exec(P);
+    assert.ok(m, `${tag} body is missing`);
+    assert.equal(m[1], registryBody(legal[key].en.html), `${key}: the stored body is not the current English registry body`);
   }
 });
