@@ -55,7 +55,7 @@ export const metadata: Metadata = {
 // viewport-fit=cover (launch checklist, 19 Nov 2026): lets the page draw under the notch and the home bar on
 // iPhones; the fixed bottom elements of the portal shell pad themselves with env(safe-area-inset-*).
 export const viewport = {
-  themeColor: '#10151c',
+  themeColor: '#f4f6f8',
   viewportFit: 'cover' as const,
 };
 
