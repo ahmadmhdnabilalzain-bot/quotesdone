@@ -118,3 +118,12 @@ The chart tooltip now prints the Arabic month label (`مايو 26`) where it pri
 **Supplier portal (round 4).** One Arabic string removed because the supplier portal is English only (ruling 1008): `SupplierEntryHero.tsx` `sealNote`, `يصلكم كل طلب محجوب الهوية، ولا يُكشف اسم العميل إلا إذا اختار عرض سعركم.` ("Every request reaches you with identity hidden; the customer's name is revealed only if they choose your quote."). The English sentence it translated stays.
 
 **Tracker (round 4).** `src/components/me/requestTracker.ts`: an expired request now shows the existing closed message `هذا الطلب مغلق.` ("This request is closed.") instead of the "next: suppliers send their quotes" line. The Arabic string already existed; only the condition changed.
+
+**Flagged only because the code around identical Arabic moved (round 4), for completeness:**
+
+| # | File:line | Arabic as it ships | English rendering | What changed |
+|---|---|---|---|---|
+| 32 | `src/components/visual/posters.tsx:72` to `:78` (the coverage map on `/supplier`) | `أبوظبي` / `دبي` / `الشارقة` / `عجمان` / `أم القيوين` / `رأس الخيمة` / `الفجيرة` | Abu Dhabi / Dubai / Sharjah / Ajman / Umm Al Quwain / Ras Al Khaimah / Fujairah | **Wording unchanged.** Each emirate entry gained its own label offset and anchor so no label overlaps another or a marker; the Arabic names are the same strings as before. |
+| 33 | `src/app/[locale]/brand/page.tsx:20` | `هوية QuotesDone` | "QuotesDone identity" | **Wording unchanged since round 3** (row 1). The line moved when the page was rewritten to its logo, colour, typeface and usage sections. |
+
+With these, the review check flags 18 lines in total: rows 15 to 23, 28 and 32 to 33 above, plus the lines it flagged before in `QuoteDocs.tsx` and `Comparison.tsx` (rows 16 to 20). The other rows in this file (24 to 27, 29 to 31) are changes the check cannot see because they sit inside a larger string.
