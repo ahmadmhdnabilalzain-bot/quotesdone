@@ -4,7 +4,13 @@ import { unsubscribeTokenMatches } from './token.ts';
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 async function sec(k: string) { const { data } = await admin.from('app_secrets').select('value').eq('key', k).maybeSingle(); return data?.value as string | undefined; }
 function page(title: string, msg: string) {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937"><div style="max-width:480px;margin:60px auto;padding:24px"><div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px;text-align:center"><div style="font-weight:800;font-size:20px;color:#0d9488;margin-bottom:14px">Quotes<span style="color:#111827">Done</span></div><div style="font-size:15px;line-height:1.6">${msg}</div></div><div style="text-align:center;color:#9ca3af;font-size:12px;margin-top:14px">QuotesDone — UAE sourcing marketplace</div></div></body></html>`;
+  // Brand: ink #10151c on paper #f4f6f8 only (owner's order of 3 Dec 2026), Montserrat with a system sans fallback,
+  // and the word QuotesDone alone as the logo ('Quotes' bold, 'Done' light). Dark mode swaps the same two colours.
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title>`
+    + `<style>body{margin:0;background:#f4f6f8;color:#10151c;font-family:Montserrat,-apple-system,'Segoe UI',Roboto,Arial,Helvetica,sans-serif}.card{border:1px solid rgba(16,21,28,.18);border-radius:12px;padding:28px;text-align:center}.logo{font-size:22px;margin-bottom:14px}.foot{text-align:center;opacity:.65;font-size:12px;margin-top:14px}`
+    + `button{background:#10151c;color:#f4f6f8;border:0;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}`
+    + `@media (prefers-color-scheme:dark){body{background:#10151c;color:#f4f6f8}.card{border-color:rgba(244,246,248,.22)}button{background:#f4f6f8;color:#10151c}}</style></head>`
+    + `<body><div style="max-width:480px;margin:60px auto;padding:24px"><div class="card"><div class="logo"><span style="font-weight:700">Quotes</span><span style="font-weight:300">Done</span></div><div style="font-size:15px;line-height:1.6">${msg}</div></div><div class="foot">QuotesDone — UAE sourcing marketplace</div></div></body></html>`;
 }
 function esc(s: string) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // UNSUBSCRIBE ON GET 27 Jul 2026 -----------------------------------------------------------------
@@ -14,8 +20,8 @@ function esc(s: string) { return String(s || '').replace(/&/g, '&amp;').replace(
 // who never clicked anything. GET must be safe; the destructive step now requires a POST. RFC 8058
 // one-click unsubscribe (the List-Unsubscribe-Post header send_outbox sets) genuinely sends a POST,
 // so that path still works on the first hit with no confirmation screen - only GET asks first.
-function btn(href: string, label: string, colour: string) {
-  return `<form method="post" action="${esc(href)}" style="margin:18px 0 0"><button type="submit" style="background:${colour};color:#fff;border:0;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer">${esc(label)}</button></form>`;
+function btn(href: string, label: string, _colour?: string) {
+  return `<form method="post" action="${esc(href)}" style="margin:18px 0 0"><button type="submit">${esc(label)}</button></form>`;
 }
 Deno.serve(observe('unsubscribe', async (req) => {
   const url = new URL(req.url);
@@ -53,8 +59,8 @@ Deno.serve(observe('unsubscribe', async (req) => {
     }
     const { data: cur } = await admin.from('email_suppressions').select('email,reason,source').eq('email', e).maybeSingle();
     if (req.method !== 'POST') {
-      if (!cur) return new Response(page('Unsubscribe', `Please confirm you want to stop receiving invitations and reminders at <b>${esc(e)}</b>.` + btn(link(''), 'Unsubscribe me', '#b91c1c')), { status: 200, headers: H });
-      if (cur.reason === 'unsubscribe') return new Response(page('Already unsubscribed', `<b>${esc(e)}</b> is already unsubscribed and receives no invitations or reminders from QuotesDone.<br><br>Changed your mind? You can put yourself back on the list right here.` + btn(link('resub'), 'Resubscribe me', '#0d9488')), { status: 200, headers: H });
+      if (!cur) return new Response(page('Unsubscribe', `Please confirm you want to stop receiving invitations and reminders at <b>${esc(e)}</b>.` + btn(link(''), 'Unsubscribe me')), { status: 200, headers: H });
+      if (cur.reason === 'unsubscribe') return new Response(page('Already unsubscribed', `<b>${esc(e)}</b> is already unsubscribed and receives no invitations or reminders from QuotesDone.<br><br>Changed your mind? You can put yourself back on the list right here.` + btn(link('resub'), 'Resubscribe me')), { status: 200, headers: H });
       return new Response(page('Not currently emailed', `We are not sending anything to <b>${esc(e)}</b>. Mail to this address was rejected or reported, so we stopped automatically - that was not an unsubscribe you made, and it is not something this page can undo. If the mailbox works now, email info@quotesdone.com and we will restore it.`), { status: 200, headers: H });
     }
     // NO WAY BACK 27 Jul 2026 - nothing anywhere in the codebase could DELETE from email_suppressions,
@@ -70,7 +76,7 @@ Deno.serve(observe('unsubscribe', async (req) => {
       return new Response(page('Nothing to restore', `<b>${esc(e)}</b> was not removed by an unsubscribe link, so this page cannot restore it. If mail to this address bounced and the mailbox works now, email info@quotesdone.com and we will put you back.`), { status: 200, headers: H });
     }
     await admin.from('email_suppressions').upsert({ email: e, reason: 'unsubscribe', source: 'link' }, { onConflict: 'email' });
-    return new Response(page('Unsubscribed', `<b>${esc(e)}</b> has been removed.<br><br>You will no longer receive invitations or reminders from QuotesDone. Sign-in codes and messages about requests and quotes you are part of still reach you. Sorry to see you go — if this was a mistake, use the button below or reply to any earlier email.` + btn(link('resub'), 'Resubscribe me', '#0d9488')), { status: 200, headers: H });
+    return new Response(page('Unsubscribed', `<b>${esc(e)}</b> has been removed.<br><br>You will no longer receive invitations or reminders from QuotesDone. Sign-in codes and messages about requests and quotes you are part of still reach you. Sorry to see you go — if this was a mistake, use the button below or reply to any earlier email.` + btn(link('resub'), 'Resubscribe me')), { status: 200, headers: H });
   } catch (_e) {
     return new Response(page('Something went wrong', 'We could not process that right now. Please write to unsubscribe@mail.quotesdone.com from that address and it is removed automatically.'), { status: 200, headers: H });
   }
