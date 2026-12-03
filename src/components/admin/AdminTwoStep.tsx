@@ -177,7 +177,7 @@ export function AdminTwoStep() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={enrolment.qr} alt="QR code for your authenticator app" width={184} height={184} className="mx-auto mt-5 rounded-md bg-white p-2" />
               <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Cannot scan? Enter this setup key in the app instead:</p>
-              <code className="mt-1 block break-all rounded-md border border-border bg-secondary/40 px-3 py-2 font-mono text-[13px] text-foreground">{enrolment.secret}</code>
+              <code style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }} className="mt-1 block break-all rounded-md border border-border bg-secondary/40 px-3 py-2 text-[13px] text-foreground">{enrolment.secret}</code>
               {codeInput(verifyTotp, 'Authenticator code')}
               <Button size="lg" className="mt-3 w-full" disabled={busy} onClick={verifyTotp}>{busy ? 'Checking…' : 'Confirm and finish'}</Button>
             </>) : <output className="mt-5 block text-copy text-muted-foreground">{busy ? 'Preparing your QR code…' : ''}</output>}

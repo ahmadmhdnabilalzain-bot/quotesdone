@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 };
 
 const L = {
-  en: { cover: 'Brand system · Direction A', idea: 'Every quote arrives sealed. Only the one you choose is ever opened.', sample: 'Sample data', note: 'Figures on this page are sample data for the design system, not measurements.' },
-  ar: { cover: 'نظام الهوية · الاتجاه أ', idea: 'كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.', sample: 'بيانات نموذجية', note: 'الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.' },
+  en: { cover: 'QuotesDone brand', idea: 'Every quote arrives sealed. Only the one you choose is ever opened.', sample: 'Sample data', note: 'Figures on this page are sample data for the design system, not measurements.' },
+  ar: { cover: 'هوية QuotesDone', idea: 'كل عرض يصل مختومًا. ولا يُفتح إلا العرض الذي تختاره.', sample: 'بيانات نموذجية', note: 'الأرقام في هذه الصفحة بيانات نموذجية لنظام التصميم، وليست قياسات.' },
 };
 
 function Section({ title, kicker, children, id }: { title: string; kicker: string; children: ReactNode; id: string }) {
@@ -95,7 +95,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         <section className="relative overflow-hidden">
           <div className="container-x relative grid min-h-[86vh] items-center gap-12 py-24 lg:grid-cols-[1.1fr_1fr]">
             <div>
-              <Kicker>QuotesDone · {t.cover}</Kicker>
+              <Kicker>{t.cover}</Kicker>
               <h1 className="mt-8 font-head text-display-xl text-paper">
                 {/* bdi: the Latin brand word keeps its own order inside the Arabic page (it read ".Sealed") */}
                 <Seal loop><bdi>Sealed.</bdi></Seal>
@@ -148,7 +148,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </Section>
 
         {/* ── 02 TYPE ───────────────────────────────────────────────────── */}
-        <Section id="type" title="Type" kicker="Montserrat · Readex Pro · Geist Mono — SIL OFL">
+        <Section id="type" title="Type" kicker="Montserrat · Readex Pro — SIL OFL">
           <div className="grid gap-6">
             <div lang="en" dir="ltr" className="qd-panel p-6 md:p-8">
               <div className="flex items-center justify-between"><Kicker>Latin · Montserrat</Kicker><Spec k="weights" v="100–900 variable" /></div>
@@ -178,7 +178,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="qd-panel p-6">
-                <Kicker>Figures · Geist Mono</Kicker>
+                <Kicker>Figures · Montserrat, tabular</Kicker>
                 <div className="qd-figure mt-6 font-mono text-[44px]" dir="ltr">AED 38,750</div>
                 <div className="mt-2 font-mono text-label text-faint" dir="ltr">tabular · 0123456789</div>
               </div>

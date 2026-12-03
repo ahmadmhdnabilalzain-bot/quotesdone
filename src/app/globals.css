@@ -388,12 +388,6 @@
     font-display: swap;
   }
   @font-face {
-    font-family: 'Geist Mono';
-    src: url(/fonts/geist-mono-latin.woff2) format('woff2');
-    font-weight: 100 900;
-    font-display: swap;
-  }
-  @font-face {
     font-family: 'Readex Pro';
     src: url(/fonts/readex-pro-arabic.woff2) format('woff2');
     font-weight: 160 700;
@@ -425,10 +419,11 @@
   :root {
     --font-body: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
     --font-head: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    /* One typeface (founder, 3 Dec 2026): the labels that used a monospace face are set in Montserrat, with tabular figures. */
+    --font-mono: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
     --font-ar: 'Readex Pro'; /* read by CookieConsent */
   }
-  /* Geist Mono has no Arabic glyphs, so Arabic mono is Readex Pro (tabular figures on) */
+  /* Arabic labels are Readex Pro (tabular figures on) */
   [lang='ar'] {
     --font-body: 'Readex Pro', system-ui, sans-serif;
     --font-head: 'Readex Pro', system-ui, sans-serif;
@@ -437,7 +432,7 @@
   [lang='en']:not(html) {
     --font-body: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
     --font-head: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --font-mono: 'Montserrat', 'Montserrat Fallback', system-ui, sans-serif;
   }
   [lang]:not(html) {
     font-family: var(--font-body);
@@ -2964,6 +2959,9 @@
   }
   html[lang='ar'] h2[class*='text-[clamp(30px'] {
     font-size: var(--fs-display-sm);
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
   }
   html[lang='ar'] .font-mono.uppercase {
     font-weight: 600;
