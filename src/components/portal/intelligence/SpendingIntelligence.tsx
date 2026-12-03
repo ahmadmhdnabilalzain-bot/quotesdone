@@ -302,7 +302,7 @@ export function CategoryMixChart({
           <ChartTooltip content={<ChartTooltipContent />} />
           <Bar dataKey="requests" fill="var(--color-requests)" radius={4} barSize={18}>
             {/* 'right' in both languages: on the reversed axis Recharts draws the bar from its end, so 'left' put the value over the
-                category name (measured 3 Dec 2026, ar 1440: "AED 8,300" at 427-486 px over "التكييف والتهوية" at 434-519 px). */}
+                category name (measured 3 Dec 2026, Arabic page at 1440 px: the amount label sat on top of the category name). */}
             <LabelList dataKey="requests" position="right" className="fill-foreground" fontSize={12} />
           </Bar>
         </BarChart>
