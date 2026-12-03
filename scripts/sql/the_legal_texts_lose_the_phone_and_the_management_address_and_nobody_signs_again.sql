@@ -146,6 +146,10 @@ begin
     if position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
       raise exception 'PROBE FAILED: a reissued body still prints a phone number or the management address; the reissue is rolled back';
     end if;
+    if (select version from public.legal_documents where slug = 'customer-terms') is distinct from 'v12'
+       or (select version from public.legal_documents where slug = 'supplier-agreement') is distinct from 'v19' then
+      raise exception 'PROBE FAILED: a legal_documents row is not at v12 (customer terms) or v19 (supplier agreement); rolled back';
+    end if;
     if (select string_agg(key || '=' || value, ' | ' order by key) from public.app_secrets
           where key in ('customer_terms_version', 'supplier_terms_version', 'terms_sha256_customer_version',
                         'terms_sha256_supplier_version', 'terms_version'))
@@ -245,6 +249,10 @@ begin
   end if;
   if position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
     raise exception 'PROBE FAILED: a reissued body still prints a phone number or the management address; the reissue is rolled back';
+  end if;
+  if (select version from public.legal_documents where slug = 'customer-terms') is distinct from 'v12'
+     or (select version from public.legal_documents where slug = 'supplier-agreement') is distinct from 'v19' then
+    raise exception 'PROBE FAILED: a legal_documents row is not at v12 (customer terms) or v19 (supplier agreement); rolled back';
   end if;
   if (select string_agg(key || '=' || value, ' | ' order by key) from public.app_secrets
         where key in ('customer_terms_version', 'supplier_terms_version', 'terms_sha256_customer_version',

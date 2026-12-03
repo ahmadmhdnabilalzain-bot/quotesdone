@@ -58,3 +58,9 @@ test('the five policy rows in the sibling script are the registry body of each c
     assert.equal(m[1], registryBody(legal[key].en.html), `${key}: the stored body is not the current English registry body`);
   }
 });
+
+test('both paths assert both legal_documents versions: customer terms v12 and supplier agreement v19', () => {
+  // The fresh path and the re-run path share one probe block, so each assertion must appear once per path.
+  assert.equal(sql.split("slug = 'customer-terms') is distinct from 'v12'").length - 1, 2, 'customer-terms v12 is not asserted on both paths');
+  assert.equal(sql.split("slug = 'supplier-agreement') is distinct from 'v19'").length - 1, 2, 'supplier-agreement v19 is not asserted on both paths');
+});
