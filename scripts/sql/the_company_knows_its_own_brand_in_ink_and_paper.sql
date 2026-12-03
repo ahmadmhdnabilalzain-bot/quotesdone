@@ -34,7 +34,6 @@
 -- Apply (the lead runs it; nothing here runs on its own):
 --   node scripts/apply_sql.mjs scripts/sql/the_company_knows_its_own_brand_in_ink_and_paper.sql            -- dry run
 --   node scripts/apply_sql.mjs scripts/sql/the_company_knows_its_own_brand_in_ink_and_paper.sql --apply --ddl
-begin;
 
 -- 1. the colours ----------------------------------------------------------------------------------------
 insert into public.company_brand (key, "group", value, note, sort) values
@@ -127,5 +126,3 @@ begin
     raise exception 'a mail wrapper still carries a retired brand hex';
   end if;
 end $$;
-
-commit;
