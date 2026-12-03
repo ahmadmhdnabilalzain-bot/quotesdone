@@ -276,7 +276,7 @@ export function AssistantPanel({ token, lang, open, onClose, seed, t, suggestion
         )}
       </div>
 
-      <form className="flex items-end gap-2 border-t border-border p-3"
+      <form className="flex items-end gap-2 border-t border-border p-3 max-sm:flex-wrap"
         onSubmit={(e) => { e.preventDefault(); send(); }}>
         {/* A photo or drawing with the next message (ruling 1200): resized in the browser, checked again on the server. */}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => { const d = await photoToDataUrl(e.target.files && e.target.files[0]); if (d) setPhoto(d); e.target.value = ''; }} />
@@ -286,8 +286,8 @@ export function AssistantPanel({ token, lang, open, onClose, seed, t, suggestion
         </Button>
         <input ref={inpRef} value={val} onChange={(e) => setVal(e.target.value)} disabled={busy}
           aria-label={t('asst_ph')} placeholder={t('asst_ph')}
-          className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-[13.5px] text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
-        <Button type="submit" size="sm" className="h-11 px-3.5" disabled={busy || (!val.trim() && !photo)} aria-label={t('asst_send')}>
+          className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-[13.5px] max-sm:order-first max-sm:basis-full text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
+        <Button type="submit" size="sm" className="h-11 px-3.5 max-sm:ms-auto" disabled={busy || (!val.trim() && !photo)} aria-label={t('asst_send')}>
           <Send className={cn('h-4 w-4', rtl && 'rotate-180')} aria-hidden />
         </Button>
       </form>

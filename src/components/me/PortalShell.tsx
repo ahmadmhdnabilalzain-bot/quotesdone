@@ -238,13 +238,13 @@ export function PortalShell({
                 the founder supplied, AI search is the primary surface; ours was a bubble in a
                 corner, which is half of why he called it a chat bot. */}
             <form onSubmit={submitAsk} role="search"
-              className={cn('flex min-w-0 flex-1 items-center gap-2', !askOpen && 'max-sm:hidden')}
-              onBlur={(e) => { if (askOpen && !q.trim() && !e.currentTarget.contains(e.relatedTarget)) foldAsk(false); }}>
+              className={cn('flex min-w-0 flex-1 items-center gap-2', !askOpen && 'max-sm:hidden')}>
               <label className="sr-only" htmlFor="qd-ask">{t('ask_ph')}</label>
               <div className="group relative flex min-w-0 flex-1 items-center">
                 <Sparkles className="pointer-events-none absolute inset-s-3.5 h-4 w-4 text-muted-foreground" aria-hidden />
                 <input
                   id="qd-ask" ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)}
+                  onBlur={(e) => { if (askOpen && !q.trim() && !(e.relatedTarget && e.currentTarget.form?.contains(e.relatedTarget))) foldAsk(false); }}
                   placeholder={narrow ? t('ask_ph_short') : t('ask_ph')} autoComplete="off"
                   className={cn(
                     'h-11 w-full rounded-btn border border-input bg-card ps-11 pe-3 sm:pe-16 text-[14px] text-foreground',
