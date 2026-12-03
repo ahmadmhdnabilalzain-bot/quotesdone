@@ -20,7 +20,7 @@ function esc(s: string) { return String(s || '').replace(/&/g, '&amp;').replace(
 // who never clicked anything. GET must be safe; the destructive step now requires a POST. RFC 8058
 // one-click unsubscribe (the List-Unsubscribe-Post header send_outbox sets) genuinely sends a POST,
 // so that path still works on the first hit with no confirmation screen - only GET asks first.
-function btn(href: string, label: string, _colour?: string) {
+function btn(href: string, label: string) {
   return `<form method="post" action="${esc(href)}" style="margin:18px 0 0"><button type="submit">${esc(label)}</button></form>`;
 }
 Deno.serve(observe('unsubscribe', async (req) => {
