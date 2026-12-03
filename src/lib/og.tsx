@@ -68,12 +68,6 @@ export async function renderOg(o: { locale: string; kicker: string; title: strin
           <div style={{ display: 'flex', maxWidth: 1040 }}>
             <Text text={o.title} size={size} weight={800} lineHeight={1.2} />
           </div>
-          {/* the redaction bar — the brand's own mark for a withheld identity */}
-          <div style={{ display: 'flex', flexDirection: rtl ? 'row-reverse' : 'row', marginTop: 34 }}>
-            {[150, 96, 210].map((w) => (
-              <div key={w} style={{ width: w, height: 16, margin: '0 7px', backgroundColor: '#d5dae0', border: '1px solid rgba(16,21,28,.18)' }} />
-            ))}
-          </div>
         </div>
         <div style={{ display: 'flex', justifyContent: ar ? 'flex-end' : 'flex-start' }}>
           <Text text={FOOT[ar ? 'ar' : 'en']} size={24} weight={500} color="#4a5563" />
