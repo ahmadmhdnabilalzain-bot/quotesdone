@@ -1,5 +1,7 @@
 # Arabic lines awaiting the owner's review, 3 December 2026
 
+**Status, 3 December 2026:** the lead session reports that the owner read these 14 lines and answered "arabic fine" (ledger #141). That is a relayed report, not something this branch could check. The two lists have **not** been re-recorded: the `--write` step is blocked for agents and is run by a person, with the commands at the end of this file. No Arabic text in `src/` changed between a323295 (the commit the owner's answer refers to) and the head of this branch.
+
 Branch `claude/all-pages-paper`. The two lists that record "a person has read this Arabic" (`scripts/checks/arabic_reviewed_strings.json` and `scripts/checks/nothing_a_supplier_reads_can_be_arabic.gated.json`) are back to their state on `claude/home-redesign`. No agent and no session has recorded anything in them. Because of that, two checks are red on this branch, **awaiting the owner's Arabic review**:
 
 - `every_arabic_message_is_written_not_translated.test.mjs`, test "every customer- or supplier-facing Arabic line has been reviewed": 14 lines below.
@@ -27,3 +29,14 @@ Why the markup could not be moved off these lines: in every case the class or co
 | 14 | `src/components/portal/whatsappChoiceText.ts:114` (supplier-facing) | `مع رمز الدولة` | "Include the country code" | **Wording changed**: this is the `other_ph` placeholder. Before it was the sample number `+971 50 123 4567`; the number is gone and the placeholder is words. |
 
 Rows 11, 12, 13 and 14 sit in the supplier portal, which is English-only by founder ruling 1008; the gated check keeps these Arabic strings behind their gates and rows 12 and 13 are the two lines the gated check flags.
+
+## To record the owner's yes
+
+Run these two from the repository root (they write the lists, so the diff of the two JSON files is the evidence):
+
+```
+node scripts/checks/every_arabic_message_is_written_not_translated.test.mjs --write
+node scripts/checks/nothing_a_supplier_reads_can_be_arabic.test.mjs --write
+```
+
+Then check that the diff of `scripts/checks/arabic_reviewed_strings.json` adds exactly the 14 lines above and that `nothing_a_supplier_reads_can_be_arabic.gated.json` changes only for `RfqParts.tsx` lines 153 and 166.
