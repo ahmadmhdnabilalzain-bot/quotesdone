@@ -12,28 +12,33 @@
 --   legal_documents supplier-agreement v18, content_sha256 c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4
 --   app_secrets customer_terms_version v11, terms_version v18, supplier_terms_version v18, terms_sha256_customer_version v11,
 --               terms_sha256_supplier_version v18, supplier_terms_carries_from v17, customer_terms_carries_from absent
---   app_secrets customer_terms_label 'Customer Terms & Conditions — Version 11' (a bare ampersand, no entity; read on production) and supplier_terms_label 'Supplier Agreement — Version 18'
+-- app_secrets customer_terms_label 'Customer Terms & Conditions — Version 11' (a bare ampersand, no entity; read on
+-- production) and supplier_terms_label 'Supplier Agreement — Version 18'
 --
 -- WHAT THIS CHANGES (one transaction, as a DO block; apply_sql.mjs runs the file as one transaction)
---   1. The live rows are archived byte-identical: legal_documents customer-terms-v11 and supplier-agreement-v18 (category archived).
+-- 1. The live rows are archived byte-identical: legal_documents customer-terms-v11 and supplier-agreement-v18
+-- (category archived).
 --      Signed evidence is untouched: accepted_terms_version and the SHA-256 of the old text stay as they are.
 --   2. pages.legal_terms_body and pages.legal_supplier_body receive the new bodies (generated from src/content/legal.json by
 --      scripts/legal/company_facts.mjs signedBody, 3 Dec 2026). trg_pages_legal_sync carries them to legal_documents and
 --      app_secrets.supplier_terms_html.
 --   3. Versions: customer-terms v12 and supplier-agreement v19, effective 3 December 2026; the SHA-256 pins are computed here in
 --      SQL from the stored bodies (encode(sha256(convert_to(body,'UTF8')),'hex')), never copied; labels updated.
---   4. Carry lists: app_secrets supplier_terms_carries_from = 'v17,v18' (a v17 or v18 acceptance stands under v19) and customer_terms_carries_from
+-- 4. Carry lists: app_secrets supplier_terms_carries_from = 'v17,v18' (a v17 or v18 acceptance stands under v19) and
+-- customer_terms_carries_from
 --      = 'v11' (a v11 customer acceptance stands under v12). The customer carry is read by _shared/customer_terms.ts
 --      (customerTermsCarriedFrom), added on this branch: the customer side has such a mechanism only after that code is deployed.
 --
 -- ORDER (no step may send a signed party back to the card):
 --   1. merge the branch so the web build serves the v12 and v19 texts and the archive pages;
---   2. deploy customer_api, supplier_api, kyc and compliance_archive (they read the carry lists and carry _shared/supplier_agreement.ts v19);
+-- 2. deploy customer_api, supplier_api, kyc and compliance_archive (they read the carry lists and carry
+-- _shared/supplier_agreement.ts v19);
 --   3. node scripts/apply_sql.mjs <this file> --apply --ddl
 -- Between steps 2 and 3 a v18 supplier is still accepted (the old pins), so run 3 straight after 2.
 --
 -- Ends with a verdict row that starts with PROBE OK in both outcomes: 'PROBE OK: applied and verified' on a fresh apply,
--- 'PROBE OK: already applied and verified' on a re-run (the re-run probes the same state first). apply_sql.mjs counts only verdicts that start with PROBE OK or
+-- 'PROBE OK: already applied and verified' on a re-run (the re-run runs the same probe first).
+-- apply_sql.mjs counts only verdicts that start with PROBE OK or
 -- PROBE FAILED, and treats an apply with no verdict as failed. The pre-state is recorded before the DO block, in a
 -- transaction-local setting, so the final row reports what THIS apply did.
 
@@ -119,21 +124,40 @@ declare
 begin
   -- Already applied? Then nothing to do (a re-run is a no-op).
   if exists (select 1 from public.legal_documents where slug = 'customer-terms' and version = 'v12') then
-    -- A re-run changes nothing, but it still verifies the state it would have written.
-  if (select body_html from public.legal_documents where slug = 'customer-terms') is distinct from v_terms
-     or (select version from public.legal_documents where slug = 'customer-terms') is distinct from 'v12'
-     or (select content_sha256 from public.legal_documents where slug = 'customer-terms') is distinct from encode(sha256(convert_to(v_terms, 'UTF8')), 'hex')
-     or (select body_html from public.legal_documents where slug = 'supplier-agreement') is distinct from v_supplier
-     or (select version from public.legal_documents where slug = 'supplier-agreement') is distinct from 'v19'
-     or (select content_sha256 from public.legal_documents where slug = 'supplier-agreement') is distinct from encode(sha256(convert_to(v_supplier, 'UTF8')), 'hex')
-     or (select value from public.app_secrets where key = 'supplier_terms_carries_from') is distinct from 'v17,v18'
-     or (select value from public.app_secrets where key = 'customer_terms_carries_from') is distinct from 'v11'
-     or (select count(*) from public.legal_documents where (slug, category, content_sha256) in (
-           ('customer-terms-v11', 'archived', 'b7bf27219950e172f8778bcb8b4ebcb53b0d3ccc14b1f92291160e74c0101a35'),
-           ('supplier-agreement-v18', 'archived', 'c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4'))) <> 2
-     or position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
-    raise exception 'PROBE FAILED: the stored legal state is not the reissued state (or an archive row is not the old text); nothing changed';
-  end if;
+    -- A re-run changes nothing, but it runs the SAME probe as a fresh apply (one block, so the two cannot drift).
+    select encode(sha256(convert_to(html, 'UTF8')), 'hex') into v_pinned_customer from public.pages where slug = 'legal_terms_body';
+    select encode(sha256(convert_to(html, 'UTF8')), 'hex') into v_pinned_supplier from public.pages where slug = 'legal_supplier_body';
+    if (select value from public.app_secrets where key = 'terms_sha256_customer') is distinct from v_pinned_customer
+       or (select value from public.app_secrets where key = 'terms_sha256_supplier') is distinct from v_pinned_supplier
+       or (select content_sha256 from public.legal_documents where slug = 'customer-terms') is distinct from v_pinned_customer
+       or (select content_sha256 from public.legal_documents where slug = 'supplier-agreement') is distinct from v_pinned_supplier then
+      raise exception 'PROBE FAILED: a pin does not match the stored body; the reissue is rolled back';
+    end if;
+    if (select count(*) from public.legal_documents where (slug, category, content_sha256) in (
+          ('customer-terms-v11', 'archived', 'b7bf27219950e172f8778bcb8b4ebcb53b0d3ccc14b1f92291160e74c0101a35'),
+          ('supplier-agreement-v18', 'archived', 'c3d7738e285f4e50e7e1a3b7556f3c581da8255a5646ab68dbca1a4ae346bbb4'))) <> 2 then
+      raise exception 'PROBE FAILED: an archive row is not the old text byte for byte (on conflict do nothing would hide a collision); rolled back';
+    end if;
+    if (select body_html from public.legal_documents where slug = 'supplier-agreement') is distinct from v_supplier
+       or (select body_html from public.legal_documents where slug = 'customer-terms') is distinct from v_terms
+       or (select value from public.app_secrets where key = 'supplier_terms_html') is distinct from v_supplier then
+      raise exception 'PROBE FAILED: a stored body is not the reissued text; the reissue is rolled back';
+    end if;
+    if position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
+      raise exception 'PROBE FAILED: a reissued body still prints a phone number or the management address; the reissue is rolled back';
+    end if;
+    if (select string_agg(key || '=' || value, ' | ' order by key) from public.app_secrets
+          where key in ('customer_terms_version', 'supplier_terms_version', 'terms_sha256_customer_version',
+                        'terms_sha256_supplier_version', 'terms_version'))
+       is distinct from 'customer_terms_version=v12 | supplier_terms_version=v19 | terms_sha256_customer_version=v12 | terms_sha256_supplier_version=v19 | terms_version=v19'
+       or (select value from public.app_secrets where key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 12'
+       or (select value from public.app_secrets where key = 'supplier_terms_label') is distinct from 'Supplier Agreement — Version 19' then
+      raise exception 'PROBE FAILED: a version key or a label is not the reissued value; the reissue is rolled back';
+    end if;
+    if (select value from public.app_secrets where key = 'supplier_terms_carries_from') <> 'v17,v18'
+       or (select value from public.app_secrets where key = 'customer_terms_carries_from') <> 'v11' then
+      raise exception 'PROBE FAILED: a carry list is wrong; the reissue is rolled back';
+    end if;
     raise notice 'legal reissue of 3 Dec 2026 is already applied and verified; nothing to do';
     return;
   end if;
@@ -221,6 +245,14 @@ begin
   end if;
   if position('+971' in v_terms || v_supplier) > 0 or position('+1 218' in v_terms || v_supplier) > 0 or position('management@' in v_terms || v_supplier) > 0 then
     raise exception 'PROBE FAILED: a reissued body still prints a phone number or the management address; the reissue is rolled back';
+  end if;
+  if (select string_agg(key || '=' || value, ' | ' order by key) from public.app_secrets
+        where key in ('customer_terms_version', 'supplier_terms_version', 'terms_sha256_customer_version',
+                      'terms_sha256_supplier_version', 'terms_version'))
+     is distinct from 'customer_terms_version=v12 | supplier_terms_version=v19 | terms_sha256_customer_version=v12 | terms_sha256_supplier_version=v19 | terms_version=v19'
+     or (select value from public.app_secrets where key = 'customer_terms_label') is distinct from 'Customer Terms & Conditions — Version 12'
+     or (select value from public.app_secrets where key = 'supplier_terms_label') is distinct from 'Supplier Agreement — Version 19' then
+    raise exception 'PROBE FAILED: a version key or a label is not the reissued value; the reissue is rolled back';
   end if;
   if (select value from public.app_secrets where key = 'supplier_terms_carries_from') <> 'v17,v18'
      or (select value from public.app_secrets where key = 'customer_terms_carries_from') <> 'v11' then

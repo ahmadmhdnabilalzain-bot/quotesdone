@@ -257,8 +257,8 @@ Not run: no SQL was run against any database from this session.
 ## 17. Fourth review of ca3bdfa (3 Dec 2026)
 - **Chat fallback texts (site_assistant):** the fixed strings shown in the website chat when the assistant is busy or rate-limited no longer print a phone number or the management address. They give info@quotesdone.com and the contact form (quotesdone.com/contact). Changed: `RL_REPLY` in index.ts (English and Arabic) and `busyReply` in visitor_scope.ts (English and Arabic). Not changed, per the owner's ruling: the prompt, `PERSON_CONTACT`, ai_reply, wa_inbound and the knowledge.
   - Arabic wording for the owner to read (before, then after):
-    - Rate-limit reply: "تواصل معنا مباشرة: +1 218 316 6814 (واتساب، ...) management@quotesdone.com" becomes "تواصل معنا مباشرة: info@quotesdone.com، أو نموذج التواصل على موقعنا: quotesdone.com/contact".
-    - Busy reply: "للتواصل مع أحد أعضاء الفريق: +1 218 316 6814 (واتساب، ...) management@quotesdone.com" becomes "للتواصل معنا: info@quotesdone.com، أو نموذج التواصل على موقعنا: quotesdone.com/contact".
+    - Rate-limit reply: "تواصل معنا مباشرة: [phone] (واتساب، ...) [management e-mail]" becomes "تواصل معنا مباشرة: info@quotesdone.com، أو نموذج التواصل على موقعنا: quotesdone.com/contact".
+    - Busy reply: "للتواصل مع أحد أعضاء الفريق: [phone] (واتساب، ...) [management e-mail]" becomes "للتواصل معنا: info@quotesdone.com، أو نموذج التواصل على موقعنا: quotesdone.com/contact".
   - Tests: turn_outcome.test.ts expects info@ and its reply-check fixture names the new contact (same assertion strength); limit_chain and a_capped_visitor pass unchanged.
 - **Hardening of the two reissue scripts:** both re-run paths now verify the stored state (versions, pins, bodies, carry lists, archive rows matched to their old hashes, no phone or management address) before printing 'PROBE OK: already applied and verified', and raise otherwise. Both fresh paths check each archive row against its old hash, so an `on conflict do nothing` collision fails the apply rather than passing silently.
 - **Run command:** `node scripts/apply_sql.mjs <file> --apply --ddl` (both files; --ddl is required, see the headers).

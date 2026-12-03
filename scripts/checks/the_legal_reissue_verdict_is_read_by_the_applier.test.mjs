@@ -12,12 +12,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// Each file records its pre-state in its own setting; the test pins the exact name in both calls.
 const FILES = [
-  'scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql',
-  'scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql',
+  ['scripts/sql/the_legal_texts_lose_the_phone_and_the_management_address_and_nobody_signs_again.sql', 'qd.legal_reissue_already_applied'],
+  ['scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql', 'qd.public_policies_already_applied'],
 ];
 
-for (const file of FILES) {
+for (const [file, setting] of FILES) {
   const sql = readFileSync(join(ROOT, file), 'utf8');
   // Code only: strip block comments and line comments, as apply_sql.mjs does for its own marker check.
   const code = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').map((l) => l.replace(/--.*$/, '')).join('\n');
@@ -33,11 +34,11 @@ for (const file of FILES) {
   });
 
   test(`${name}: the pre-state is recorded before the DO block, so the final row reports what this apply did`, () => {
-    const setAt = code.indexOf('select set_config(');
+    const setAt = code.indexOf(`select set_config('${setting}'`);
     const doAt = code.indexOf('do $qd$');
-    assert.ok(setAt >= 0, 'the pre-state is not recorded');
+    assert.ok(setAt >= 0, `the pre-state is not recorded under ${setting}`);
     assert.ok(setAt < doAt, 'the pre-state is recorded after the DO block has already written');
-    assert.ok(code.includes("current_setting(") && code.slice(code.lastIndexOf('select case when current_setting')).includes("= 'true'"),
-      'the final row does not read the recorded pre-state');
+    const tail = code.slice(code.lastIndexOf('select case when current_setting'));
+    assert.ok(tail.includes(`current_setting('${setting}', true) = 'true'`), `the final row does not read ${setting} by that exact name`);
   });
 }
