@@ -43,6 +43,8 @@ const T = {
     sealCustomer: 'Customer',
     sealPlaceholder: 'Customer name',
     sealNote: 'Every request reaches you sealed. The customer is named only if they choose your quote.',
+    // Read aloud where the bar is drawn (the bar itself is aria-hidden), so a listener hears that a name is withheld.
+    sealHidden: 'name withheld',
   },
   ar: {
     kicker: 'للمورّدين والمصنّعين والمقاولين في الإمارات',
@@ -88,6 +90,8 @@ export default function SupplierEntryHero({ lang = 'en', onStart }:
         <span className="flex items-center gap-2.5 font-mono text-label uppercase tracking-caps text-muted-foreground">
           {L.sealCustomer}
           <span aria-hidden><Seal>{L.sealPlaceholder}</Seal></span>
+          {/* English only: this hero is the supplier portal's, which is English at /ar/portal too (ruling 1008). */}
+          <span className="sr-only">{T.en.sealHidden}</span>
         </span>
         <span className="text-small text-muted-foreground">{L.sealNote}</span>
       </div>

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import { supaRpcAs } from '@/lib/supaClient';
 import { SUPA_ANON, fnUrl } from '@/lib/supaEnv';
 import { type Lang, type Pending, STORE_KEY, pt, ptList, fmtDate, errorText, keptLines, pendingFrom, livePending, pendingFromStatus, isCode, pdfName, jsonFileText, JSON_TYPE, isAppleTouch, limitedRefusal, LIMIT_MS } from './privacy';
@@ -16,6 +17,9 @@ type Rpc = (fn: string, args: Record<string, unknown>) => Promise<Record<string,
 // person's own export. Injected in tests; in the portal it is the edge function, called with this portal's token.
 type PdfFetch = (args: { lang: Lang; role: Role }) => Promise<Response>;
 type Role = 'customer' | 'supplier';
+
+// A destructive button that is not yet pressable (box unticked, code incomplete): readable, plainly not active.
+const DANGER_WAIT = 'disabled:opacity-100 disabled:bg-card disabled:text-danger-fg disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-danger/40';
 
 const store = {
   get: () => { try { return localStorage.getItem(STORE_KEY); } catch { return null; } },
@@ -209,7 +213,9 @@ export function PrivacyControls({ token, lang = 'en', party: role = 'customer', 
               <input type="checkbox" data-testid="privacy-erase-ack" checked={ack} onChange={(e) => setAck(e.target.checked)} />
               {pt(lang, 'del_ack')}
             </label>
-            <div><Button size="sm" variant="destructive" className="min-h-11" data-testid="privacy-erase" disabled={!ack || !!busy} onClick={askCode}>
+            {/* NOT A FADED RED WHILE IT WAITS (3 Dec 2026): the shared disabled:opacity-45 turned the paper-on-red button into paper on
+                salmon, 1.9:1 measured. Waiting, it is a hairline-bordered card with danger-fg text (DANGER_WAIT); active, paper on danger. */}
+            <div><Button size="sm" variant="destructive" className={cn('min-h-11', DANGER_WAIT)} data-testid="privacy-erase" disabled={!ack || !!busy} onClick={askCode}>
               {busy === 'ask' ? pt(lang, 'del_busy') : pt(lang, 'del_btn')}
             </Button></div>
           </> : (
@@ -219,7 +225,7 @@ export function PrivacyControls({ token, lang = 'en', party: role = 'customer', 
               <div className="flex flex-wrap gap-2">
                 <Input id={ids + 'c'} ref={codeRef} data-testid="privacy-code" className="h-11 w-40" dir="ltr" inputMode="numeric" autoComplete="one-time-code"
                   maxLength={6} pattern="\d{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-                <Button type="submit" size="sm" variant="destructive" className="min-h-11" data-testid="privacy-erase-confirm" disabled={!isCode(code) || !!busy}>
+                <Button type="submit" size="sm" variant="destructive" className={cn('min-h-11', DANGER_WAIT)} data-testid="privacy-erase-confirm" disabled={!isCode(code) || !!busy}>
                   {busy === 'confirm' ? pt(lang, 'confirm_busy') : pt(lang, 'confirm_btn')}
                 </Button>
                 {/* A WAY BACK FROM THE CODE STEP (walk of 12 Nov 2026, S1): only "Confirm deletion" was offered once the code was sent.

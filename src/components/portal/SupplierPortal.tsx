@@ -250,7 +250,8 @@ export function SupplierPortal() {
     // The dark opt-in also takes .qd-ink (3 Dec 2026): the body is .qd-light, whose older tokens (--paper, --line, --teal) are
     // ink-on-paper, so without it the Kicker and other legacy-token text drew ink on the dark ground.
     <div dir={rtl ? 'rtl' : 'ltr'} lang={lang} data-theme={theme} className={theme === 'dark' ? 'osx qd-ink min-h-screen bg-background text-foreground' : 'osx min-h-screen bg-background text-foreground'}>
-      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-card border-b border-border">
+      {/* bg-background with the hairline, as the customer portal's header (3 Dec 2026): bg-card drew a white band over the paper body. */}
+      <header className="qd-topbar sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-background border-b border-border">
         {/* whitespace-nowrap + the sub-label hidden below sm: at 375px "QuotesDone / SUPPLIER / PORTAL"
             wrapped to three lines beside the buttons (audit mobile screenshot). */}
         {/* L6 (12 Nov 2026, browser walk): at 200 % zoom the wordmark ran under the buttons; it is the part that gives way (min-w-0

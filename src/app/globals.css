@@ -3204,6 +3204,12 @@
 .qd-light :is(.qd-env, .mk-about .flow, .mk-about .vision, .mk .step):not(.qd-ink *)::before {
   display: none;
 }
+/* The withheld-name bar on paper: its hatching and edge were paper-on-paper (alpha .09 / .14 of #f4f6f8), so the
+   bar read as an empty input beside "CUSTOMER" (review, 3 Dec 2026). Ink hatching and a hairline edge make it a redaction. */
+.qd-light .qd-seal:not(.qd-ink *)::before {
+  background-image: repeating-linear-gradient(115deg, rgba(16, 21, 28, 0.16) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1px var(--line3);
+}
 /* A frame that holds real content (a table, a ticket) sits on paper; a product mock-up opts back
    into ink by carrying .qd-ink itself or sitting inside it. */
 .qd-light .qd-frame:not(.qd-ink, .qd-ink *) {

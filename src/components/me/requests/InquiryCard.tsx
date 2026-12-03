@@ -28,7 +28,7 @@ import { DetailFacts } from './DetailFacts';
 import { SeparateQuotesAsk } from './SeparateQuotesAsk';
 
 function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, linkQuote }) {
-  if (inq.is_combined && Array.isArray(inq.children)) { return (<Card id={'inq-' + inq.id} className="p-4 mb-3.5 border-foreground/25"><div className="flex items-center gap-2 flex-wrap mb-1"><span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-foreground">{lang === 'ar' ? 'مشروع متعدد التخصصات' : 'Combined project'}</span><span className={S.sub}>{lang === 'ar' ? ((inq.children.length === 2 ? 'طلبان منفصلان' : inq.children.length + (inq.children.length <= 10 ? ' طلبات منفصلة' : ' طلبًا منفصلًا')) + ' إلى موردين متخصصين') : (inq.children.length + ' separate requests to specialist suppliers')}</span></div>{inq.summary ? <div className={cn(S.sub, 'mb-2')}>{inq.summary}</div> : null}<div className="space-y-2.5">{inq.children.map((c) => <InquiryCard key={c.id} inq={c} token={token} onChange={onChange} lang={lang} terms={terms} focusQuote={focusQuote} focusInq={focusInq} linkQuote={linkQuote} />)}</div></Card>); }
+  if (inq.is_combined && Array.isArray(inq.children)) { return (<Card id={'inq-' + inq.id} className="p-4 mb-3.5 border-foreground/25"><div className="flex items-center gap-2 flex-wrap mb-1"><span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-foreground">{lang === 'ar' ? 'مشروع متعدد التخصصات' : 'Combined project'}</span><span className={S.sub}>{lang === 'ar' ? ((inq.children.length === 2 ? 'طلبان منفصلان' : inq.children.length + (inq.children.length <= 10 ? ' طلبات منفصلة' : ' طلبًا منفصلًا')) + ' إلى موردين متخصصين') : (inq.children.length + ' separate requests to specialist suppliers')}</span></div>{inq.summary ? <div className={cn(S.sub, 'mb-2')}><bdi>{inq.summary}</bdi></div> : null}<div className="space-y-2.5">{inq.children.map((c) => <InquiryCard key={c.id} inq={c} token={token} onChange={onChange} lang={lang} terms={terms} focusQuote={focusQuote} focusInq={focusInq} linkQuote={linkQuote} />)}</div></Card>); }
   // Opened by the quote a payment was for (focusQuote) or by any control that asked to open THIS
   // request by id (focusInq — Dashboard's openRfq). The id is the same inquiries.id every caller holds.
   // linkQuote — the quote a /me?request=&quote= link named — scrolls to its own card (QuoteCard), so
@@ -108,7 +108,8 @@ function InquiryCard({ inq, token, onChange, lang, terms, focusQuote, focusInq, 
         <ChevronDown className={cn('h-4 w-4 transition-transform duration-300', open && 'rotate-180')} aria-hidden />
       </div>
     </div>
-    {inq.summary && !editing && <div className={cn(S.sub, 'mt-1.5')}>{inq.summary}</div>}
+    {/* The customer's own words, in whichever language he wrote them: <bdi> so an English summary on the Arabic page keeps its full stop at the end. */}
+    {inq.summary && !editing && <div className={cn(S.sub, 'mt-1.5')}><bdi>{inq.summary}</bdi></div>}
     {editing && <div className="mt-2">
       <label className="sr-only" htmlFor={'qd-edit-' + inq.id}>{t(lang, 'rc_describe')}</label>
       <textarea id={'qd-edit-' + inq.id} className={S.area} rows={3} value={eSummary} onChange={(e) => setESummary(e.target.value)} placeholder={t(lang, 'rc_describe')} />

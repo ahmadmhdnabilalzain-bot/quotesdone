@@ -378,8 +378,10 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
           a.severity === 'high' ? 'bg-danger/12 text-danger-fg' : a.severity === 'medium' ? 'bg-warn/12 text-warn-fg' : 'bg-info/12 text-info-fg')}>
           <BellRing className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <span className="min-w-0 flex-1"><b className="block text-[13.5px] text-foreground">{a.title}</b>
-          <span className="block text-xs leading-relaxed text-muted-foreground">{a.detail}</span></span>
+        {/* <bdi> (direction from its own text, alignment from the page): an alert is written in the REGISTERED language (customers.locale), which can differ from the page's; an English
+            title inside the Arabic page printed "quotes to review on HVAC 3", the count at the far end (3 Dec 2026). */}
+        <span className="min-w-0 flex-1"><b className="block text-[13.5px] text-foreground"><bdi>{a.title}</bdi></b>
+          <span className="block text-xs leading-relaxed text-muted-foreground"><bdi>{a.detail}</bdi></span></span>
         <ArrowRight className={cn('mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground', rtl && 'rotate-180')} aria-hidden />
       </button>))}</div>}
 
@@ -436,7 +438,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
               onClick={() => openProject(p.project_id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(p.project_id); } }}
               className="cursor-pointer p-3.5 transition-colors duration-200 hover:border-foreground/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              <div className="flex justify-between items-center gap-2"><b className="text-[13.5px] text-foreground">{p.name}</b><span className={S.sub}>{projectStatusLabel(lang, p.status)}</span></div>
+              <div className="flex justify-between items-center gap-2"><b className="min-w-0 truncate text-[13.5px] text-foreground"><bdi>{p.name}</bdi></b><span className={S.sub}>{projectStatusLabel(lang, p.status)}</span></div>
               <div className={cn(S.sub, 'mt-1')}>{tf(lang, 'rfqs_open_line', { open: openN, total: totalN })}{' · '}{tf(lang, 'suppliers_engaged_line', { n: Number(p.supplier_count) || 0 })}</div>
               <div className={cn(S.sub, 'mt-0.5')}>{budget == null ? t(lang, 'no_budget_set') : (t(lang, 'budget_label') + ': ' + aed(budget))}</div>
               {timeline == null
@@ -449,7 +451,7 @@ function Dashboard({ token, lang, theme, onSwapTheme, onSetLang, onSignOut, onSe
             </Card>);
           })}
         </div>
-        <div className={cn(S.sub, 'mt-2')}>{savingsPct == null ? t(lang, 'savings_unknown') : (t(lang, 'savings_potential') + ': ' + savingsPct + '%')}</div>
+        <div className={cn(S.sub, 'mt-2')}>{savingsPct == null ? t(lang, 'savings_unknown') : <>{t(lang, 'savings_potential') + ': '}<bdi dir="ltr">{savingsPct + '%'}</bdi></>}</div>
       </>)}
     </>}
     <div className="mb-2 mt-[22px] flex items-center justify-between gap-3">

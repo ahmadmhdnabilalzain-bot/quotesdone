@@ -67,6 +67,9 @@ export default async function LocaleLayout(props: { children: React.ReactNode; p
   setRequestLocale(locale);
   const messages = await getMessages();
   const lang = locale === 'ar' ? 'ar' : 'en';
+  // The supplier portal is English at /ar/portal too (founder ruling 1008), so the cookie notice there must be English: the
+  // English strings travel with the Arabic layout only (four short lines), and CookieConsent picks them on that route.
+  const cookieEn = lang === 'ar' ? ((await getMessages({ locale: 'en' })) as { cookie?: Record<string, string> }).cookie : undefined;
   for (const f of FONTS[lang]) preload(`/fonts/${f}.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
 
   // suppressHydrationWarning: the first-visit mark (COOKIE_ASK) sets html[data-qd-cookie] before React hydrates (review, item 4).
@@ -81,7 +84,7 @@ export default async function LocaleLayout(props: { children: React.ReactNode; p
         <script type="application/ld+json" dangerouslySetInnerHTML={ldHtml(siteLd(locale))} />
         {/* The top bar for route changes — the one loading system, see src/components/ui/busy.tsx. */}
         <RouteProgress label={lang === 'ar' ? 'جارٍ التحميل' : 'Loading'} />
-        <NextIntlClientProvider messages={messages}><OfflineBanner lang={lang} /><CookieConsent />{children}<FirstTouch /><WebAnalytics /><ChatWidget /></NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}><OfflineBanner lang={lang} /><CookieConsent english={cookieEn} />{children}<FirstTouch /><WebAnalytics /><ChatWidget /></NextIntlClientProvider>
       </body>
     </html>
   );

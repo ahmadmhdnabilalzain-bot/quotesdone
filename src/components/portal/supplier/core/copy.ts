@@ -18,7 +18,7 @@ const T = {
     onboard_starting:'Opening your registration…', onboard_failed:'We could not open your registration.', onboard_updating:'We are updating registration right now. Please try again in a minute.',
     // the company is the trade licence's; the trading name is optional (ProfileForm.tsx)
     lic_company:'Company (from your trade licence)', your_company:'your company', your_company_title:'Your company', h_terms:'Supplier Agreement',
-    trading_name:'Trading name, if different from your licence', trading_name_ph:'For example, your shop or brand name',
+    trading_name:'Trading name, if different from your licence', trading_name_ph:'Your shop or brand name',
     trading_name_help:'Only if customers know you by another name. Your company is registered under the name on your trade licence.',
     // the agreement at its own step (ruling 1672): the one name typed in sign-up, because a certificate names who accepted
     full_name_label:'Your full name (the person accepting for the company)', full_name_ph:'First name and family name',
