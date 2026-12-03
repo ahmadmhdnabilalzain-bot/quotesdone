@@ -85,6 +85,12 @@ async function isSuppressed(email: string): Promise<boolean> {
 // even if someone scripts it. A legitimate person signing up never comes close to either.
 const SMS_PER_IP_HOUR = 10;
 const SMS_SIGNUP_GLOBAL_HOUR = 60;
+// Pre-launch audit, 3 Dec 2026: the same per-CALLER ceiling on the other two doors. An e-mail code send was capped per address
+// (8 an hour) but not per caller, so one caller could send to any number of fresh addresses; and a mobile number was looked up
+// (and answered 404 when unlinked) before any per-caller limit, so numbers could be tested without limit. Own bucket families, so
+// these do not use up the SMS ceiling above.
+const EMAIL_SEND_PER_IP_HOUR = 30;
+const PHONE_LOOKUP_PER_IP_HOUR = 20;
 // THE LIMITER FAILS CLOSED (pre-launch security pass, 6 Oct 2026, M1). It used to answer "allowed"
 // when rl_check errored or threw, so a database fault removed the cap on code guesses AND on billable
 // SMS sends at the same moment. On a sign-in endpoint a limiter that cannot answer is a refusal: the
@@ -340,6 +346,9 @@ const signIn = observe('login_otp', async (req) => {
         const since = new Date(Date.now() - 3600e3).toISOString();
         const { count } = await admin.from('email_verifications').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', since);
         if ((count || 0) >= 8) return J({ error: 'Too many code requests. Please try again later.', code: 'rate_limited' }, 429);
+        const emailIpGate = await rl('login_otp_email_ip:' + ip, EMAIL_SEND_PER_IP_HOUR, 3600);
+        if (emailIpGate === 'down') return J(LIMITER_DOWN, 503);
+        if (emailIpGate === 'limited') return J({ error: 'Too many code requests. Please try again later.', code: 'rate_limited' }, 429);
         const c = newCode();
         // A RESEND RETIRES EVERY EARLIER CODE, in the same transaction as the new one is written
         // (public.fn_login_otp_email_issue, review of #1245), so only the newest code can ever verify.
@@ -357,6 +366,14 @@ const signIn = observe('login_otp', async (req) => {
       }
       const e164 = toE164(idRaw);
       if (!e164) return J({ error: 'Enter a valid email address or UAE mobile number.', code: 'bad_identifier' }, 400);
+      // The caller's own ceiling comes BEFORE the account lookup, so a refusal that says "this number is not linked" cannot be
+      // collected without limit. A reserved test number (a fixture, always unknown) is exempt: it reveals nothing and the
+      // launch-path probes use it. The wording of every answer below is unchanged.
+      if (!fixture) {
+        const lookupGate = await rl('login_otp_phone_lookup_ip:' + ip, PHONE_LOOKUP_PER_IP_HOUR, 3600);
+        if (lookupGate === 'down') return J(LIMITER_DOWN, 503);
+        if (lookupGate === 'limited') return J({ error: 'Too many code requests. Please try again later.', code: 'rate_limited' }, 429);
+      }
       // WHO owns this number is decided BEFORE whether we can text it. Resolution is one indexed
       // query and needs no Twilio; running the credential check first meant a project without SMS
       // configured answered 503 to everything, so neither the ambiguity refusal nor the

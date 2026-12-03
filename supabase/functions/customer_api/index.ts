@@ -124,7 +124,10 @@ Deno.serve(siteCors(observe('customer_api', async (req) => {
     // suppliers, request refunds and rate them from the main buyer surface. Every mutating
     // action is refused now. 'me' and 'my_inquiries' stay open on purpose so the person can
     // still see their own account state and existing requests rather than hitting a dead wall.
-    const MUTATING = ['create_inquiry', 'repeat_inquiry', 'edit_inquiry', 'reveal', 'request_refund', 'rate_supplier', 'decision_reason', 'add_review_photos', 'complete_inquiry', 'cancel_inquiry', 'rfq_note', 'add_missing_specs'];
+    const MUTATING = ['create_inquiry', 'repeat_inquiry', 'edit_inquiry', 'reveal', 'request_refund', 'rate_supplier', 'decision_reason', 'add_review_photos', 'complete_inquiry', 'cancel_inquiry', 'rfq_note', 'add_missing_specs',
+      // Added 3 Dec 2026 (pre-launch audit): the writes and paid reads that list missed. accept_terms stays open on purpose, so a
+      // suspended customer who is asked for a new terms version is not trapped on the re-accept screen.
+      'reveal_bill_to', 'job_problem', 'save_preferences', 'set_locale', 'spec_offer_reply', 'site_photo', 'analyze_boq', 'analyze_document', 'analyze_drawing'];
     // AN ADDRESS THAT IS READ (customer_support, 19 Nov 2026): this named a "support" mailbox at our domain that nothing reads
     // and that had received 0 of the 100 inbound_messages on production. info@ is the public address customer_support answers
     // (email_triage; supplier_mailbox_reading.ts TENANT_READ_MAILBOXES). prevented by: scripts/checks/no_copy_names_a_mailbox_nobody_reads.test.mjs

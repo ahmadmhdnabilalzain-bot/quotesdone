@@ -268,9 +268,3 @@ verify_jwt = false
 
 [functions.wa_templates_watch]
 verify_jwt = true
-# Retired one-off, live only as a stub that answers 410 (3 Dec 2026: it swapped the logo files in
-# the brand bucket once). It has no source in this repo. Recorded here so the drift check knows it;
-# when it is deleted in the Supabase dashboard, delete this block in the same change.
-[functions.brand_logo_swap_once]
-verify_jwt = true
-
