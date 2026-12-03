@@ -165,3 +165,17 @@ Values to confirm before the reissue script can be written: the current versions
 `customer_terms_carries_from` does not yet exist), and whether `pages.legal_terms_body` holds the v11 body. Scripts to copy the
 pattern from: `scripts/sql/the_supplier_agreement_v18_lets_a_quotation_be_valid_for_the_period_the_supplier_states.sql`
 (carry and pins) and `scripts/sql/the_founders_mobile_leaves_the_current_legal_texts.sql` (the contact-only registry move).
+
+## 11. Owner's final rulings of 3 Dec 2026 (supersede sections 8 and 10a where they differ)
+
+1. **Chat assistants may give the registered contact when someone asks in a chat** (owner: "no that's fine if during the
+   chat someone asks"). So `fn_company_context` and the "REGISTERED CONTACT" lines in the knowledge routines are KEPT as they
+   were. Their canonical body is unchanged, and no script for them exists on this branch. The two scripts written earlier
+   for them were removed in the revert commit.
+2. **Generated PDFs and the letterhead keep the company contact line** (owner: "on pdfs its fine"). `_shared/doc_template.ts`,
+   `pdf_native/render.ts`, `_shared/brand_assets/letterhead.html` and their tests are restored to their state before this
+   branch. The registry e-mail and phone in document footers are kept by the owner's decision.
+3. **Everything else stands:** nothing DISPLAYED on pages, the portals, e-mails, legal texts, structured data or chat widget
+   static text shows a phone number or the management address. Those print info@quotesdone.com.
+4. Still open: the legal reissue database rows (section 10c, read-only SELECTs for the lead; the script is not written).
+   Stored knowledge rows holding the registry contact (section 10b) are NOT changed, per ruling 1.

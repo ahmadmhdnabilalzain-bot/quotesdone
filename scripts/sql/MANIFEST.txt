@@ -2551,7 +2551,3 @@ scripts/sql/the_matrix_is_sonnet_for_chats_opus_for_the_weekly_plan_and_haiku_fo
 scripts/sql/the_openrouter_watchers_are_stopped_because_the_account_is_cancelled.sql
 scripts/sql/the_openrouter_only_routines_are_dropped_because_the_account_is_cancelled.sql
 scripts/sql/the_openrouter_heartbeat_step_and_secrets_are_removed_because_the_account_is_cancelled.sql
-# 3 Dec 2026 (ceo): the company context names the public contact, never the registry row (lead's probe of the live routine; the same change in the canonical mirror).
-scripts/sql/the_company_context_names_the_public_contact_and_never_the_registry_row.sql
-# 3 Dec 2026 (ceo): every public routine that writes company knowledge names the public contact, not the registry row (stored knowledge rows: see the audit section 10).
-scripts/sql/the_registry_contact_leaves_every_routine_that_writes_knowledge.sql
