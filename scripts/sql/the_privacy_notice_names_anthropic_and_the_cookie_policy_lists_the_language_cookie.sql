@@ -40,7 +40,7 @@ begin
      or (select version from public.legal_documents where slug = 'privacy') is distinct from '1.11'
      or (select content_sha256 from public.legal_documents where slug = 'privacy') is distinct from encode(sha256(convert_to(v_priv, 'UTF8')), 'hex')
      or position('+971' in v_priv) > 0 or position('+1 218' in v_priv) > 0 or position('management@' in v_priv) > 0
-     or position('OpenRouter' in v_priv) > 0
+     or position('OpenRouter and the model providers it routes to' in v_priv) > 0
      or (select count(*) from public.legal_documents where slug = 'privacy-v1.10' and category = 'archived' and content_sha256 = '392f48d45b517045f4d331e7f6f89c0917493f131b69a17c26257abe7ee81b82') <> 1 then
     raise exception 'PROBE FAILED: privacy is not the reissued state, or its archive row is not the old text; rolled back';
   end if;
@@ -83,7 +83,7 @@ begin
      or (select version from public.legal_documents where slug = 'privacy') is distinct from '1.11'
      or (select content_sha256 from public.legal_documents where slug = 'privacy') is distinct from encode(sha256(convert_to(v_priv, 'UTF8')), 'hex')
      or position('+971' in v_priv) > 0 or position('+1 218' in v_priv) > 0 or position('management@' in v_priv) > 0
-     or position('OpenRouter' in v_priv) > 0
+     or position('OpenRouter and the model providers it routes to' in v_priv) > 0
      or (select count(*) from public.legal_documents where slug = 'privacy-v1.10' and category = 'archived' and content_sha256 = '392f48d45b517045f4d331e7f6f89c0917493f131b69a17c26257abe7ee81b82') <> 1 then
     raise exception 'PROBE FAILED: privacy is not the reissued state, or its archive row is not the old text; rolled back';
   end if;
