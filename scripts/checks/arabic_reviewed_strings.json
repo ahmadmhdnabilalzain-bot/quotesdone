@@ -228,6 +228,7 @@
   "14be28ca658c",
   "14c9e0f34440",
   "14e888ea41a7",
+  "156001733050",
   "162a0e84d06e",
   "169bb01530c6",
   "18ea03805ca1",
@@ -373,7 +374,6 @@
   "787bb2630a92",
   "78cb83f44541",
   "7913d299eee2",
-  "79911d70b347",
   "7b4d4ebe9a8b",
   "7b8000fc1467",
   "7bbe12dacacd",
@@ -545,6 +545,7 @@
   "e4b2558e8fe3",
   "e56e0ff1ca82",
   "e58f2b1be928",
+  "e60bb1379008",
   "e79f2aebf490",
   "e7e88800c15e",
   "e8b772e74b9d",
@@ -789,6 +790,21 @@
   "415d60f32c58",
   "5b783224f4d2",
   "fc3b6977c5b6"
+ ],
+ "scripts/sql/a_null_customer_no_longer_skips_the_ownership_check_on_cancel_and_edit.sql": [
+  "33c3bba39248",
+  "38d8c9e8e966",
+  "3c67deddc149",
+  "5242d762aefd",
+  "78a6434f7e2a",
+  "80de9b3b7c81",
+  "82c5fa740bf8",
+  "91ec717d60f3",
+  "9f58c87ea448",
+  "a6c78c80105f",
+  "ad7566cd8750",
+  "b25c204211b9",
+  "f0a8de3ec78a"
  ],
  "scripts/sql/a_paid_reveal_asks_the_customer_and_every_money_problem_reaches_a_case.sql": [
   "00b3503e9d71",
@@ -9494,6 +9510,9 @@
   "b6562f84b52b",
   "e5162559cefb",
   "fe749a06f354"
+ ],
+ "supabase/functions/contact_submit/index.ts": [
+  "ff5efcb41f5d"
  ],
  "supabase/functions/customer_api/actions/documents.ts": [
   "0552f2df617e",
