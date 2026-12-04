@@ -10,11 +10,11 @@ import { sanitizeOrMessage, SAFE_AUDIO } from '../_shared/attachment.ts';
 import { sanitizeAndScan } from '../_shared/malware.ts';
 import { observe } from '../_shared/observe.ts';
 import { sttConfig, transcribeAudio, STT_KEYS } from '../_shared/speech_to_text.ts';
+import { hostDeps } from '../_shared/inference_host.ts';
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
 async function sec(k: string): Promise<string | null> { const { data } = await admin.from('app_secrets').select('value').eq('key', k).maybeSingle(); return (data?.value as string) || null; }
-const GW = Deno.env.get('SUPABASE_URL')! + '/functions/v1/ai_gateway';
 
 Deno.serve(siteCors(observe('transcribe', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -44,27 +44,25 @@ Deno.serve(siteCors(observe('transcribe', async (req) => {
     // provider held the recorder's spinner until the edge wall-clock killed the function.
     // prevented by: _shared/speech_to_text.test.ts
     const cfg0 = await sttConfig(sec);
-    const cfg = { ...cfg0, provider: cfg0.provider === 'off' ? 'gateway' as const : cfg0.provider, maxBytes: 17 * 1024 * 1024 };
+    if (cfg0.provider === 'off') return J({ error: 'transcription_not_configured' }, 503);
+    const cfg = { ...cfg0, maxBytes: 17 * 1024 * 1024 };
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const { count: today } = await admin.from('agent_runs').select('id', { count: 'exact', head: true }).eq('agent', 'transcribe').gte('started_at', since);
     if (today != null && today >= cfg.dailyCap) return J({ ok: false, error: 'transcription_daily_cap', text: '' }, 429);
-    let text: string | null = null; let lastErr = ''; let unreadable = false;
-    // RULING 1177 (12 Oct 2026): an unreadable answer is asked once more before the user is asked to record again;
+    let text: string | null = null; let lastErr = '';
+    // RULING 1177 (12 Oct 2026): a failed answer is asked once more before the user is asked to record again;
     // a timeout is never asked again (the provider is already slow; the user records again).
     for (let attempt = 1; attempt <= 2 && text === null; attempt++) {
-      unreadable = false;
       const heard = await transcribeAudio(__san.result.bytes, __san.result.mime, cfg, {
-        gatewayUrl: GW, gatewaySecret: cfg.provider === 'gateway' ? await sec('cred_fn_ai') : null,
-        hfToken: cfg.provider === 'hf' ? await sec(STT_KEYS.hfToken) : null, subject: { user_id: user.id } });
+        hfToken: cfg.provider === 'hf' ? await sec(STT_KEYS.hfToken) : null,
+        ...(cfg.provider === 'host' ? await hostDeps(sec) : {}) });
       if (heard.ok) text = heard.text;
       else if (heard.reason === 'silent') text = '';
       else if (heard.reason === 'too_long') return J({ error: 'Audio too long. Please keep it under about 2 minutes.' }, 413);
       else if (heard.reason === 'no_key') return J({ error: 'transcription_not_configured' }, 500);
       else if (heard.reason === 'timeout') { lastErr = 'timeout'; break; }
-      else { lastErr = heard.detail || heard.reason; unreadable = /speech,text/.test(lastErr); }
+      else lastErr = heard.detail || heard.reason;
     }
-    // Not the structured answer (a truncated or malformed reply): no guess, the user is simply asked to record again.
-    if (unreadable) return J({ ok: false, error: 'transcription_unreadable', text: '', message: String(body.lang || '').toLowerCase().startsWith('ar') ? 'تعذّرت علينا قراءة هذا التسجيل بوضوح. يُرجى تسجيله مرة أخرى في مكان أهدأ.' : 'We could not read that recording clearly. Please record it again, somewhere quieter.' }, 200);
     if (text === null) return J({ error: 'transcription_failed', detail: lastErr }, 502);
     return J({ ok: true, text });
   } catch (e) { return J({ error: String((e as Error)?.message || e) }, 500); }

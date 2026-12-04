@@ -2,6 +2,8 @@
 
 Seat: it_engineer. Written 26 Oct 2026; scheduled jobs moved to Claude cloud routines 27 Oct 2026.
 
+**Partly lifted 1 Dec 2026 (founder_instruction 1757, "github actions should be on"):** only `checks.yml`, the read-only build gate, starts itself again (pull request, push to main). Every other workflow below is still manual, and the writes to production (apply, deploy) are still done by the session, until he names more.
+
 **IN FORCE AGAIN from 10 Nov 2026 (founder_instruction 1564).** The founder's GitHub Actions budget (USD 200) is
 spent: *"find a way to solve all these issues without GitHub ... Use the Claude processor itself."* Every workflow
 is manual-only again, under `# founder 10 Nov (ledger 1564): ...` above its `on:`, and

@@ -12,17 +12,21 @@
 //     speech|audio, and the edge secrets are the Supabase ones, MS_*, SERPER_API_KEY, SITE_ERROR_INGEST_SECRET and
 //     ML_MODEL_HF_REPO (a public model repo name for embed_ml, not a token).
 //
-// THE PROVIDERS, cheapest first (config key voice_transcription_provider; anything else, or the key missing, = 'off'):
+// THE PROVIDERS (config key voice_transcription_provider; anything else, or the key missing, = 'off'):
+//   'host'    THE INFERENCE HOST (1 Dec 2026, founder ledger 1755: "find a commercial free tool on github to use and integrate it
+//             to the code"). An open-source Whisper server (permissive licence, see docs/runbooks/inference-host.md) behind an
+//             OpenAI-compatible POST /v1/audio/transcriptions, on the same host that serves the embeddings. Whisper takes the
+//             WhatsApp ogg/opus bytes as they arrive and detects Arabic or English itself. The host and its bearer token are
+//             app_secrets inference_host_url / inference_host_token (_shared/inference_host.ts); the model name the server loads
+//             is voice_transcription_host_model. The audio goes to that host and nowhere else.
 //   'hf'      Hugging Face Inference (router.huggingface.co/hf-inference), openai/whisper-large-v3-turbo by default
-//             (voice_transcription_hf_model). Whisper takes the WhatsApp ogg/opus bytes as they arrive, detects Arabic or
-//             English itself, and is billed per compute second against the account's monthly free credit, then
+//             (voice_transcription_hf_model). Billed per compute second against the account's monthly free credit, then
 //             pay-as-you-go. NEEDS app_secrets.hf_inference_token (a fine-grained token of the Quotesdone HF account with
-//             "Make calls to Inference Providers"): founder-held, not in the estate today.
-//   'gateway' ai_gateway task class speech_transcription (gemini-3.8-flash, the funded OpenRouter key that already exists).
-//             Audio is ~32 tokens a second, so a minute is ~1,920 input tokens: ~USD 0.0016 in + ~0.0008 out = ~USD 0.0025 a
-//             minute (~AED 0.009). Behind the OpenRouter hold, and whether the provider takes 'ogg' as an input_audio
-//             format is the live check's to establish.
-//   'off'     the honest reply: the voice note was not heard, please type it. The default until a key is configured.
+//             "Make calls to Inference Providers"). Zero hosting, so it is the fastest way to turn voice on; audio then goes to
+//             Hugging Face.
+//   'off'     the honest reply: the voice note was not heard, please type it. The default until a provider is configured.
+// The third provider of 10 Nov 2026, 'gateway' (Gemini audio through ai_gateway on OpenRouter), is gone: OpenRouter was cancelled
+// on 1 Dec 2026 and Anthropic takes no audio input, so no gateway route can hear a voice note.
 //
 // THE CAPS (config, read per call; defaults in STT_DEFAULTS): a per-call ceiling in seconds (measured from the file
 // itself where the container says, else from its size), a daily ceiling across the estate, and a per-sender daily
@@ -37,14 +41,11 @@
 // Expected: the voice_claim row reads route 'voice_heard', heard true, ms under 6,000, the transcript names the job; the
 // turn's row carries the transcript as inbound and meta.voice; the receipt starts "I heard" / "سمعتُ منكم".
 // Expected cost: 'hf' - a 15 s note is about a second of Whisper compute, inside the account's monthly free credit (read the
-// Hugging Face billing page after the check); 'gateway' - ~480 audio + ~250 prompt input tokens and ~80 out, ~USD 0.001 a
-// note (gemini-3.8-flash, model_registry 10 Nov 2026), at most two calls on the portal door (one retry on an unreadable
-// answer), one on WhatsApp.
-import { readTranscript } from './provider_signals.ts';
+// Hugging Face billing page after the check); 'host' - no per-note charge, the host's own running cost.
 
-export type SttProvider = 'off' | 'hf' | 'gateway';
+export type SttProvider = 'off' | 'hf' | 'host';
 export type SttConfig = {
-  provider: SttProvider; maxSeconds: number; maxBytes: number; dailyCap: number; perSenderDaily: number; timeoutMs: number; hfModel: string;
+  provider: SttProvider; maxSeconds: number; maxBytes: number; dailyCap: number; perSenderDaily: number; timeoutMs: number; hfModel: string; hostModel: string;
 };
 export type SttResult =
   | { ok: true; text: string; lang: 'ar' | 'en'; provider: SttProvider; seconds: number | null; ms: number }
@@ -52,16 +53,17 @@ export type SttResult =
 
 export const STT_KEYS = {
   provider: 'voice_transcription_provider', maxSeconds: 'voice_transcription_max_seconds', dailyCap: 'voice_transcription_daily_cap',
-  perSender: 'voice_transcription_per_sender_daily', timeoutMs: 'voice_transcription_timeout_ms', hfModel: 'voice_transcription_hf_model',
+  perSender: 'voice_transcription_per_sender_daily', timeoutMs: 'voice_transcription_timeout_ms', hfModel: 'voice_transcription_hf_model', hostModel: 'voice_transcription_host_model',
   hfToken: 'hf_inference_token',
 } as const;
 export const STT_DEFAULTS: Omit<SttConfig, 'provider'> = {
   maxSeconds: 120,                // WhatsApp voice notes run long; two minutes is a full description of a job
   maxBytes: 4 * 1024 * 1024,      // the ceiling when the container gives no duration (opus voice ~16-32 kbit/s: 2 min < 0.5 MB)
-  dailyCap: 300,                  // every voice note heard in 24 h, across every sender: 300 x 2 min x USD 0.0025 = USD 1.50 on 'gateway'
+  dailyCap: 300,                  // every voice note heard in 24 h, across every sender (a cost cap on 'hf', a load cap on 'host')
   perSenderDaily: 20,
   timeoutMs: 25_000,              // WhatsApp's own reply budget is the constraint, not the provider
   hfModel: 'openai/whisper-large-v3-turbo',
+  hostModel: 'whisper-1',         // the id the host's server answers to (placeholder until docs/runbooks/inference-host.md names the model it loads)
 };
 export const HF_INFERENCE = 'https://router.huggingface.co/hf-inference/models/';
 
@@ -75,14 +77,15 @@ const num = (v: string | null | undefined, d: number, lo: number, hi: number) =>
 };
 /** The configuration, read through the caller's app_secrets reader. A missing or unknown provider is 'off'. */
 export async function sttConfig(sec: (k: string) => Promise<string | null | undefined>): Promise<SttConfig> {
-  const [p, ms, dc, ps, to, model] = await Promise.all([STT_KEYS.provider, STT_KEYS.maxSeconds, STT_KEYS.dailyCap, STT_KEYS.perSender,
-    STT_KEYS.timeoutMs, STT_KEYS.hfModel].map((k) => sec(k).then((v) => v ?? '', () => '')));
-  const provider: SttProvider = p === 'hf' || p === 'gateway' ? p : 'off';
+  const [p, ms, dc, ps, to, model, hostModel] = await Promise.all([STT_KEYS.provider, STT_KEYS.maxSeconds, STT_KEYS.dailyCap, STT_KEYS.perSender,
+    STT_KEYS.timeoutMs, STT_KEYS.hfModel, STT_KEYS.hostModel].map((k) => sec(k).then((v) => v ?? '', () => '')));
+  const provider: SttProvider = p === 'hf' || p === 'host' ? p : 'off';
   return {
     provider, maxSeconds: num(ms, STT_DEFAULTS.maxSeconds, 5, 600), maxBytes: STT_DEFAULTS.maxBytes,
     dailyCap: num(dc, STT_DEFAULTS.dailyCap, 0, 100_000), perSenderDaily: num(ps, STT_DEFAULTS.perSenderDaily, 0, 1000),
-    timeoutMs: num(to, STT_DEFAULTS.timeoutMs, 3000, 60_000),
+    timeoutMs: num(to, STT_DEFAULTS.timeoutMs, 3000, 180_000),   // 180 s: whisper large-v3-turbo on CPU takes ~131 s for a two-minute note (docs/runbooks/inference-host.md)
     hfModel: /^[\w.-]+\/[\w.-]+$/.test(model || '') ? model! : STT_DEFAULTS.hfModel,
+    hostModel: /^[\w./:-]{1,120}$/.test(hostModel || '') ? hostModel! : STT_DEFAULTS.hostModel,
   };
 }
 
@@ -117,30 +120,23 @@ export function audioSeconds(b: Uint8Array): number | null {
 
 // WHISPER WRITES WORDS INTO SILENCE. On silence, noise or music it is known to return stock subtitle lines ("Thank you for
 // watching", the Arabic "please subscribe" lines, a lone "you"). A transcript that is only such a line is no speech.
-const STOCK_LINES = [/^(thank(s| you)( so much)?( for watching)?[.!]*|you[.!]*|bye[.!]*|\.+|music|\[music\]|\(music\))$/i,
+const STOCK_LINES = [/^(thank(s| you)( so much)?( for watching)?[.!]*|you[.!]*|bye[.!]*|\.+|music|\[music\]|\(music\)|\[blank_audio\]|\[silence\]|\[inaudible\])$/i,
   /^(شكرا|شكرًا|شكراً)( لكم)?( (على |علي )?(للمشاهدة|المشاهدة))?[.!]*$/, /^(اشتركوا|اشترك) (في|فى) القناة[.!]*$/, /^ترجمة نانسي قنقر$/];
 export function isStockLine(text: string): boolean {
   const t = text.trim().replace(/\s+/g, ' ');
   return !t || STOCK_LINES.some((r) => r.test(t));
 }
 
-const PROMPT = 'Transcribe the spoken words in this audio EXACTLY as spoken, word for word. The speaker may talk in Arabic (any Gulf or UAE dialect), English, or a mix of both. Output ONLY the transcribed words. Do NOT translate, summarise, correct, complete, or invent anything. Keep numbers, measurements and units as spoken. If the audio contains no clear human speech (silence, background noise, music, a tone), say so in the speech field and never guess a sentence. Reply with ONE JSON object and nothing else: {"speech": true, "text": "<the transcribed words>"} when there is speech, {"speech": false, "text": ""} when there is none.';
-
-function b64(u8: Uint8Array): string {
-  let bin = ''; const c = 0x8000;
-  for (let i = 0; i < u8.length; i += c) bin += String.fromCharCode.apply(null, Array.from(u8.subarray(i, i + c)));
-  return btoa(bin);
-}
-const FORMAT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/flac': 'flac' };
+// The file name the host's server sees. Servers that decode with ffmpeg or PyAV read the container from the bytes, but several
+// choose the decoder from the extension, so it must match the sniffed container.
+const EXT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/flac': 'flac' };
 
 export type SttDeps = {
   fetch?: typeof fetch;
-  /** the ai_gateway URL and its credential (provider 'gateway') */
-  gatewayUrl?: string; gatewaySecret?: string | null;
   /** app_secrets.hf_inference_token (provider 'hf') */
   hfToken?: string | null;
-  /** who is speaking, for the gateway's cost attribution (never sent to Hugging Face) */
-  subject?: Record<string, unknown>;
+  /** the inference host's origin and bearer token (provider 'host'; _shared/inference_host.ts hostConfig) */
+  hostUrl?: string | null; hostToken?: string | null;
 };
 
 /** Hear one voice note. `mime` must be the SNIFFED container (sanitizeAndScan), never the sender's claim. */
@@ -149,11 +145,10 @@ export async function transcribeAudio(bytes: Uint8Array, mime: string, cfg: SttC
   if (provider === 'off') return { ok: false, reason: 'off', provider };
   const seconds = audioSeconds(bytes);
   if ((seconds != null && seconds > cfg.maxSeconds) || bytes.byteLength > cfg.maxBytes) return { ok: false, reason: 'too_long', provider, seconds };
-  // Whisper has no "was there speech?" field, so ONLY its output is held against the stock subtitle lines; the gateway's
-  // structured {speech, text} answer decides on its own (decision point transcribe.no_speech, never a word list there).
-  const done = (text: string, whisper = false): SttResult => {
+  // Whisper has no "was there speech?" field, so its output is held against the stock subtitle lines.
+  const done = (text: string): SttResult => {
     const clean = text.replace(/\s+/g, ' ').trim().slice(0, 4000);
-    if (!clean || (whisper && isStockLine(clean))) return { ok: false, reason: 'silent', provider, seconds, ms: Date.now() - t0 };
+    if (!clean || isStockLine(clean)) return { ok: false, reason: 'silent', provider, seconds, ms: Date.now() - t0 };
     return { ok: true, text: clean, lang: /[؀-ۿ]/.test(clean) ? 'ar' : 'en', provider, seconds, ms: Date.now() - t0 };
   };
   const fail = (e: unknown): SttResult => {
@@ -169,20 +164,19 @@ export async function transcribeAudio(bytes: Uint8Array, mime: string, cfg: SttC
         signal: AbortSignal.timeout(cfg.timeoutMs) });
       const j = await r.json().catch(() => null) as { text?: unknown; error?: unknown } | null;
       if (!r.ok || typeof j?.text !== 'string') return { ok: false, reason: 'failed', provider, seconds, detail: 'HTTP ' + r.status + ' ' + String(j?.error ?? '').slice(0, 160), ms: Date.now() - t0 };
-      return done(j.text, true);
+      return done(j.text);
     }
-    if (!deps.gatewaySecret || !deps.gatewayUrl) return { ok: false, reason: 'no_key', provider, seconds };
-    const format = FORMAT[mime] ?? 'wav';
-    const r = await f(deps.gatewayUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(cfg.timeoutMs),
-      body: JSON.stringify({ __secret: deps.gatewaySecret, fn: 'transcribe', subject: deps.subject ?? null, temperature: 0, max: 1024,
-        response_format: { type: 'json_object' },
-        input: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'input_audio', input_audio: { data: b64(bytes), format } }] }] }) });
-    const j = await r.json().catch(() => null);
-    if (!r.ok || j?.ok === false) return { ok: false, reason: 'failed', provider, seconds, detail: JSON.stringify(j?.detail || j?.error || j).slice(0, 200), ms: Date.now() - t0 };
-    const read = readTranscript(j?.content);
-    if (!read) return { ok: false, reason: 'failed', provider, seconds, detail: 'not the {speech,text} object', ms: Date.now() - t0 };
-    if (!read.speech) return { ok: false, reason: 'silent', provider, seconds, ms: Date.now() - t0 };
-    return done(read.text);
+    // provider 'host': the OpenAI transcription call, multipart, the bytes exactly as they arrived. No `language`: Whisper detects
+    // Arabic or English itself, and a note that mixes both must not be forced into one. temperature 0: a transcript is not creative.
+    if (!deps.hostUrl || !deps.hostToken) return { ok: false, reason: 'no_key', provider, seconds };
+    const form = new FormData();
+    form.append('file', new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime || 'application/octet-stream' }), 'voice.' + (EXT[mime] ?? 'wav'));
+    form.append('model', cfg.hostModel); form.append('response_format', 'json'); form.append('temperature', '0');
+    const r = await f(deps.hostUrl.replace(/\/+$/, '') + '/v1/audio/transcriptions', { method: 'POST', body: form,
+      headers: { Authorization: 'Bearer ' + deps.hostToken, Accept: 'application/json' }, signal: AbortSignal.timeout(cfg.timeoutMs) });
+    const j = await r.json().catch(() => null) as { text?: unknown; error?: unknown } | null;
+    if (!r.ok || typeof j?.text !== 'string') return { ok: false, reason: 'failed', provider, seconds, detail: 'HTTP ' + r.status + ' ' + JSON.stringify(j?.error ?? '').slice(0, 160), ms: Date.now() - t0 };
+    return done(j.text);
   } catch (e) { return fail(e); }
 }
 

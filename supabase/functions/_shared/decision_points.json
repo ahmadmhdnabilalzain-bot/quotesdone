@@ -2034,14 +2034,13 @@
    "seat": "customer_support",
    "severity": "low",
    "where": "supabase/functions/transcribe/index.ts",
-   "decides": "a regex over the model's transcript (no speech|silence|inaudible|no audio|blank|empty) decided there was no speech, so a caller who said \"silence\" got nothing; now the model returns {speech, text} and its structured speech field decides",
-   "held": "Held/unreadable: a transcriber reply that is not the {speech, text} object is not guessed at; the caller gets transcription_failed (unreadable) and is asked to record again. Under the paid hold the gateway refuses as before.",
+   "decides": "a regex over the model's transcript (no speech|silence|inaudible|no audio|blank|empty) decided there was no speech, so a caller who said \"silence\" got nothing. 1 Dec 2026: the transcriber is now Whisper (no speech field), so a transcript is silence only when it is empty or is WHOLLY one stock subtitle line Whisper writes into silence (isStockLine, whole-string match, never a search inside what was said); a caller who says \"silence\" is still transcribed",
+   "held": "Held/unreadable: a transcriber reply without a text field is not guessed at; the caller gets transcription_failed and is asked to record again. With no provider configured the voice note is not heard and the honest 'please type it' reply stays.",
    "proof": [
     {
      "file": "supabase/functions/_shared/speech_to_text.ts",
      "must_contain": [
-      "const read = readTranscript(j?.content);",
-      "if (!read.speech) return { ok: false, reason: 'silent'"
+      "if (!clean || isStockLine(clean))"
      ],
      "must_not_contain": [
       "no (clear )?(human )?speech|silence"
@@ -2054,12 +2053,6 @@
      ],
      "must_not_contain": [
       "no (clear )?(human )?speech|silence"
-     ]
-    },
-    {
-     "file": "supabase/functions/_shared/provider_signals.ts",
-     "must_contain": [
-      "export function readTranscript("
      ]
     }
    ]

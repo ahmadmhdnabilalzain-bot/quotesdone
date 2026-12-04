@@ -9,6 +9,7 @@
 import { errorText } from './error_text.ts';
 import { notReached } from './not_reached.ts';
 import { inDbRegion } from './db_region.ts';
+import { askHostToEmbed, embedsViaHost } from './inference_host.ts';
 // deno-lint-ignore no-explicit-any
 type Admin = any;
 
@@ -64,6 +65,15 @@ async function embedRemote(admin: Admin, text: string, caller: string, timeoutMs
   if (!t) return fail('empty_text');
   if (Date.now() < downUntil) return fail('embed_ml_cooling_off (' + downWhy + ')');
   const down = (reason: string) => { downUntil = Date.now() + EMBED_COOL_MS; downWhy = reason; return fail(reason); };
+  // THE INFERENCE HOST IS ASKED DIRECTLY once inference_embed_via = 'host' (founder ledger 1756; 7 Dec 2026 Supabase removes
+  // its built-in ONNX Runtime, which is all embed_ml was). One hop, not two, and no edge worker spends its CPU on a model. The
+  // same cool-off rule applies: a host that does not answer costs one timeout, not one per text, and a caller that chose a
+  // shorter clock than the full one has said it would rather go without, so it opens nothing.
+  if (await embedsViaHost()) {
+    const a = await askHostToEmbed(space, [t], timeoutMs);
+    if (a.ok) return a.vectors[0];
+    return a.down && timeoutMs >= EMBED_FULL_TIMEOUT_MS ? down(a.reason) : fail(a.reason);
+  }
   try {
     if (!cred || Date.now() - cred.at > 10 * 60_000) {
       const { data } = await admin.from('app_secrets').select('value').eq('key', 'cred_fn_ai').maybeSingle();

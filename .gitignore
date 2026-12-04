@@ -112,6 +112,8 @@ e2e-reports/
 !/postcss.config.mjs
 !/public/
 !/scripts/
+# services/ holds what runs OUTSIDE Supabase and Vercel: the inference host (embeddings + speech), founder ledger 1755/1756, 1 Dec 2026.
+!/services/
 !/src/
 !/supabase/
 # tests/fixtures/ holds generated benchmark fixtures (28 Sep 2026: the ZZ DEMO drawing take-off set,

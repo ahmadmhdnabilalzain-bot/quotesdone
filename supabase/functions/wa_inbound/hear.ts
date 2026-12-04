@@ -16,7 +16,8 @@
 import { heardReceipt, sttConfig, transcribeAudio, STT_KEYS, type SttResult } from '../_shared/speech_to_text.ts';
 import { SAFE_AUDIO } from '../_shared/attachment.ts';
 import { sanitizeAndScan } from '../_shared/malware.ts';
-import { admin, sec, GATEWAY } from './shared.ts';
+import { hostDeps } from '../_shared/inference_host.ts';
+import { admin, sec } from './shared.ts';
 import { fetchTwilioMedia } from './media.ts';
 import { sendWa, toContact } from './replies.ts';
 import { waRow } from './wa_row.ts';
@@ -65,8 +66,7 @@ export async function hearVoiceNote(t: WaTurn): Promise<void> {
 
   const heard = await transcribeAudio(sc.result.bytes, sc.result.mime, cfg, {
     hfToken: cfg.provider === 'hf' ? await sec(STT_KEYS.hfToken) : null,
-    gatewayUrl: GATEWAY, gatewaySecret: cfg.provider === 'gateway' ? await sec('cred_fn_ai') : null,
-    subject: { phone: From },
+    ...(cfg.provider === 'host' ? await hostDeps(sec) : {}),
   });
   if (!heard.ok) {
     t.voiceNotHeard = heard.reason;
