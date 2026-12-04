@@ -49,13 +49,21 @@ test('no current legal text names a phone number or the management address, in E
   }
 });
 
-test('the five policy rows in the sibling script are the registry body of each current English text', () => {
+test('the five policy rows in the sibling scripts are the registry body of each current English text', () => {
   const P = read('scripts/sql/the_public_policies_lose_the_phone_and_the_management_address_and_are_stored_at_their_new_versions.sql');
-  const pairs = [['privacy', 'priv'], ['cookie-policy', 'cook'], ['refund-policy', 'refu'], ['acceptable-use', 'acc'], ['complaints', 'comp']];
+  // 3 Dec 2026, second reissue: privacy 1.11 and cookie 1.7 are stored by their own script (the_privacy_notice_names_anthropic_...),
+  // checked by the_privacy_and_cookie_policies_name_what_the_code_does.test.mjs; the three others are still this script's.
+  const pairs = [['refund-policy', 'refu'], ['acceptable-use', 'acc'], ['complaints', 'comp']];
   for (const [key, tag] of pairs) {
     const m = new RegExp(`v_${tag} text := \\$qd_pol_${tag}\\$([\\s\\S]*?)\\$qd_pol_${tag}\\$`).exec(P);
     assert.ok(m, `${tag} body is missing`);
     assert.equal(m[1], registryBody(legal[key].en.html), `${key}: the stored body is not the current English registry body`);
+  }
+  const N = read('scripts/sql/the_privacy_notice_names_anthropic_and_the_cookie_policy_lists_the_language_cookie.sql');
+  for (const [key, tag] of [['privacy', 'priv'], ['cookie-policy', 'cook']]) {
+    const m = new RegExp(`v_${tag} text := \\$qd_pol_${tag}\\$([\\s\\S]*?)\\$qd_pol_${tag}\\$`).exec(N);
+    assert.ok(m, `${tag} body is missing from the second script`);
+    assert.equal(m[1], registryBody(legal[key].en.html), `${key}: the second script's body is not the current English registry body`);
   }
 });
 

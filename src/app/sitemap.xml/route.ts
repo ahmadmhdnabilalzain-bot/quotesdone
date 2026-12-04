@@ -4,6 +4,7 @@ import legal from '@/content/legal.json';
 import marketing from '@/content/marketing.json';
 import blog from '@/content/blog.json';
 import { CANONICAL_ORIGIN } from '@/lib/domains';
+import { alternateLinks, XHTML_NS } from '@/lib/sitemapAlternates';
 
 // Built once per deploy: every input is a file in the repository, so there is nothing for a
 // request-time render to learn. (It was force-dynamic.)
@@ -32,11 +33,13 @@ type Post = { published_at: string | null; ar?: { title?: string } };
 
 export async function GET() {
   const rows: string[] = [];
-  const url = (loc: string, mod: string | null, freq: string, pri: number) =>
-    `<url><loc>${loc}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}<changefreq>${freq}</changefreq><priority>${pri.toFixed(1)}</priority></url>`;
+  // `alternates` is the xhtml:link set naming the page's other language (3 Dec 2026, pre-launch audit); '' for a page with no twin.
+  const url = (loc: string, mod: string | null, freq: string, pri: number, alternates = '') =>
+    `<url><loc>${loc}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}<changefreq>${freq}</changefreq><priority>${pri.toFixed(1)}</priority>${alternates}</url>`;
   const push = (path: string, pri: number, mod: string | null) => {
-    rows.push(url(`${BASE}${path}`, mod, 'weekly', pri));
-    rows.push(url(`${BASE}/ar${path}`, mod, 'weekly', pri * 0.9));
+    const pair = alternateLinks(`${BASE}${path}`, `${BASE}/ar${path}`);
+    rows.push(url(`${BASE}${path}`, mod, 'weekly', pri, pair));
+    rows.push(url(`${BASE}/ar${path}`, mod, 'weekly', pri * 0.9, pair));
   };
   push('', 1.0, lastmod('messages/en.json', 'messages/ar.json', 'src/components'));
   const mk = lastmod('src/content/marketing.json');
@@ -64,9 +67,12 @@ export async function GET() {
   // listed only for a post that carries an Arabic branch.
   for (const [slug, p] of Object.entries(blog as unknown as Record<string, Post>)) {
     const mod = p.published_at ? p.published_at.slice(0, 10) : null;
-    rows.push(url(`${BASE}/blog/${slug}`, mod, 'monthly', 0.5));
-    if (p.ar?.title) rows.push(url(`${BASE}/ar/blog/${slug}`, mod, 'monthly', 0.45));
+    if (p.ar?.title) {
+      const pair = alternateLinks(`${BASE}/blog/${slug}`, `${BASE}/ar/blog/${slug}`);
+      rows.push(url(`${BASE}/blog/${slug}`, mod, 'monthly', 0.5, pair));
+      rows.push(url(`${BASE}/ar/blog/${slug}`, mod, 'monthly', 0.45, pair));
+    } else rows.push(url(`${BASE}/blog/${slug}`, mod, 'monthly', 0.5));
   }
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join('\n')}\n</urlset>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="${XHTML_NS}">\n${rows.join('\n')}\n</urlset>`;
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } });
 }

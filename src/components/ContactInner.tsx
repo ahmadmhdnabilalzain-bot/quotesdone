@@ -33,6 +33,9 @@ export function ContactInner() {
     // (this form had NO guard at all — a second press filed a second ticket), the ring appears
     // only after 150ms, and a failure resolves it into the error message below.
     const Sub = F.querySelector<HTMLButtonElement | HTMLInputElement>('[type="submit"]');
+    // The markup ships the button disabled, so a browser without JavaScript cannot post the form (it would put the visitor's details
+    // in the address bar and send nothing). Running this effect is the proof that scripts work: enable it.
+    if (Sub) Sub.disabled = false;
     let sending = false; let showTimer: ReturnType<typeof setTimeout>;
     const setBusy = (on: boolean) => {
       sending = on;
@@ -47,6 +50,8 @@ export function ContactInner() {
       setBusy(true);
       if (Mg) { Mg.style.color = 'var(--muted)'; Mg.textContent = locale === 'ar' ? 'جارٍ الإرسال…' : 'Sending…'; }
       const data: any = {}; new FormData(F).forEach((v, k) => { data[k] = v; });
+      // A checkbox posts as the string 'on'; the function accepts only the boolean true.
+      data.consent = data.consent === 'on';
       try {
         const r = await fetch(fnUrl('contact_submit'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON }, body: JSON.stringify(data) });
         const j = await r.json().catch(() => ({} as any));

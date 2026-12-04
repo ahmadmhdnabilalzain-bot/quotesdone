@@ -146,6 +146,7 @@
     "aup": "Acceptable Use",
     "disclaimer": "Disclaimer",
     "complaints": "Complaints",
+    "accessibility": "Accessibility",
     "rights": "All rights reserved.",
     "social": {
       "instagram": "QuotesDone on Instagram",
@@ -169,7 +170,7 @@
   "blog": {
     "onlyEnglish": "This article is currently available in English only."
   },
-  "langSwitchLabel": "Switch the site to Arabic",
+  "langSwitchLabel": "العربية: switch the site to Arabic",
   "brief": {
     "title": "Describe your job",
     "sub": "Check your job first: see the trade, the questions suppliers will ask and the documents they need. Posting a request needs an account.",

@@ -34,6 +34,10 @@ Deno.serve(observe('contact_submit', async (req) => {
     const b = (() => { try { return JSON.parse(raw); } catch (_e) { return {} as any; } })();
     // honeypot: hidden 'company' field must stay empty
     if (String(b.company||'').trim() !== '') return J({ ok: true });
+    // CONSENT (3 Dec 2026): the form collects personal data, so a post counts only when the visitor ticked the box that agrees to
+    // QuotesDone using the details to answer the message (Privacy Policy). Only the boolean true is consent. A complaint is a post of
+    // the same form (kind = 'complaint') and needs the same consent. The honeypot above answers first, as before.
+    if (b.consent !== true) return J({ error: 'Please tick the box to agree to the use of your details, then send again.', error_ar: 'يُرجى وضع علامة في خانة الموافقة على استخدام بياناتك، ثم أعد الإرسال.' }, 422);
     const name = String(b.name||'').trim().slice(0,120);
     const email = String(b.email||'').trim().slice(0,160);
     const phone = String(b.phone||'').trim().slice(0,40);
